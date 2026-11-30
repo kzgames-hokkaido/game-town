@@ -590,7 +590,7 @@ function makePerson(o){
   }
   g.scale.setScalar(o.scale || 1);
   scene.add(g);
-  return { group: g, legL, legR, armL, armR, mats, scale: o.scale || 1, light, eyes, xEyes, hat, hatBase };
+  return { group: g, legL, legR, armL, armR, mats, scale: o.scale || 1, light, eyes, xEyes, hat, hatBase, look: L };
 }
 // 頭の上の名前 (近くにいるときだけ表示。壁のむこうは見えない)
 /* 名前を出さない (2026-10-07 弟君の指示): NPC の名札は出さず、文字の中の名前は「○番の人」に置きかえる */
@@ -1565,5 +1565,89 @@ R：F　L：R　ZR：マウスのクリック<br>
 })();
 </script>
 <!-- /sayonara -->
+<!-- ===== みんなの声 (全ゲーム共通。2026-11-30 弟君「声がある全ゲームにさっきの声を入れて（女性は女性の声、男性は男性の声で）」) -->
+<script>
+/* ブラウザの読み上げの声 (speechSynthesis。無料・機械の中の声) で、人が しゃべる。27人の三番勝負 の声と 同じやり方。
+   1) 画面に出た セリフ (試験官「…」・監督「…」・係員「…」・ゲームマスター「…」・○番の人「…」・「…」だけの大きな字) を 声で読む
+   2) 参加者の声: 始まった時・だれかが脱落した時 (本人の さけび＋近くの人の おどろき)・脱落が出たあとの ひとりごと
+   女の人か 男の人かは、人の見た目 (makePerson の look。voice_inject.js が m.look に残す) で決める:
+     スカート・ワンピース・セーラー服・リボン・かみかざり・長いかみ (long/twin/pony/bun/bob) → 女の人の声。それ以外 → 男の人の声。見た目が分からない人は しゃべらない。
+   役の人 (試験官など) は 男の人の声。ゲームごとに変える時は window.__VOX_ROLE = { '係員': 'f' } のように書く。
+   止める: 画面の右下の「声：あり／なし」(タイトルと結果の画面にだけ出る。localStorage の vox_on)。ゲームに settings.voice があれば それにも従う。
+   ゲームの中から使う: window.__VOX.say('セリフ', { who: 人, fem: true/false, seed: 数, pr: 0〜2, vol: 0〜1, label: '○番の人' }) */
+(function(){
+  if (window.__VOX) return;
+  var heard = {};
+  var SS = window.speechSynthesis, ja = [], vm = [], vf = [], last = -1e9, keep = null, subT = 0, sub = null, btn = null, cnt = 0;
+  var MALE = /Ichiro|Keita|Daichi|Naoki|Otoya|Hattori|Male|男/i, FEM = /Haruka|Ayumi|Sayaka|Nanami|Aoi|Mayu|Shiori|Kyoko|O-?ren|Mizuki|Female|女|Google/i;
+  function load(){ if (!SS) return; try { ja = SS.getVoices().filter(function(v){ return /^ja/i.test(v.lang); }); var sc = function(v){ return (/Natural|Neural/i.test(v.name) ? 2 : 0) + (v.localService ? 1 : 0); }; ja.sort(function(a, b){ return sc(b) - sc(a); }); vm = ja.filter(function(v){ return MALE.test(v.name); }); vf = ja.filter(function(v){ return !MALE.test(v.name) && FEM.test(v.name); }); } catch (e){} }
+  if (SS){ load(); try { SS.addEventListener('voiceschanged', load); } catch (e){} }
+  function G(){ return window.__game || null; }
+  function isOn(){ try { if (localStorage.getItem('vox_on') === '0') return false; } catch (e){} var g = G(); try { if (g && g.settings && g.settings.voice === false) return false; } catch (e){} return true; }
+  function clamp(v, a, b){ return v < a ? a : v > b ? b : v; }
+  /* ---- 人の体 (makePerson が返した物) と 見た目 ---- */
+  var mcache = new WeakMap(), mnone = new WeakMap();
+  function modelOf(o){ if (!o || typeof o !== 'object') return null; if (mcache.has(o)) return mcache.get(o); var now0 = performance.now(); if (mnone.get(o) > now0) return null; var m = null; try { if (o.look && o.group) m = o; else { var ks = ['m', 'model', 'fig', 'body', 'mesh', 'person', 'p']; for (var i = 0; i < ks.length && !m; i++){ var c = o[ks[i]]; if (c && typeof c === 'object' && c.group && c.look) m = c; } if (!m) for (var k in o){ var c2 = o[k]; if (c2 && typeof c2 === 'object' && c2.group && c2.look && c2.eyes){ m = c2; break; } } } } catch (e){} if (m) mcache.set(o, m); else mnone.set(o, now0 + 5000); return m; }
+  function femOf(o){ if (o && typeof o.female === 'boolean') return o.female; var m = modelOf(o); if (!m) return null; var L = m.look || {}; return !!(L.skirt || L.dress || L.sailor || L.miniRibbon || L.hairpin || /^(long|twin|pony|bun|bob)$/.test(L.hair || '') || /^(ribbon|flower)$/.test(L.hat || '')); }
+  function noOf(o, i){ return typeof o.no === 'number' ? o.no : typeof o.num === 'number' ? o.num : typeof o.id === 'number' ? o.id : (i | 0) + 1; }
+  function posOf(o){ try { if (o.pos && typeof o.pos.x === 'number') return o.pos; var m = modelOf(o); if (m) return m.group.position; } catch (e){} return null; }
+  function ear(){ var g = G(); try { if (g && g.camera && g.camera.position) return g.camera.position; } catch (e){} try { if (g && g.player && g.player.pos) return g.player.pos; } catch (e){} return null; }
+  function volAt(o, far){ var p = posOf(o), e = ear(); if (!p || !e) return 1; var d = Math.hypot(p.x - e.x, p.z - e.z); if (d > far) return 0; return clamp(1.1 - d / far, .12, 1); }
+  /* ---- 字幕 と 切りかえボタン ---- */
+  function showSub(t, len){ if (!sub){ sub = document.createElement('div'); sub.id = 'voxSub'; sub.style.cssText = 'position:fixed;left:50%;bottom:104px;transform:translateX(-50%);font:800 20px "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif;color:#fff;background:rgba(0,0,0,.5);padding:4px 14px;border-radius:10px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;max-width:92vw;z-index:40;text-shadow:0 1px 4px #000'; document.body.appendChild(sub); } sub.textContent = t; sub.style.opacity = 1; subT = performance.now() + Math.max(1500, 900 + len * 170); }
+  function drawBtn(){ if (!btn) return; btn.textContent = '声：' + (isOn() ? 'あり' : 'なし'); }
+  function makeBtn(){ if (btn || document.getElementById('pickVoice')) return; btn = document.createElement('button'); btn.id = 'voxBtn'; btn.type = 'button'; btn.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:60;font:800 14px "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif;padding:6px 12px;border-radius:9px;border:2px solid #556;background:rgba(20,24,36,.9);color:#fff;cursor:pointer;display:none'; btn.title = '人の声を 出す／出さない'; btn.onclick = function(){ var v = isOn(); try { localStorage.setItem('vox_on', v ? '0' : '1'); } catch (e){} if (v) stop(); drawBtn(); }; document.body.appendChild(btn); drawBtn(); }
+  function stop(){ try { if (SS) SS.cancel(); } catch (e){} subT = 0; if (sub) sub.style.opacity = 0; }
+  /* ---- しゃべる ---- */
+  function say(text, o){ o = o || {}; if (!text || !isOn() || document.hidden) return false; var fem = o.fem; if (fem == null && o.who) fem = femOf(o.who); if (fem == null) return false;
+    var now = performance.now(), pr = o.pr || 0; heard[text] = now; if (now - last < (pr >= 2 ? 450 : pr ? 1100 : 1900)) return false; if (SS && (SS.pending || (SS.speaking && pr < 2))) return false;
+    var vol = o.vol == null ? (o.who ? volAt(o.who, o.far || 30) : 1) : o.vol; if (vol <= 0) return false; if (o.who){ if (now - (o.who.__voxT || -1e9) < 3500) return false; try { o.who.__voxT = now; } catch (e){} }
+    last = now; if (o.sub !== false) showSub((o.label || '') + '「' + text + '」', text.length);
+    if (SS){ if (!ja.length) load(); if (ja.length){ try { var seed = Math.abs((o.seed != null ? o.seed : o.who ? noOf(o.who, 0) : cnt++) | 0), k = ((seed * 37) % 11) / 10, u = new SpeechSynthesisUtterance(String(text).replace(/…/g, '、').replace(/♠/g, 'スペード').replace(/♥/g, 'ハート').replace(/♦/g, 'ダイヤ').replace(/♣/g, 'クラブ').replace(/[^ -~　-ヿ一-鿿＀-￯]/g, '')); u.lang = 'ja-JP';
+      var pool = fem ? vf : vm; if (pool.length){ u.voice = pool[seed % pool.length]; u.pitch = fem ? .95 + k * .45 : .7 + k * .55; } else { u.voice = ja[seed % ja.length]; var other = (fem ? vm : vf).indexOf(u.voice) >= 0; u.pitch = fem ? (other ? 1.45 : 1.15) + k * .4 : (other ? .35 : .6) + k * .35; }
+      if (o.pitch) u.pitch = clamp(u.pitch * o.pitch, .1, 2); u.rate = (o.rate || 1.04) + ((seed * 13) % 7) * .03; u.volume = clamp(vol, .12, 1); keep = u; SS.speak(u); } catch (e){} } }
+    return true; }
+  /* ---- 参加者の声 (セリフの表。m = 男の人、f = 女の人) ---- */
+  var LN = {
+    start: { m: ['何が始まるんだ', 'いやな予感がする', 'やるしかないか', '生きて帰るぞ', '負けないぞ'], f: ['何が始まるの', 'いやな予感がする', 'やるしかないわね', 'ぜったい、生きて帰る', '負けないから'] },
+    hit: { m: ['うわっ！', 'ぐあっ！', 'うっ！', 'しまった！'], f: ['きゃあっ！', 'いやっ！', 'あっ！', 'うそっ！'] },
+    hit0: { m: ['あっ！', 'しまった！', 'やられた！'], f: ['あっ！', 'しまった！', 'やられた！'] },
+    shock: { m: ['ヤバいぞ！', 'うそだろ…', 'やられたのか…', '次は、おれか…', 'にげろ！'], f: ['ヤバいよ！', 'うそでしょ…', 'やられちゃった…', '次は、わたし…？', 'にげて！'] },
+    nervous: { m: ['ヤバいぞ', 'まだ終わらないのか', '落ち着け、落ち着け', 'こわくなんか、ないぞ', 'あと少しだ'], f: ['ヤバいよ', 'まだ終わらないの', '落ち着いて、落ち着いて', 'こわい…', 'あと少しよ'] } };
+  function line(kind, who){ var f = femOf(who); if (f == null) return false; var L = LN[kind][f ? 'f' : 'm'], n = noOf(who, 0); return L[(n * 7 + (who.__voxN = (who.__voxN || 0) + 1) * 3 + cnt++) % L.length]; }
+  function react(kind, who, o){ var t = line(kind, who); if (!t) return false; o = o || {}; o.who = who; var n = noOf(who, 0); if (o.label == null && (typeof who.no === 'number' || typeof who.num === 'number')) o.label = n + '番の人'; return say(t, o); }
+  var pkeys = null, pkAt = 0;
+  function people(g){ var out = [], pl = null, nowP = performance.now(); try { pl = g.player; } catch (e){}
+    if (!pkeys || nowP > pkAt){ pkAt = nowP + 4000; pkeys = []; var ks = ['people', 'npcs', 'seats', 'all']; try { ks = ks.concat(Object.keys(g)); } catch (e){} for (var q = 0; q < ks.length; q++){ var kk = ks[q]; if (pkeys.indexOf(kk) >= 0) continue; var arr; try { arr = g[kk]; } catch (e){ continue; } if (Array.isArray(arr) && arr.length && arr[0] && typeof arr[0] === 'object' && (q < 4 || typeof arr[0].alive === 'boolean' || typeof arr[0].dead === 'boolean')) pkeys.push(kk); } }
+    pkeys.forEach(function(k){ var a; try { a = g[k]; } catch (e){} if (Array.isArray(a)) for (var i = 0; i < a.length; i++){ var o = a[i]; if (o && typeof o === 'object' && o !== pl && o.isPlayer !== true && out.indexOf(o) < 0) out.push(o); } }); return out; }
+  function shown(o){ var m = modelOf(o); try { return !m || m.group.visible !== false; } catch (e){ return true; } }
+  function nearest(L, p, rad, not){ var b = null, bd = rad; for (var i = 0; i < L.length; i++){ var o = L[i]; if (o === not || o.alive === false || o.dead === true || femOf(o) == null || !shown(o)) continue; var q = posOf(o); if (!q) continue; var d = p ? Math.hypot(q.x - p.x, q.z - p.z) : 0; if (d < bd){ bd = d; b = o; } } return b; }
+  var seenA = new WeakSet(), seenD = new WeakSet(), lastSt = null, deaths = 0, startAt = 0, ambAt = 0, lastHit = -1e9;
+  setInterval(function(){ var now = performance.now(); if (subT && now > subT){ subT = 0; if (sub) sub.style.opacity = 0; }
+    var g = G(); if (!g) return; var st; try { st = g.state; } catch (e){ return; }
+    makeBtn(); if (btn) btn.style.display = st === 'play' ? 'none' : 'block';
+    if (st !== lastSt){ if (st === 'play' && lastSt !== 'play'){ deaths = 0; startAt = now + 2600 + Math.random() * 1500; ambAt = now + 16000; } if (st !== 'play' && lastSt === 'play' && st === 'title') stop(); lastSt = st; }
+    if (st !== 'play' || g.VO) return;   /* VO = そのゲームが 自分の声の仕組みを持っている (27人の三番勝負)。参加者の声は そっちに まかせる */
+    var gore = 1; try { if (g.settings && typeof g.settings.gore === 'number') gore = g.settings.gore; } catch (e){}
+    var L = people(g), e = ear();
+    for (var i = 0; i < L.length; i++){ var o = L[i], dead = o.alive === false || o.dead === true; if (!dead){ if (o.alive === true || o.dead === false) seenA.add(o); continue; } if (seenD.has(o)) continue; seenD.add(o); if (!seenA.has(o) || femOf(o) == null) continue; deaths++;
+      (function(o){ var p = posOf(o), hitOk = now - lastHit > 1300; if (hitOk && react(gore ? 'hit' : 'hit0', o, { pr: 2 })) lastHit = now; if (!hitOk || Math.random() < .5) setTimeout(function(){ var b = nearest(L, p, 10, o); if (b) react('shock', b, { pr: 1 }); }, 700); })(o); }
+    if (startAt && now > startAt){ startAt = 0; var s = nearest(L, e, 26, null); if (s) react('start', s, {}); }
+    if (deaths > 0 && now > ambAt){ ambAt = now + 14000 + Math.random() * 10000; var a = nearest(L, e, 14, null); if (a && Math.random() < .75) react('nervous', a, { vol: .6 }); }
+  }, 250);
+  /* ---- 画面に出た セリフを読む ---- */
+  var ROLE = /(ゲームマスター|試験官|監督|店長|係員|店員|VIP|司会|？？？|[0-9０-９]+番の人)「([^「」]{2,70})」/, dirty = [], timer = 0;
+  function readEl(el){ if (!el || el.nodeType !== 1 || !el.isConnected) return; if (el.id === 'voxSub' || el.id === 'vsub' || el.closest('.screen,button,a,kbd,#voxSub,#vsub,[data-novox]')) return; if (el.children.length > 3) return; var t = el.textContent || ''; if (t.length > 170 || t.indexOf('「') < 0) return;
+    var m = ROLE.exec(t), role = m ? m[1] : '', q = m ? m[2] : ''; if (!m && el.id === 'msg'){ var m2 = /^\s*「([^「」]{2,70})」\s*$/.exec(t); if (m2){ q = m2[1]; role = ''; } } if (!q) return;
+    var now = performance.now(); if (heard[q] && now - heard[q] < 9000) return; heard[q] = now; speakRole(role, q, 0); }
+  function speakRole(role, q, tries){ var o = { pr: 2, sub: false, seed: 3 }, mm = /^([0-9０-９]+)番の人$/.exec(role);
+    if (mm){ var n = parseInt(mm[1].replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 65248); }), 10), g = G(), who = null; if (g){ var L = people(g); for (var i = 0; i < L.length; i++) if (noOf(L[i], i) === n && femOf(L[i]) != null){ who = L[i]; break; } } if (!who) return; o.who = who; o.seed = n; who.__voxT = -1e9; }
+    else { var R = window.__VOX_ROLE || {}, f = R[role || 'ゲームマスター']; o.fem = f === 'f'; o.seed = role ? role.length * 5 + role.charCodeAt(0) : 3; o.pitch = .92; o.rate = 1; }
+    if (!say(q, o) && tries < 4 && isOn()) setTimeout(function(){ speakRole(role, q, tries + 1); }, 700); }
+  try { new MutationObserver(function(recs){ for (var i = 0; i < recs.length; i++){ var t = recs[i].target; if (t && t.nodeType === 3) t = t.parentNode; if (t && dirty.indexOf(t) < 0) dirty.push(t); var ad = recs[i].addedNodes; for (var j = 0; ad && j < ad.length; j++) if (ad[j].nodeType === 1 && dirty.indexOf(ad[j]) < 0) dirty.push(ad[j]); } if (dirty.length > 60) dirty.length = 60; if (!timer) timer = setTimeout(function(){ timer = 0; var d = dirty; dirty = []; if (!isOn()) return; for (var i = 0; i < d.length; i++) readEl(d[i]); }, 150); }).observe(document.body, { childList: true, subtree: true, characterData: true }); } catch (e){}
+  window.__VOX = { say: say, react: react, femOf: femOf, stop: stop, isOn: isOn, lines: LN, voices: function(){ return { ja: ja.map(function(v){ return v.name; }), m: vm.map(function(v){ return v.name; }), f: vf.map(function(v){ return v.name; }) }; } };
+})();
+</script>
+<!-- /voice -->
 </body>
 </html>
