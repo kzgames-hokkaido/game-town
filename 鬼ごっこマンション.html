@@ -94,6 +94,7 @@ kbd{display:inline-block;border:1px solid #667;border-bottom-width:2px;border-ra
     <button class="opt sel" data-diff="normal">ふつう</button>
     <button class="opt" data-diff="hard">むずかしい</button>
   </div>
+  <div class="row" id="rageNote" style="font-size:13px;line-height:1.5">「むずかしい」は、<b>残り1分</b>になると<b>鬼が強くなる</b>（速くなる・遠くまで見える・うつのが早くなる・たまがふえる）。強くなった時に、くわしい中身が画面の左に出る</div>
   <div class="row"><span class="lab">こわい表現</span>
     <button class="opt sel" data-gore="1">あり（ひかえめ）</button>
     <button class="opt" data-gore="2">ちょいグロ</button>
@@ -1282,7 +1283,7 @@ function makeAgent(kind, name, modelOpts){
 }
 function placeAt(a, n){ a.pos.set(n.x + R(-.3, .3), n.y, n.z + R(-.3, .3)); a.pos.y = groundHeight(a.pos.x, a.pos.z, n.y + .6); }
 
-function newGame(){
+function newGame(){ rageReset();
   for (const tr of tracers) scene.remove(tr.line); tracers = [];
   for (const p of sprays) scene.remove(p.m); sprays = [];
   for (const o of onis) if (o.laser) scene.remove(o.laser);
@@ -1918,7 +1919,7 @@ function updateNPC(n, dt){
 
 // ---------- 鬼 ----------
 function senseOni(o){
-  const D = DIFF[settings.diff];
+  const D = curDiff();
   const fx = Math.sin(o.heading), fz = Math.cos(o.heading);
   let best = null, bd = 1e9, curD = -1;
   for (const r of runners){
@@ -1952,6 +1953,15 @@ function senseOni(o){
 }
 // ---------- 鬼のピストル ----------
 const GUN = PB ? { range: 20, ammo: 30, reload: 3, cool: .09, aimFar: .45, aimNear: .2 } : { range: 16, ammo: 6, reload: 2.5, cool: .45, aimFar: .75, aimNear: .3 };
+/* mansion_b31: ノーマルバージョンの「むずかしい」は、残り1分で 鬼が強くなる。数字を変える時は RAGE と、下の rageStart の文 (画面に出す詳細) を いっしょに直す */
+const GUN0 = { ...GUN }, RAGE = { on: false, t: 0, at: 60, diff: { walk: 4.2, chase: 6.2, vision: 36, second: 55, mapOni: -1 }, gun: { ammo: 9, reload: 1.6, aimFar: .5, aimNear: .2 }, locker: .5 };
+function curDiff(){ return RAGE.on ? RAGE.diff : DIFF[settings.diff]; }
+if (PB){ const q = $('rageNote'); if (q) q.style.display = 'none'; }
+function rageReset(){ RAGE.on = false; RAGE.t = 0; Object.assign(GUN, GUN0); const b = $('rageBox'); if (b) b.style.display = 'none'; for (const o of onis) if (o.m && o.m.light) o.m.light.color.setHex(0xff8a30); }
+function rageStart(){ RAGE.on = true; RAGE.t = 10; Object.assign(GUN, RAGE.gun); for (const o of onis){ if (!(o.reloadT > 0)) o.ammo = GUN.ammo; if (o.m && o.m.light) o.m.light.color.setHex(0xff1a1a); }
+  let b = $('rageBox'); if (!b){ b = document.createElement('div'); b.id = 'rageBox'; b.style.cssText = 'position:absolute;left:14px;top:250px;width:330px;max-width:44vw;background:rgba(70,6,6,.82);border:2px solid #ff4a3a;border-radius:12px;padding:9px 13px;color:#fff;font-size:14px;line-height:1.6;font-weight:700;pointer-events:none;text-align:left'; $('hud').appendChild(b); }
+  b.innerHTML = '<b style="font-size:17px;color:#ffb0a0">残り1分！ 鬼が強くなった</b><br>・速さ：歩き 3.8 → 4.2、追いかける時 5.7 → 6.2<br>・見えるきょり：28m → 36m<br>・ねらってから うつまで：0.75秒 → 0.5秒<br>　（近い時は 0.3秒 → 0.2秒）<br>・たま：6発 → 9発　リロード：2.5秒 → 1.6秒<br>・かくれたロッカーを開けてみる：2わり → 5わり<br>・鬼の明かりが 赤くなる'; b.style.display = 'block';
+  showMsg('残り1分！ 鬼が強くなった', 3); beep(180, .2, .3); setTimeout(() => beep(140, .22, .45), 320); }
 function muzzlePos(o){
   const h = o.heading, s = o.m.scale;
   return new THREE.Vector3(o.pos.x + (Math.cos(h) * .27 + Math.sin(h) * .72) * s, o.pos.y + 1.45 * s, o.pos.z + (-Math.sin(h) * .27 + Math.cos(h) * .72) * s);
@@ -2003,7 +2013,7 @@ function updateGuns(dt){
   }
 }
 function updateOni(o, dt){
-  const D = DIFF[settings.diff];
+  const D = curDiff();
   o.reach = false; o.aim = false;
   if (o.pause > 0){ o.pause -= dt; o.speedNow = 0; moveBody(o, 0, 0, dt); animModel(o, dt); return; }
   if (PB) circB(o, dt);
@@ -2021,7 +2031,7 @@ function updateOni(o, dt){
       }
       o.repathT -= dt;
       if (o.repathT <= 0 || !o.path.length){ o.repathT = 1; planPath(o, { x: l.dx, y: l.y, z: l.dz }); }
-      followPath(o, DIFF[settings.diff].walk * 1.2, dt);
+      followPath(o, curDiff().walk * 1.2, dt);
       animModel(o, dt); return;
     }
   }
@@ -2071,7 +2081,7 @@ function updateOni(o, dt){
   const hl = player.hidden;
   if (hl && !o.lockerHunt && Math.abs(o.pos.y - hl.y) < 1.2){
     const d = Math.hypot(o.pos.x - hl.dx, o.pos.z - hl.dz);
-    if (d < 1.6 && o.checked !== hl){ o.checked = hl; if (Math.random() < .2){ o.lockerHunt = hl; o.path = []; o.repathT = 0; } }
+    if (d < 1.6 && o.checked !== hl){ o.checked = hl; if (Math.random() < (RAGE.on ? RAGE.locker : .2)){ o.lockerHunt = hl; o.path = []; o.repathT = 0; } }
     if (d > 4 && o.checked === hl) o.checked = null;
   }
   if (o.state !== 'chase') o.aimTarget = null;
@@ -2351,7 +2361,7 @@ for (let k = 0; k < L; k++){
 }
 const floorOf = y => clamp(Math.floor((y + .8) / FH), 0, L - 1);
 function drawMinimap(){
-  const pk = floorOf(player.pos.y), D = DIFF[settings.diff];
+  const pk = floorOf(player.pos.y), D = curDiff();
   mg.clearRect(0, 0, 200, 200); mg.drawImage(mmFloors[pk], 0, 0);
   const P = (x, z) => [MMO + x * MMS, MMO + z * MMS];
   for (const n of npcs){
@@ -2396,7 +2406,9 @@ function fmt(t){ t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' 
 // ---------- 毎フレームの更新 ----------
 function update(dt){
   elapsed += dt;
-  const D = DIFF[settings.diff];
+  if (!PB && settings.diff === 'hard' && !RAGE.on && state === 'play' && elapsed >= COUNTDOWN && COUNTDOWN + GAME_TIME - elapsed <= RAGE.at) rageStart();
+  if (RAGE.t > 0){ RAGE.t -= dt; if (RAGE.t <= 0){ const b = $('rageBox'); if (b) b.style.display = 'none'; } }
+  const D = curDiff();
   // 鬼は最初から2人 (1人は1階、もう1人は最上階から)
   if (!onis[0].active && elapsed >= COUNTDOWN){ if (PB){ const [gx, gz] = GOAL.apt.W.map(GOAL.apt.s + 1.6, 1.25); onis[0].spawn = { x: gx, y: GOAL.y, z: gz }; activateOni(onis[0], '鬼が動き出した！'); } else { activateOni(onis[0], '鬼が2人、動き出した！'); activateOni(onis[1], '鬼が2人、動き出した！'); } }
   if (elapsed < COUNTDOWN){ const c = Math.ceil(COUNTDOWN - elapsed); if (c !== lastCount){ lastCount = c; if (c <= 3) beep(660); } }
@@ -2435,7 +2447,7 @@ function update(dt){
   $('warn').style.opacity = aimed ? (performance.now() % 300 < 180 ? 1 : .4) : chased ? 1 : 0;
   // HUD
   if (msgT > 0){ msgT -= dt; if (msgT <= 0) $('msg').style.opacity = 0; }
-  $('timer').textContent = elapsed < COUNTDOWN ? `鬼が来るまで ${Math.ceil(COUNTDOWN - elapsed)}` : (PB ? '爆破まで ' : '残り ') + fmt(COUNTDOWN + GAME_TIME - elapsed);
+  $('timer').textContent = elapsed < COUNTDOWN ? `鬼が来るまで ${Math.ceil(COUNTDOWN - elapsed)}` : (PB ? '爆破まで ' : '残り ') + fmt(COUNTDOWN + GAME_TIME - elapsed) + (RAGE.on ? '　鬼 強化中' : '');
   $('alive').textContent = `生存 ${runners.filter(r => r.alive).length}/${runners.length}`;
   drawMinimap();
   if (!teamPlan.done && elapsed >= teamPlan.at){ teamPlan.done = true; if (teamPlan.want || teamPlan.invite) formTeams(); }
@@ -2606,7 +2618,7 @@ function storyOni(o, dt){ const sc = o.scr; if (!sc) return false;
   if (o.aimTarget === p) o.aimTarget = null;
   const tg = sc.follow ? sc.follow.pos : sc.pt, d = Math.hypot(tg.x - o.pos.x, tg.z - o.pos.z, (tg.y - o.pos.y) * 2);
   o.repathT -= dt; if ((d > (sc.stop || 1.5) && !o.path.length) || o.needPlan || o.scrKey !== sc || (sc.follow && o.repathT <= 0 && (!(sc.follow.alive && sc.follow.goalB) || sc.follow.goalB !== o.followGoal))){ o.repathT = 1.2; o.needPlan = false; o.scrKey = sc; const fg = sc.follow && sc.follow.alive && sc.follow.goalB; planPath(o, fg ? { x: fg.x, y: fg.y, z: fg.z } : sc.follow ? (nearestNode(tg) || { x: tg.x, y: tg.y, z: tg.z }) : { x: tg.x, y: tg.y, z: tg.z }); o.followGoal = fg; }   /* 追いかけるときは、相手が向かっている行き先へ (目指す点が入れかわらない) */   /* 行き先が同じあいだは、道を決め直さない (行ったり来たりしないように) */
-  if (d > (sc.stop || 1.5)) followPath(o, sc.sp || DIFF[settings.diff].walk, dt); else { o.speedNow = 0; moveBody(o, 0, 0, dt); if (sc.next){ o.scr = sc.next; o.needPlan = true; } }   /* mansion_b26: next = 着いたら次の動き (道を順番にたどる) */
+  if (d > (sc.stop || 1.5)) followPath(o, sc.sp || curDiff().walk, dt); else { o.speedNow = 0; moveBody(o, 0, 0, dt); if (sc.next){ o.scr = sc.next; o.needPlan = true; } }   /* mansion_b26: next = 着いたら次の動き (道を順番にたどる) */
   if (sc.face && sc.face.alive){ turnTo(o, Math.atan2(sc.face.pos.x - o.pos.x, sc.face.pos.z - o.pos.z), dt, 10); o.aim = true; }
   animModel(o, dt); return true; }
 /* ゴールのボタン: あなたと、もう1人が同時に押すと開く */
@@ -2619,7 +2631,7 @@ function storyButtons(){ const A = SB.btnA, B = SB.btnB; if (!A) return false; c
   return false; }
 function updateStoryB(dt){
   if (!SB.on || state !== 'play') return; const T = elapsed - COUNTDOWN; if (T < 0) return;
-  const F = SB.F, r = SB.r, o = onis[0], D = DIFF[settings.diff], once = k => F[k] ? false : (F[k] = true);
+  const F = SB.F, r = SB.r, o = onis[0], D = curDiff(), once = k => F[k] ? false : (F[k] = true);
   const [n1, n2, n3, n4, n5, f6, f7, pt, n9, hp] = r;
   const sameF = (a, b) => Math.abs(a.pos.y - b.pos.y) < 1.5, dist = (a, b) => Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z);
   SB.btnMsgT -= dt;
@@ -2956,7 +2968,7 @@ function tick(){
   renderer.render(scene, camera);
 }
 window.__ready = true;
-window.__game = { nodes, walls, surfaces, get state(){ return state; }, get npcs(){ return npcs; }, get onis(){ return onis; }, get player(){ return player; }, setView(y, p){ yaw = y; pitch = p; }, get items(){ return items; }, get decoys(){ return decoys; }, throwDecoy, lockers, toggleLocker, nearLocker, GOAL, goalCands, get teams(){ return teams; }, EV, evRequest, evInside, evNearCall, get culprit(){ return culprit; }, evRiders: () => evRiders(), get bloodCount(){ return bloods.length; }, get sprayCount(){ return sprays.length; }, get teamPlan(){ return teamPlan; }, corpseDist, FAKE, fe, killNPC,get oniKills(){ return oniKills; }, set spawnSpread(v){ SPAWN_SPREAD = v; }, get elapsed(){ return elapsed; }, set elapsed(v){ elapsed = v; },
+window.__game = { nodes, walls, surfaces, get state(){ return state; }, get npcs(){ return npcs; }, get onis(){ return onis; }, get player(){ return player; }, setView(y, p){ yaw = y; pitch = p; }, get items(){ return items; }, get decoys(){ return decoys; }, throwDecoy, lockers, toggleLocker, nearLocker, GOAL, goalCands, get teams(){ return teams; }, EV, evRequest, evInside, evNearCall, get culprit(){ return culprit; }, evRiders: () => evRiders(), get bloodCount(){ return bloods.length; }, get sprayCount(){ return sprays.length; }, get teamPlan(){ return teamPlan; }, corpseDist, FAKE, fe, killNPC,get oniKills(){ return oniKills; }, set spawnSpread(v){ SPAWN_SPREAD = v; }, get elapsed(){ return elapsed; }, set elapsed(v){ elapsed = v; }, get RAGE(){ return RAGE; }, get GUN(){ return GUN; }, curDiff, get diffName(){ return settings.diff; },
   sim(sec){ const n = Math.round(sec / (1/30)); for (let i = 0; i < n; i++){ if (state === 'play') update(1/30); else if (state === 'caught') updateCaught(1/30); } renderer.render(scene, camera); } };
 loop();
 </script>
