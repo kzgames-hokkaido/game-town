@@ -1,6 +1,24 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+<!-- ===== うしろでは静かに (全ページ共通。2026-12-01 弟君「なんかずっと音楽流れてんだけど」「知らねぇ奴の声も聞こえんだけど」) -->
+<script>
+/* エクスプローラーから ゲームを開くと、前のゲームのタブが うしろに残る。ゲームは うしろでも動きつづけるので、音楽や 読み上げの声が ずっと鳴っていた。
+   → このページが 見えなくなったら (ほかのタブを開いた・Chrome を小さくした・ほかのウィンドウの下になった)、音 (AudioContext) を止めて、声 (speechSynthesis) を出さない。
+     見えるようになったら 元にもどす。ゲームが自分で 音を止めている時 (ポーズ中) は、もどさない。ゲームの進み方は 変えない (音だけ) */
+(function(){ if (window.__QUIET) return; var list = [], hid = function(){ return document.hidden; }; window.__QUIET = { list: list };
+  function wrap(name){ var O = window[name]; if (!O || O.__quiet) return; var W = function(opt){ var c = opt === undefined ? new O() : new O(opt), rs = c.resume.bind(c), sp = c.suspend.bind(c); c.__gameOff = false;
+      c.resume = function(){ c.__gameOff = false; if (hid()) return Promise.resolve(); return rs(); };      /* うしろにいる間は 鳴らし始めない */
+      c.suspend = function(){ c.__gameOff = true; return sp(); };                                          /* ゲームが 自分で止めた (ポーズ) */
+      c.__rs = rs; c.__sp = sp; list.push(c); if (hid()){ try { sp(); } catch (e){} } return c; };
+    W.prototype = O.prototype; W.__quiet = true; try { Object.setPrototypeOf(W, O); } catch (e){} window[name] = W; }
+  var same = window.webkitAudioContext && window.webkitAudioContext === window.AudioContext; wrap('AudioContext'); if (same) window.webkitAudioContext = window.AudioContext; else wrap('webkitAudioContext');
+  var SS = window.speechSynthesis; if (SS && SS.speak){ var say = SS.speak.bind(SS); try { SS.speak = function(u){ if (hid()) return; say(u); }; } catch (e){} }   /* うしろにいる間は しゃべらない */
+  function apply(){ var h = hid(); for (var i = 0; i < list.length; i++){ var c = list[i]; try { if (c.state === 'closed') continue; if (h) c.__sp(); else if (!c.__gameOff) c.__rs(); } catch (e){} } if (h && SS){ try { SS.cancel(); } catch (e){} } }
+  document.addEventListener('visibilitychange', apply); addEventListener('pagehide', function(){ if (SS){ try { SS.cancel(); } catch (e){} } });
+})();
+</script>
+<!-- /quiet -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>最新コーナー</title>
@@ -78,6 +96,11 @@ section.on{display:block}
    ひみつの仕かけ (にせのゴールなど) は書かない。 */
 const NEWS = [
   { d: '2026-12-01', items: [
+    ['fix', '<b>ぜんぶのゲーム・街・映画館</b>：ほかのタブを開いたり、ブラウザをうしろに回したりしても、前のページの<b>音楽や声が鳴りつづけていた</b>のを直した。ページが見えなくなったら音と声が止まって、もどって来たら元どおり鳴る。'],
+    ['fix', '<b>豪華客船</b>：星売買時間に、星が足りない人が<b>自分から買いに来る</b>ようにした。星が4つ以上の人の所へ、<b>手分けして</b>買いに行く。あなたの星が4つ以上なら、あなたの所へも、あなたが売れる星の数だけ買いに来て「星を1つ、○万円で売ってくれ！」と言う（7秒売らなければ、ほかの人の所へ行く）。のこりの人は、最初からほかの人の所へ買いに行く。全員が1万円以上のお金を持つようにした。'],
+    ['chg', '<b>豪華客船</b>：制限時間のあとに<b>星売買時間（60秒）</b>ができた。星が2つ以下の人は、星が4つ以上の人（緑色の光に包まれている）のそばで E → 星を1つ<b>1万〜3万円</b>で買える（値段は人によってちがう。お金は、ゲームに勝った時にもらえるみらいモールのチケットで払う）。星が4つ以上なら、買いに来た人（青い光）に星を売って、お金をもらえる（星3つはのこる）。星売買時間が終わった時に<b>星が2つ以下の人は失格</b>になった（前の「一応クリア」はなくなった）。<b>カード交換所はなくなった</b>。'],
+    ['new', '<b>映画館</b>に新しい映画<b>「続 毎日一人死ぬ村刑務所インフィニティ」</b>（8番スクリーン・3分50秒）。「毎日一人死ぬ村」の続き。仲間が裁判にかけられて、<b>1万年で脱出した囚人が0名</b>の「刑務所インフィニティ」に入れられてしまう。仲間を救うために、主人公もわざとつかまって刑務所へ。案内人とセキュリティ、3つのルール、食堂での計画、正門の鍵、そして「<b>赤鬼の刑</b>」…。最後は<b>「次回に続く」</b>。'],
+    ['chg', '<b>映画館</b>：<b>8番スクリーン</b>の部屋ができた（南がわの、いちばん東）。街への<b>出口</b>は、<b>東のかべ</b>に動いた（映画館に入ると、東の出口の前から始まる）。映画「毎日一人死ぬ村」の<b>村の人の一覧</b>は、西のかべに動いた。'],
     ['chg', '<b>L字マンション鬼ごっこ</b>（ノーマルバージョン）：鬼の強さ「<b>むずかしい</b>」は、<b>残り1分</b>になると<b>鬼が強くなる</b>。速さ（歩き3.8→4.2・追いかける時5.7→6.2）、見えるきょり（28m→36m）、ねらってからうつまで（0.75秒→0.5秒）、たま（6発→9発）、リロード（2.5秒→1.6秒）、かくれたロッカーを開けてみる（2わり→5わり）。鬼の明かりが赤くなって、強くなった中身が画面の左に10秒出る。'],
   ] },
   { d: '2026-11-30', items: [

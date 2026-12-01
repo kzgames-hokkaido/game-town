@@ -1,6 +1,24 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+<!-- ===== うしろでは静かに (全ページ共通。2026-12-01 弟君「なんかずっと音楽流れてんだけど」「知らねぇ奴の声も聞こえんだけど」) -->
+<script>
+/* エクスプローラーから ゲームを開くと、前のゲームのタブが うしろに残る。ゲームは うしろでも動きつづけるので、音楽や 読み上げの声が ずっと鳴っていた。
+   → このページが 見えなくなったら (ほかのタブを開いた・Chrome を小さくした・ほかのウィンドウの下になった)、音 (AudioContext) を止めて、声 (speechSynthesis) を出さない。
+     見えるようになったら 元にもどす。ゲームが自分で 音を止めている時 (ポーズ中) は、もどさない。ゲームの進み方は 変えない (音だけ) */
+(function(){ if (window.__QUIET) return; var list = [], hid = function(){ return document.hidden; }; window.__QUIET = { list: list };
+  function wrap(name){ var O = window[name]; if (!O || O.__quiet) return; var W = function(opt){ var c = opt === undefined ? new O() : new O(opt), rs = c.resume.bind(c), sp = c.suspend.bind(c); c.__gameOff = false;
+      c.resume = function(){ c.__gameOff = false; if (hid()) return Promise.resolve(); return rs(); };      /* うしろにいる間は 鳴らし始めない */
+      c.suspend = function(){ c.__gameOff = true; return sp(); };                                          /* ゲームが 自分で止めた (ポーズ) */
+      c.__rs = rs; c.__sp = sp; list.push(c); if (hid()){ try { sp(); } catch (e){} } return c; };
+    W.prototype = O.prototype; W.__quiet = true; try { Object.setPrototypeOf(W, O); } catch (e){} window[name] = W; }
+  var same = window.webkitAudioContext && window.webkitAudioContext === window.AudioContext; wrap('AudioContext'); if (same) window.webkitAudioContext = window.AudioContext; else wrap('webkitAudioContext');
+  var SS = window.speechSynthesis; if (SS && SS.speak){ var say = SS.speak.bind(SS); try { SS.speak = function(u){ if (hid()) return; say(u); }; } catch (e){} }   /* うしろにいる間は しゃべらない */
+  function apply(){ var h = hid(); for (var i = 0; i < list.length; i++){ var c = list[i]; try { if (c.state === 'closed') continue; if (h) c.__sp(); else if (!c.__gameOff) c.__rs(); } catch (e){} } if (h && SS){ try { SS.cancel(); } catch (e){} } }
+  document.addEventListener('visibilitychange', apply); addEventListener('pagehide', function(){ if (SS){ try { SS.cancel(); } catch (e){} } });
+})();
+</script>
+<!-- /quiet -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>映画館</title>
@@ -80,7 +98,7 @@ a.sub{text-align:center;text-decoration:none}
 
 <div class="screen on" id="title"><div class="panel">
   <h1><small>ゲームの街</small>映画館</h1>
-  <p>ゲームの街の<b>ゲームについての映画</b>と、<b>新作の映画</b>を上映している映画館。広いロビーに、<b>1番〜7番のスクリーン</b>の入口がならんでいる（1つずつ別の部屋）。入口の<b>ポスター</b>の前か、スクリーンの部屋の中で映画をえらぶと、その部屋の客席にすわって見られる。映画は<b>7本</b>で、<b>ぜんぶ無料</b>。見るのをやめる時は、<kbd>E</kbd> を<b>長おし</b>する。</p>
+  <p>ゲームの街の<b>ゲームについての映画</b>と、<b>新作の映画</b>を上映している映画館。広いロビーに、<b>1番〜8番のスクリーン</b>の入口がならんでいる（1つずつ別の部屋）。入口の<b>ポスター</b>の前か、スクリーンの部屋の中で映画をえらぶと、その部屋の客席にすわって見られる。映画は<b>8本</b>で、<b>ぜんぶ無料</b>。見るのをやめる時は、<kbd>E</kbd> を<b>長おし</b>する。</p>
   <ul class="films" id="filmList"></ul>
   <p style="font-size:13px">映画の中では、人が<b>たおれる・落ちる</b>場面が出る。とちゅうでやめられる。</p>
   <p style="margin:8px 0 0;font-weight:800;font-size:14px">こわい表現（映画「24の逃走所」で、かまれた時。映画「毎日一人死ぬ村」の言葉）</p>
@@ -111,7 +129,9 @@ const $ = id => document.getElementById(id);
 const R = (a, b) => a + (b - a) * Math.random();
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const pick = a => a[(Math.random() * a.length) | 0];
-/* cinema_v11 (2026-11-30 弟君「ロビーをもっと広くして。何番スクリーンとか書いてるけど実質同じスクリーンやん！ ロビーにいるNPCはゼロだし」): ロビーを 20×14m → 56×22m に。スクリーンを 1番〜7番の 別々の部屋に (HALLS・buildHall。映画は その番号の部屋で流れる)。ロビーに 人を 22人 (lobby・updLobby)。7本目の映画「毎日一人死ぬ村」(CLIPS.village)。
+/* cinema_v12 (2026-12-01 弟君「新しい映画（毎日一人死ぬ村の続編）」): 8本目の映画「続 毎日一人死ぬ村刑務所インフィニティ」(CLIPS.prison・24場面)。8番スクリーンの部屋を 南のかべの 東よりに足した (HALLS は 北4・南4)。
+   そこにあった 街への出口は 東のかべへ (EXITZ)、村の人の一覧は 西のかべへ動かした。
+   cinema_v11 (2026-11-30 弟君「ロビーをもっと広くして。何番スクリーンとか書いてるけど実質同じスクリーンやん！ ロビーにいるNPCはゼロだし」): ロビーを 20×14m → 56×22m に。スクリーンを 1番〜7番の 別々の部屋に (HALLS・buildHall。映画は その番号の部屋で流れる)。ロビーに 人を 22人 (lobby・updLobby)。7本目の映画「毎日一人死ぬ村」(CLIPS.village)。
    cinema_v10 (2026-11-26 弟君が写真でくれた人形のとおり): 「24の逃走所」の 生存者24人・スワット20人を、人形と同じ服・かみ・ぼうしに (体は いつもの人。fig_snip.js の FIG.CIV・FIG.SWAT)。だれが どの場面でやられるかは FIG.CIV の sv。
    スワットの場面 = 特殊感染者が入って来たら バラバラに分かれて戦う → 15人がやられたあと、のこった5人が もう一度集まって戦う (やられる順 = FIG.SWAT の ord。場所は SWP・集まる場所は SWG)。車から2人が落ちる場面 = 道路ではなく くずれていく橋 (s.E.bridge・s.bv)。
    ロビーのかべ: 東のかべに 生存者24人、西のかべに スワット20人の 一覧 (roster)。
@@ -171,21 +191,21 @@ const walls = [], surfaces = [];
 const LX = 28, ZW = 10, ZL = 32, HLB = 5.2, HAX = 7, RW = 5.4, HDEP = 18.5, HA = 6.6, NROW = 5, FRONT = -1.6, RAMP0 = 2.95, RAMP1 = 11.45;
 const rowL = r => 3.8 + (NROW - 1 - r) * 1.7, rowH = r => -(NROW - 1 - r) * .32;
 const SCR = { w: 10.5, h: 5.9, y: 2.15 };
-const HALLS = [[-21, -1], [-7, -1], [7, -1], [21, -1], [-21, 1], [-7, 1], [7, 1]].map(([cx, dir], i) => ({ i, cx, dir, z0: dir < 0 ? ZW : ZL }));
+const HALLS = [[-21, -1], [-7, -1], [7, -1], [21, -1], [-21, 1], [-7, 1], [7, 1], [21, 1]].map(([cx, dir], i) => ({ i, cx, dir, z0: dir < 0 ? ZW : ZL }));
 const wz = (H, l) => H.z0 + H.dir * l;
-const EXITX = 21;   /* 街への出口 (南のかべの 東より) */
+const EXITZ = 26.5;   /* 街への出口 (東のかべ。cinema_v12: 前は 南のかべの 東よりだったが、そこは 8番スクリーンになった) */
 function ctex(w, h, draw){ const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; }
 const M = { carpet: std({ map: ctex(128, 128, c => { c.fillStyle = '#7a1a22'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#8f2630'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++){ c.beginPath(); c.arc(16 + i * 32, 16 + j * 32, 6, 0, 7); c.fill(); } c.fillStyle = '#c8a040'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) c.fillRect(i * 32, j * 32, 2, 2); }), roughness: .95 }),
   wall: std({ color: 0x8a4a56, roughness: .9 }), wallA: std({ color: 0x2a2632, roughness: 1 }), ceil: std({ color: 0x3a3440, roughness: 1 }), gold: std({ color: 0xc8a040, metalness: .6, roughness: .35 }), dark: std({ color: 0x111115, roughness: .9 }), step: std({ color: 0x2a2630, roughness: .95 }),
   seat: std({ color: 0x8a1a24, roughness: .8 }), wood: std({ color: 0x6a4a2e, roughness: .8 }), glass: std({ color: 0x9fd0e8, transparent: true, opacity: .3, roughness: .1 }), lamp: new THREE.MeshBasicMaterial({ color: 0xffe2a8 }), stepL: new THREE.MeshBasicMaterial({ color: 0x4a8aff }), curtain: std({ color: 0x6a1018, roughness: .9 }), white: std({ color: 0xf0ece0, roughness: .7 }), pop: std({ color: 0xf2d24a, roughness: .7 }), red: std({ color: 0xc0281e, roughness: .6 }),
   leaf: std({ color: 0x2e7a3a, roughness: .9 }), pot: std({ color: 0x8a5a3a, roughness: .9 }), marble: std({ color: 0xd8d0c4, roughness: .5 }) };
-/* 部屋ごとの色 (いす・幕): 1 赤・2 青・3 緑・4 むらさき・5 だいだい・6 青緑・7 こん */
-const HCOL = [[0x8a1a24, 0x6a1018], [0x1e3f8a, 0x142a5e], [0x1e6a3a, 0x144a28], [0x5e2a8a, 0x3e1a5e], [0x9a5a1a, 0x6a3c10], [0x1a6a6e, 0x104a4c], [0x2a2a6a, 0x1a1a48]];
+/* 部屋ごとの色 (いす・幕): 1 赤・2 青・3 緑・4 むらさき・5 だいだい・6 青緑・7 こん・8 灰色 */
+const HCOL = [[0x8a1a24, 0x6a1018], [0x1e3f8a, 0x142a5e], [0x1e6a3a, 0x144a28], [0x5e2a8a, 0x3e1a5e], [0x9a5a1a, 0x6a3c10], [0x1a6a6e, 0x104a4c], [0x2a2a6a, 0x1a1a48], [0x5a5e68, 0x34373e]];
 function box(x0, y0, z0, x1, y1, z1, mat){ const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); scene.add(m); return m; }
 function solid(x0, y0, z0, x1, y1, z1, mat){ walls.push({ x0, x1, z0, z1, y0, y1 }); return mat ? box(x0, y0, z0, x1, y1, z1, mat) : null; }
 function sign(txt, x, y, z, w, h, bg, fg, ry = 0){ const t = ctex(256, Math.round(256 * h / w), (c, W, H) => { c.fillStyle = bg; c.fillRect(0, 0, W, H); c.fillStyle = fg; c.font = '900 ' + Math.round(H * .6) + 'px "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, W / 2, H / 2 + 2, W - 12); }); const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t })); p.position.set(x, y, z); p.rotation.y = ry; scene.add(p); return p; }
 const posters = [];
-const BENCH = [[3, 20.5, 7, 21.5], [-19, 20.5, -15, 21.5], [-24.6, 14.2, -23.6, 18.2], [26, 24.5, 27, 28.5], [12, 14.6, 16, 15.6], [-3, 27.4, 1, 28.4]];   /* ロビーのベンチ [x0, z0, x1, z1] */
+const BENCH = [[3, 20.5, 7, 21.5], [-19, 20.5, -15, 21.5], [-24.6, 14.2, -23.6, 18.2], [26, 21.3, 27, 24.2], [12, 14.6, 16, 15.6], [-3, 27.4, 1, 28.4]];   /* ロビーのベンチ [x0, z0, x1, z1] */
 const PILLAR = [[-14, 16.5], [0, 16.5], [14, 16.5], [-14, 25.5], [0, 25.5], [14, 25.5]];
 { /* ---- ロビー ---- */
   surfaces.push({ x0: -LX, x1: LX, z0: ZW - .25, z1: ZL + .25, h0: 0, h1: 0 }); { const t = M.carpet.map.clone(); t.repeat.set(LX, (ZL - ZW) / 2); t.needsUpdate = true; const f = new THREE.Mesh(new THREE.PlaneGeometry(LX * 2, ZL - ZW + .5), std({ map: t, roughness: .95 })); f.rotation.x = -Math.PI / 2; f.position.set(0, 0, (ZW + ZL) / 2); scene.add(f); }
@@ -194,15 +214,15 @@ const PILLAR = [[-14, 16.5], [0, 16.5], [14, 16.5], [-14, 25.5], [0, 25.5], [14,
   for (const [x, z] of PILLAR){ solid(x - .35, 0, z - .35, x + .35, HLB, z + .35, M.marble); box(x - .42, 0, z - .42, x + .42, .3, z + .42, M.gold); box(x - .42, HLB - .3, z - .42, x + .42, HLB, z + .42, M.gold); }
   for (const [x0, z0, x1, z1] of BENCH){ solid(x0, 0, z0, x1, .45, z1, M.seat); box(x0, 0, z0, x1, .08, z1, M.gold); }
   for (const [x, z] of [[-17.6, 10.75], [17.6, 10.75], [-10.4, 10.75], [10.4, 10.75], [-17.6, 31.25], [-10.4, 31.25], [3.6, 31.25], [-10.8, 18.2], [-5.4, 23.9], [9, 27.2]]){   /* うえ木は 入口 (cx ± 5.4〜7) の前に 置かない */ const p = new THREE.Mesh(new THREE.CylinderGeometry(.32, .24, .6, 12), M.pot); p.position.set(x, .3, z); scene.add(p); const l = new THREE.Mesh(new THREE.SphereGeometry(.55, 10, 8), M.leaf); l.position.set(x, 1.15, z); l.scale.y = 1.35; scene.add(l); walls.push({ x0: x - .3, x1: x + .3, z0: z - .3, z1: z + .3, y0: 0, y1: 1.6 }); }
-  /* 南のかべの 東より: 街への出口 */
-  solid(14, 0, ZL, LX, HLB, ZL + .4, M.wall); solid(EXITX - 1.7, 0, ZL - .12, EXITX + 1.7, 2.7, ZL, M.glass); box(EXITX - 1.85, 0, ZL - .16, EXITX - 1.7, 2.8, ZL, M.gold); box(EXITX + 1.7, 0, ZL - .16, EXITX + 1.85, 2.8, ZL, M.gold); box(EXITX - 1.85, 2.7, ZL - .16, EXITX + 1.85, 2.85, ZL, M.gold); sign('出口（ゲームの街）', EXITX, 3.25, ZL - .03, 3.2, .5, '#101014', '#7dff9a', Math.PI);
+  /* 東のかべ: 街への出口 (cinema_v12。ガラスの戸は かべの前に はってあるだけ) */
+  solid(LX - .12, 0, EXITZ - 1.7, LX, 2.7, EXITZ + 1.7, M.glass); box(LX - .16, 0, EXITZ - 1.85, LX, 2.8, EXITZ - 1.7, M.gold); box(LX - .16, 0, EXITZ + 1.7, LX, 2.8, EXITZ + 1.85, M.gold); box(LX - .16, 2.7, EXITZ - 1.85, LX, 2.85, EXITZ + 1.85, M.gold); sign('出口（ゲームの街）', LX - .03, 3.25, EXITZ, 3.2, .5, '#101014', '#7dff9a', -Math.PI / 2);
   /* 売店 (ポップコーン。場所は 前と同じ。広くなったロビーでは 島になるので、後ろに かべを足す) */
   solid(-10.05, 0, 19, -9.72, 2.9, 23.6, M.red); box(-10.07, 2.9, 18.98, -9.7, 3.0, 23.62, M.gold);
   solid(-9.6, 0, 19.2, -6.2, 1.1, 20.4, M.wood); box(-9.7, 1.1, 19.1, -6.1, 1.16, 20.5, M.gold); solid(-9.4, 0, 21.6, -8.2, 2.15, 23.4, null); box(-9.4, 0, 21.6, -8.2, 1.05, 23.4, M.red); box(-9.43, 1.05, 21.57, -8.17, 1.1, 23.43, M.gold); box(-9.43, 2.0, 21.57, -8.17, 2.15, 23.43, M.red); box(-9.4, 1.1, 21.6, -9.36, 2.0, 23.4, M.red);
   for (const z of [21.6, 23.36]){ box(-8.24, 1.1, z, -8.2, 2.0, z + .04, M.gold); box(-9.36, 1.1, z + (z < 22 ? 0 : .02), -8.24, 2.0, z + (z < 22 ? .02 : .04), M.glass); } box(-8.22, 1.1, 21.64, -8.2, 2.0, 23.36, M.glass); sign('ポップコーン', -8.15, 2.5, 22.5, 1.9, .42, '#c0281e', '#fff', Math.PI / 2);
   /* 案内カウンター */
   solid(8, 0, 25, 13, 1.1, 26.1, M.wood); box(7.9, 1.1, 24.9, 13.1, 1.16, 26.2, M.gold); sign('案内（映画は ぜんぶ無料）', 10.5, .62, 24.97, 4.2, .42, '#101014', '#ffd24a', Math.PI);
-  sign('ゲームの街 映画館　1番〜4番スクリーン', 0, HLB - .45, ZW + .23, 13, .55, '#101014', '#ffd24a'); sign('5番〜7番スクリーン', -7, HLB - .45, ZL - .23, 7, .55, '#101014', '#ffd24a', Math.PI);
+  sign('ゲームの街 映画館　1番〜4番スクリーン', 0, HLB - .45, ZW + .23, 13, .55, '#101014', '#ffd24a'); sign('5番〜8番スクリーン', 0, HLB - .45, ZL - .23, 7, .55, '#101014', '#ffd24a', Math.PI);
 }
 /* ---- スクリーンの部屋 ---- */
 function buildHall(H){ const cx = H.cx, [cS, cC] = HCOL[H.i], mSeat = std({ color: cS, roughness: .8 }), mCur = std({ color: cC, roughness: .9 }), face = H.dir < 0 ? 0 : Math.PI;
@@ -610,7 +630,7 @@ for (const H of HALLS){ const used = new Set(); for (let i = 0; i < 7; i++){ let
 const lobby = [];
 const WAY = [[-22, 14], [-12, 14.5], [-3, 13.6], [6, 13.4], [19, 13.8], [24, 19], [20, 23.5], [10, 22.5], [3, 24], [-4, 19], [-13, 28], [-22, 27.5], [-24, 20], [-5, 30], [8, 29.6], [18, 29], [-17, 18], [5, 17.6], [-12, 17], [22, 28.5]];
 for (let i = 0; i < 9; i++){ const w = WAY[(i * 7) % WAY.length]; lobby.push({ kind: 'walk', m: mkP(), pos: new THREE.Vector3(w[0], 0, w[1]), vy: 0, radius: .3, heading: R(0, 6.28), speedNow: 0, phase: R(0, 6), tgt: null, wait: R(0, 3), sp: R(1.0, 1.5), stuck: 0 }); }
-for (const [hi, dx] of [[0, -.7], [2, .6], [3, -.5], [5, .7], [6, -.4]]){ const H = HALLS[hi], a = { kind: 'look', m: mkP(), h: H.dir < 0 ? Math.PI : 0, phase: R(0, 6) }; a.m.group.position.set(H.cx + dx, 0, wz(H, -1.8 - Math.abs(dx) * .6)); a.m.group.rotation.set(0, a.h, 0); lobby.push(a); }
+for (const [hi, dx] of [[0, -.7], [2, .6], [3, -.5], [5, .7], [7, -.4]]){ const H = HALLS[hi], a = { kind: 'look', m: mkP(), h: H.dir < 0 ? Math.PI : 0, phase: R(0, 6) }; a.m.group.position.set(H.cx + dx, 0, wz(H, -1.8 - Math.abs(dx) * .6)); a.m.group.rotation.set(0, a.h, 0); lobby.push(a); }
 for (const [x, z, h] of [[4, 21, 0], [6.2, 21, Math.PI], [-17, 21, 0], [-24.1, 16, Math.PI / 2], [14, 15.1, 0], [-1, 27.9, Math.PI]]){ const a = { kind: 'sit', m: mkP() }; sit(a.m, x, -.38, z, h); a.m.group.position.x += Math.sin(h) * .12; a.m.group.position.z += Math.cos(h) * .12; lobby.push(a); }
 for (const [x, z, h] of [[-9.0, 20.95, Math.PI / 2], [10.5, 26.7, Math.PI]]){ const a = { kind: 'staff', m: mkP({ shirt: 0xc0281e, pants: 0x1a1a22, scale: 1, look: { hat: 'cap', hatColor: 0xc0281e } }), h, phase: R(0, 6) }; a.m.group.position.set(x, 0, z); a.m.group.rotation.set(0, h, 0); lobby.push(a); }
 let lobT = 0;
@@ -638,6 +658,7 @@ const TUNES = (() => { const T = {};
     for (const [s, m] of [[0, 79], [3, 83], [4, 86], [6, 81], [9, 78], [10, 81], [12, 83], [15, 79], [16, 76], [18, 76], [21, 79], [22, 84], [23, 83]]) ev.push([s, m, 2, .06, 'sine']); T.history = { step: .3, len: 24, ev }; }
   { const ev = []; for (let q = 0; q < 32; q++){ ev.push([q, [38, 38, 34, 36][(q / 8) | 0], .6, .085, 'triangle']); if (q % 4 === 0) ev.push([q, -1]); if (q % 8 === 6) ev.push([q, -2]); } [[62, 65, 69], [58, 62, 65], [55, 58, 62], [57, 61, 64]].forEach((c, b) => c.forEach(m => ev.push([b * 8, m, 7.5, .035, 'sine']))); for (const [q, m] of [[0, 74], [3, 72], [4, 69], [8, 70], [11, 69], [12, 65], [16, 67], [19, 70], [20, 74], [24, 73], [28, 76]]) ev.push([q, m, 2.5, .05, 'triangle']); T.escape = { step: .24, len: 32, ev }; }
   { const ev = []; [[38, 50], [36, 48], [34, 46], [33, 45]].forEach(([b, m], k) => { ev.push([k * 4, b, 4, .085, 'sine']); ev.push([k * 4, m + 12, 1.3, .035, 'triangle']); ev.push([k * 4 + 1, m + 15, 1.3, .03, 'triangle']); ev.push([k * 4 + 2, m + 19, 1.3, .03, 'triangle']); ev.push([k * 4 + 3, m + 15, 1.3, .025, 'triangle']); }); ev.push([6, 77, 3, .03, 'sine'], [14, 76, 3, .03, 'sine'], [0, -1], [8, -1]); T.mystery = { step: .46, len: 16, ev }; }   /* cinema_v11: 「毎日一人死ぬ村」の曲 */
+  { const ev = []; for (let q = 0; q < 16; q++){ ev.push([q, [36, 36, 39, 34][(q / 4) | 0], .7, .085, 'triangle']); if (q % 4 === 0) ev.push([q, -1]); if (q % 8 === 6) ev.push([q, -2]); } for (const [q, m] of [[0, 60], [2, 63], [3, 62], [4, 60], [6, 67], [8, 66], [10, 63], [12, 58], [14, 62]]) ev.push([q, m, 1.6, .045, 'sine']); T.prison = { step: .34, len: 16, ev }; }   /* cinema_v12: 「刑務所インフィニティ」の曲 */
   return T; })();
 let mus = null;
 function playTune(k){ mus = AX ? { k, T: TUNES[k], next: 0, t0: AX.currentTime + .15 } : null; }
@@ -1341,7 +1362,157 @@ window.FIG = FIG;
         else { H.m.group.visible = true; path(H, sg(u, .56, .94), [[-3.2, -2.5], [-2.6, .6], [.6, 2.6], [5.2, 2.4]], {}); C.m.group.visible = true; path(C, sg(u, .6, 1), [[-4.2, -2.2], [-3.4, 1.2], [.2, 3.1], [5.2, 3]], {}); } }
       else { env('edge'); for (const m of s.spk) m.position.y = -.6; s.log.visible = false; s.net.visible = false; s.pit.scale.x = .001; wk(H, 0, 1, 8, .9, -9, .5); wk(C, 0, 1, 10, .4, -6.5, .9); }
     } };
-  { const tmp = new THREE.Group(); ROSTER.push(roster(VCAST, 5, '映画「毎日一人死ぬ村」　村の人 10人', 16.6, ZL - .15, Math.PI, v => v.mk(tmp).m)); }   /* cinema_v11: 村の住民一覧 (だれが どうなるかは 書かない) */
+  /* ===== 映画「続 毎日一人死ぬ村刑務所インフィニティ」(cinema_v12。2026-12-01 弟君が話してくれた すじ書きのとおり。題名も本人) =====
+     「毎日一人死ぬ村」の続き。24場面 (PRI_D 秒)。U = 場面の番号 + その場面の中の 0〜1。
+     場所は s.E: 町 town・裁判所 court・刑務所の外 out・銀行 bank・雑居房エリア yard・部屋 cell・食堂 mess・ハッキングの部屋 hack・赤鬼の刑の場所 arena・独居房エリア solo・独居房の中 scell・看守エリア guard・第四のエリア q4。
+     人 (名前は付けない): 主人公 H (ふだんの服)／Hp (囚人服)・仲間 C／Cp・刑務所で仲間になった囚人 A・赤鬼の刑を受けた もう1人 B・案内人 G (鍵を持つ)・セキュリティ S0〜S2 (赤いはちまき・こん棒)・
+     ほかの囚人 X0〜X5・裁判官 J・警察 P0 P1・銀行の人 T・看守 W (1名だけ)・看守ロボット R0〜R2・赤鬼 ONI。囚人服は しま模様 (主人公 = だいだい・仲間 = 青とぼうし・A = 緑・ほか = 黒)。
+     独居房に入れられるのは 案内人 (2026-12-01 本人に聞いて決めた) */
+  const PRI_D = [9, 9, 9, 9, 7, 10, 9, 10, 9, 9, 8, 10, 10, 10, 9, 9, 9, 8, 10, 9, 9, 9, 9, 7], PRI_N = PRI_D.length;
+  const P_CITY = { sky: 0xa8c8e0, fog: [50, 170], amb: 1.3 }, P_OUT = { sky: 0x8a96a8, fog: [60, 220], amb: 1.15 }, P_IN = { sky: 0x101216, fog: [30, 90], amb: 1.05 }, P_DK = { sky: 0x060608, fog: [18, 60], amb: .85 }, P_AR = { sky: 0x1a0c0a, fog: [30, 90], amb: 1.05 };
+  const PRI_ENV = [
+    { ...P_CITY, cam: [0, 3.6, 13, -1, 1.4, 1] }, { ...INS, cam: [4.6, 3.2, 8, 0, 1.7, -2.2] }, { ...P_OUT, cam: [0, 7, 28, 0, 4.2, -8], c2: [.55, 1, 4, 2.2, 3, 7.2, 1.3, -7] },
+    { ...INS, cam: [.5, 3.2, 9, 0, 1.4, -1.5] }, { ...INS, cam: [4.6, 3.2, 8, 0, 1.7, -2.2] }, { ...P_OUT, cam: [-3, 6.5, 26, 1, 4.4, -8], c2: [.5, 1, 3.6, 2.2, 3.4, 7.2, 1.3, -7] },
+    { ...P_IN, cam: [0, 4.2, 12.5, 1.5, 1.5, -1.5] }, { ...P_IN, cam: [-1, 2.6, 7.6, -.4, 1.4, -1] }, { ...P_IN, cam: [-1, 2.4, 6.8, .1, 1.5, -1] },
+    { ...P_IN, cam: [.6, 2.8, 7.4, -.6, 1.3, -1] }, { ...P_IN, cam: [.6, 2.8, 7.4, -.2, 1.3, -1] }, { ...INS, cam: [3.7, 2.6, 5.8, 3.9, 1.1, -1] },
+    { ...P_DK, cam: [1.7, 2.1, 2.7, 0, 1.45, -1.9] }, { ...P_IN, cam: [.3, 3.6, 6.4, 0, .5, -.3], c2: [.52, 1, 1.5, 1.5, 3.2, .15, 1.05, 0] }, { ...P_DK, amb: .95, cam: [-1.6, 2.8, 7.6, -1.6, 1.3, -.5] },
+    { ...P_AR, cam: [2.5, 4.8, 13, .5, 1.5, -1] }, { ...P_AR, cam: [3.5, 4.8, 13, 2, 1.5, -1] }, { ...P_AR, cam: [-4.6, 3.6, 5.2, -8.8, 3.1, 1], c2: [.6, 1, 2.5, 4.8, 13, .5, 1.5, -1] },
+    { ...P_AR, cam: [.5, 3, 9, -1, 1.9, -.5] }, { ...P_DK, amb: .95, cam: [1, 2.3, 6.6, -.4, 1.3, -2] }, { ...P_IN, cam: [0, 3, 9, 0, 1.5, -1] },
+    { ...P_DK, amb: .9, cam: [-4, 2.4, 7.5, -1, 1.6, -2.6], c2: [.5, 1, 0, 1.7, 3.4, 0, .7, -.4] }, { ...INS, cam: [0, 2.6, 7.4, 0, 1.4, -1.5] }, { sky: 0x020204, fog: [10, 40], amb: .75, cam: [0, 2.6, 10, 0, 2.4, -6] } ];
+  CLIPS.prison = { n: '刑務所インフィニティ', dyn: U => { const k = Math.min(PRI_N - 1, Math.floor(U)), e = PRI_ENV[k], u = U - k; return e.c2 && u > e.c2[0] && u < e.c2[1] ? { ...e, cam: e.c2.slice(2) } : e; },
+    build(g){ const s = { c: {}, all: [], E: {}, fx: [], rEyes: [] }, c = s.c, A = (key, a) => { c[key] = a; s.all.push(a); return a; }, HP = Math.PI / 2;
+      const uni = (col, o = {}) => actor(g, col, 0x8a8a92, { skin: o.skin || 0xe9bb98, hair: o.hair, scale: o.scale, look: { stripe: true, ...(o.look || {}) } });
+      /* 大きな字の看板 (label は 横256点なので、大きい看板は こちら) */
+      const big = (par, t, x, y, z, w, h, col, bg) => { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.max(48, Math.round(1024 * h / w)); const q = cv.getContext('2d'); q.fillStyle = bg; q.fillRect(0, 0, cv.width, cv.height); q.fillStyle = col; q.font = '900 ' + Math.round(cv.height * .7) + 'px ' + FONT; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(t, 512, cv.height / 2 + 4, 980); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx })); m.position.set(x, y, z); par.add(m); return m; };
+      const room = (name, w, d, floor, wall, hg = 4) => { const q = s.E[name] = grp(g); bx(q, 0, -.05, 0, w, .1, d, floor); bx(q, 0, hg / 2, -d / 2, w, hg, .2, wall); for (const sd of [-1, 1]) bx(q, sd * w / 2, hg / 2, 0, .2, hg, d, wall); return q; };
+      const bars = (par, x0, x1, y0, y1, z, col = 0x8a9098) => { for (let x = x0; x <= x1 + .001; x += .3) cy(par, x, (y0 + y1) / 2, z, .035, y1 - y0, col); for (const y of [y0 + .04, y1]) bx(par, (x0 + x1) / 2, y, z, x1 - x0 + .1, .08, .1, col); };
+      /* ---- 人 ---- */
+      A('H', hero(g)); A('C', actor(g, 0x3498db, 0x34495e, { skin: 0xe9bb98, look: { hat: 'cap', hatColor: 0x1e5aa8 } }));
+      A('Hp', uni(0xe67e22, { skin: 0xf2cdb0 })); A('Cp', uni(0x3498db, { skin: 0xe9bb98, look: { hat: 'cap', hatColor: 0x1e5aa8 } }));
+      A('A', uni(0x2e9a4a, { skin: 0xd9a47f, hair: 0x8a5a2a, look: { hair: 'spiky' } })); A('B', uni(0x3a3a42, { skin: 0xe9bb98, look: { hair: 'mohawk' } }));
+      A('G', uni(0x3a3a42, { skin: 0xd9a47f, hair: 0x2a2a2a, scale: 1.12, look: { hair: 'slick', scarf: 0xc8a040 } })); s.key = grp(c.G.m.group, .19, .98, .1); bx(s.key, 0, -.12, 0, .04, .26, .03, 0xffd24a, 1); sp(s.key, 0, .04, 0, .06, 0xffd24a, 1); bx(s.key, .04, -.2, 0, .07, .04, .03, 0xffd24a, 1);
+      for (let i = 0; i < 3; i++){ const a = A('S' + i, uni(0x3a3a42, { skin: SKIN[i], look: { hat: 'headband', hatColor: 0xd02020 } })); bx(a.m.armR, 0, -.78, .1, .05, .05, .55, 0x15151a); }
+      [{}, { hair: 'buzz' }, { hair: 'curly' }, { glasses: true }, { hair: 'bob' }, { hat: 'beanie', hatColor: 0x455a64 }].forEach((lk, i) => A('X' + i, uni(0x3a3a42, { skin: SKIN[(i + 1) % 4], hair: HAIRS[i % HAIRS.length], scale: .94 + (i % 3) * .05, look: lk })));
+      A('J', actor(g, 0x15151a, 0x15151a, { skin: 0xf2cdb0, hair: 0xe8e8e8, look: { hair: 'curly', glasses: true }, scale: 1.04 })); bx(c.J.m.armR, 0, -.66, .12, .1, .1, .3, 0x5a3a20);
+      for (let i = 0; i < 2; i++) A('P' + i, actor(g, 0x1e2a4a, 0x1a2238, { skin: SKIN[i + 1], look: { hat: 'cap', hatColor: 0x1e2a4a } }));
+      A('T', actor(g, 0xf0f0f0, 0x2a2a3a, { skin: 0xf2cdb0, look: { blazer: true, tieColor: 0x2a6ad8 } })); A('W', actor(g, 0x2a3a5a, 0x1a2238, { skin: 0xe9bb98, look: { hat: 'cap', hatColor: 0x2a3a5a } }));
+      for (let i = 0; i < 3; i++){ const r = A('R' + i, actor(g, 0x8a9098, 0x5a6068, { skin: 0x9aa0a8, hair: 0x9aa0a8, look: { hat: 'helmet', hatColor: 0x2a3a5a } })); for (const x of [-.05, .05]) s.rEyes.push(sp(r.m.group, x, 1.75, .135, .042, 0xff2020, 1)); cy(r.m.group, .1, 2.02, 0, .012, .2, 0xb8c0c8); s.rEyes.push(sp(r.m.group, .1, 2.13, 0, .03, 0xff2020, 1)); bx(r.m.group, 0, 1.25, .13, .2, .14, .02, 0x30d8ff, 1); }
+      { const o = A('ONI', actor(g, 0x7a1a12, 0x3a2a18, { oni: true, skin: 0xc0392b, scale: 2 })); o.m.armR.children.slice(2).forEach(q => { q.visible = false; });   /* 鬼の形の人は 右手にピストルを持っているので かくして、金棒にする */ cy(o.m.armR, 0, -1.0, .02, .075, .9, 0x2a2018); for (let i = 0; i < 6; i++) co(o.m.armR, i % 2 ? .1 : -.1, -.72 - i * .11, .02, .035, .1, 0xb8c0c8).rotation.z = i % 2 ? -HP : HP; }
+      s.bagH = sp(c.H.m.armL, 0, -.72, .06, .18, 0xd8c8a0);
+      /* ---- 町 ---- */
+      { const T = s.E.town = grp(g); bx(T, 0, -.08, 0, 100, .1, 60, 0x9a9c9e); bx(T, 0, -.04, 0, 100, .1, 5, 0x44474c); for (let i = 0; i < 12; i++) bx(T, -38 + i * 7, -.02, 0, 2.6, .1, .18, 0xf0f0f0);
+        for (let i = 0; i < 9; i++){ const x = -34 + i * 8.4, w = 5 + rr(i) * 2.4, h = 5 + rr(i + 3) * 7, z = -8 - rr(i + 5) * 2; bx(T, x, h / 2, z, w, h, 5, [0xb8a890, 0x8a9aa8, 0xc8b8a0, 0x9a8a80][i % 4]); for (let r = 0; r < Math.floor(h / 1.7) - 1; r++) for (const dx of [-1.3, 0, 1.3]) bx(T, x + dx, 2 + r * 1.7, z + 2.52, .8, .9, .04, 0x9fd0e8); }
+        s.car = grp(T); bx(s.car, 0, .62, 0, 3.6, .7, 1.6, 0xf4f4f4); bx(s.car, 0, .45, 0, 3.62, .3, 1.62, 0x1e2a4a); bx(s.car, -.1, 1.2, 0, 1.9, .5, 1.5, 0x1e2a4a); s.carL = sp(s.car, -.1, 1.55, 0, .14, 0xff2020, 1); for (const [x, z] of [[-1.15, .8], [1.15, .8], [-1.15, -.8], [1.15, -.8]]) cy(s.car, x, .3, z, .3, .2, 0x15151a).rotation.x = HP; }
+      /* ---- 裁判所 ---- */
+      { const Q = room('court', 16, 10, 0x6a4a2e, 0xd8ccb0, 5.5); bx(Q, 0, .45, -4.2, 6, .9, 1.4, 0x4a3020); bx(Q, 0, 1.45, -3.55, 5, 1.1, .3, 0x5a3a20); bx(Q, 0, 2.02, -3.55, 5.2, .06, .5, 0x3a2414); big(Q, '裁判所', 0, 4.6, -4.85, 3.4, .8, '#fff', '#2a2018');
+        bx(Q, 0, .55, -.9, 1.6, 1.1, .12, 0x5a3a20); for (const sd of [-1, 1]) bx(Q, sd * .8, .55, -.4, .12, 1.1, 1.1, 0x5a3a20); for (const z of [2.2, 3.6]) bx(Q, -3.2, .25, z, 5, .5, .5, 0x6a4a2e);
+        s.qm = label(Q, '？', .7, 3.2, -4.2, .7, .7, '#ffe14d'); s.fx.push(s.qm); s.ev = grp(Q, 3.4, 0, -1.2); bx(s.ev, 0, .4, 0, 1.2, .8, .8, 0x5a3a20); sp(s.ev, 0, 1, 0, .24, 0xd8c8a0); s.fx.push(s.ev); }
+      /* ---- 刑務所インフィニティの外 (大きな正門と、となりの小さな裏門) ---- */
+      { const O = s.E.out = grp(g); bx(O, 0, -.08, 0, 140, .1, 80, 0x6e6e66); bx(O, 0, -.04, 8, 7, .1, 30, 0x55554e); bx(O, 0, 7, -8, 80, 14, 2, 0x4a4c55); bx(O, 0, 14.3, -8, 80, .6, 2.6, 0x2a2c32);
+        for (const x of [-22, -9.5, 9.5, 22]){ bx(O, x, 9, -8, 3.4, 18, 3.4, 0x3e4048); bx(O, x, 18.4, -8, 4.2, .8, 4.2, 0x2a2c32); sp(O, x, 16.6, -6.2, .35, 0xffe08a, 1); }
+        bx(O, 0, 5, -6.92, 9, 10, .3, 0x2a2420); bx(O, 0, 5, -6.75, .14, 10, .1, 0x8a7a50); for (let i = 0; i < 5; i++) for (const sd of [-1, 1]) bx(O, sd * 2.3, 1 + i * 2, -6.75, 3.8, .16, .06, 0x8a7a50); for (const sd of [-1, 1]) sp(O, sd * .5, 4.6, -6.7, .2, 0xc8a040);
+        big(O, '正門', 0, 10.75, -6.85, 2.8, 1.1, '#ffd24a', '#15151a'); big(O, '刑務所インフィニティ', 0, 12.6, -6.85, 13, 1.5, '#fff', '#15151a');
+        bx(O, 7.2, 1.1, -6.96, 1.3, 2.2, .1, 0x0a0a0c); s.bdoor = grp(O, 6.65, 0, -6.9); bx(s.bdoor, .55, 1.05, 0, 1.1, 2.1, .08, 0x6a5a48); sp(s.bdoor, .95, 1.05, .06, .05, 0xc8a040); big(O, '裏門', 7.2, 2.6, -6.88, 1.1, .45, '#fff', '#3a3a3a'); }
+      /* ---- 銀行 ---- */
+      { const B = room('bank', 14, 9, 0xc8c0b0, 0xe8e0d0, 4.6); bx(B, -1, .55, -1.8, 9, 1.1, .8, 0x6a4a2e); bx(B, -1, 1.12, -1.8, 9.2, .06, 1, 0xc8a040); bx(B, -1, 1.9, -2.15, 9, 1.5, .04, 0x9fd0e8, .3); big(B, '銀行', -1, 3.7, -4.35, 3, .9, '#fff', '#1e4a2a');
+        cy(B, 4.6, 1.6, -4.3, 1.2, .2, 0x8a9098).rotation.x = HP; cy(B, 4.6, 1.6, -4.16, .3, .1, 0x55575e).rotation.x = HP; s.cash = sp(B, -1.7, 1.36, -1.7, .22, 0xd8c8a0); s.fx.push(s.cash); bx(B, 6.9, 1.1, 2, .1, 2.2, 1.4, 0x3a2a1a); }
+      /* ---- 雑居房エリア (いつも囚人がいる所)。奥に 2階だての部屋・右に 看守の小屋 ---- */
+      { const Y = s.E.yard = grp(g); bx(Y, 0, -.05, 0, 34, .1, 18, 0x6a6c72); bx(Y, 0, 4.2, -6.2, 34, 8.4, .3, 0x3e4048); for (const sd of [-1, 1]) bx(Y, sd * 17, 4.2, 0, .3, 8.4, 18, 0x3e4048);
+        for (let f = 0; f < 2; f++) for (let i = 0; i < 8; i++){ const x = -14 + i * 4, y = f * 3.5; bx(Y, x, y + 1.4, -6, 2.6, 2.6, .1, 0x121216); bars(Y, x - 1.2, x + 1.2, y + .1, y + 2.7, -5.9); }
+        bx(Y, 0, 3.35, -5.3, 34, .16, 1.5, 0x55575e); bx(Y, 0, 4.3, -4.6, 34, .07, .07, 0x8a9098); for (let x = -16; x <= 16; x += 2) bx(Y, x, 3.85, -4.6, .06, .9, .06, 0x8a9098); big(Y, '雑居房エリア', 0, 7.6, -6, 6, .9, '#fff', '#2a2c32');
+        const K = grp(Y, 11, 0, -2.6); bx(K, 0, 1.3, -1.2, 3.6, 2.6, .14, 0x3a4a6a); bx(K, 1.8, 1.3, -.2, .14, 2.6, 2, 0x3a4a6a); bx(K, 0, 2.66, -.2, 3.8, .12, 2.2, 0x2a3650); bx(K, .2, .45, .35, 2, .9, .7, 0x5a4030); label(K, '看守', 0, 2.25, -1.1, 1.2, .5, '#fff', '#1e2a4a'); s.zz = label(K, 'Zzz', .9, 2.1, .4, .9, .45, '#cfe8ff'); s.fx.push(s.zz); s.rest = label(K, '休憩中', -3.35, 2.6, .2, 1.5, .5, '#ffe14d', '#15151a'); s.fx.push(s.rest);
+        bx(Y, -7, .6, 1.4, 1.6, 1.2, 1.2, 0x6a5a3a); s.crate2 = bx(Y, -4.6, .6, 1.4, 1.6, 1.2, 1.2, 0x6a5a3a); s.fx.push(s.crate2); s.kl = label(Y, '鍵', 0, 0, 0, .42, .42, '#ffe14d', '#15151a'); s.fx.push(s.kl); s.ex2 = label(Y, '！', 0, 0, 0, .6, .6, '#ff5040'); s.fx.push(s.ex2); }
+      /* ---- 部屋 (二段ベッド) ---- */
+      { const Ce = room('cell', 8.4, 6, 0x5a5c62, 0x6a6c74, 4); for (const y of [.5, 1.9]){ bx(Ce, -3.1, y, -1.2, 1.7, .14, 3, 0x8a7a5a); bx(Ce, -3.1, y + .12, -1.2, 1.6, .1, 2.9, 0xd8d0c0); } for (const z of [-2.65, .25]) bx(Ce, -2.3, 1.2, z, .1, 2.4, .1, 0x55575e);
+        bx(Ce, 1, 2.9, -2.88, 1.2, .8, .06, 0x9ab8d8); bars(Ce, .5, 1.5, 2.5, 3.3, -2.82); bx(Ce, 4.1, 1.1, .8, .12, 2.2, 1.2, 0x15151a);
+        s.drL = [label(Ce, '死刑囚', 0, 0, 0, 1.3, .5, '#fff', '#a01818'), label(Ce, '重い刑の囚人', 0, 0, 0, 2, .5, '#fff', '#a01818')]; s.fx.push(...s.drL);
+        s.bp = grp(Ce, 0, .03, .1); bx(s.bp, 0, 0, 0, 1.5, .02, 1.05, 0x1e4a8a); bx(s.bp, 0, .012, 0, 1.1, .01, .04, 0xdfefff); bx(s.bp, 0, .012, .3, 1.1, .01, .04, 0xdfefff); bx(s.bp, 0, .012, -.3, 1.1, .01, .04, 0xdfefff); for (const x of [-.55, -.1, .55]) bx(s.bp, x, .012, 0, .04, .01, .64, 0xdfefff); bx(s.bp, 0, .014, .3, .26, .01, .07, 0xffd24a); s.fx.push(s.bp); }
+      /* ---- 食堂 ---- */
+      { const Me = room('mess', 18, 11, 0x8a8478, 0xa8a498, 4.6); for (const z of [.6, -2.4]) for (const x of [-4, 4]){ bx(Me, x, .74, z, 5.4, .08, 1, 0xb8a888); for (const dx of [-2.4, 2.4]) bx(Me, x + dx, .37, z, .1, .74, .9, 0x55575e); for (const dz of [-.85, .85]) bx(Me, x, .42, z + dz, 5.4, .08, .4, 0x7a6a50);
+          for (let i = 0; i < 4; i++){ const tx = x - 1.9 + i * 1.25, tz = z + (i % 2 ? .22 : -.22); bx(Me, tx, .8, tz, .5, .03, .34, 0xd8d8d0); sp(Me, tx, .86, tz, .08, [0xf0e0a0, 0xc86a3a, 0x7ab84a][i % 3]); } }
+        bx(Me, 0, .55, -4.6, 12, 1.1, .8, 0x8a9098); big(Me, '食堂', 5.6, 3.7, -5.35, 2.6, .9, '#fff', '#3a3a3a'); s.ex = label(Me, '！', 0, 0, 0, .6, .6, '#ff5040'); s.fx.push(s.ex); }
+      /* ---- ハッキングの部屋 (すこし前の話) ---- */
+      { const Hk = room('hack', 8, 6, 0x2a2a30, 0x1a1a22, 4); bx(Hk, 0, .4, -1.7, 2.6, .8, 1, 0x3a2a20); bx(Hk, 0, 1.45, -2, 1.7, 1.1, .08, 0x15151a); bx(Hk, 0, 1.45, -1.95, 1.56, .96, .02, 0x103a30, 1); big(Hk, '政府後光県立図書館', 0, 1.78, -1.93, 1.46, .2, '#40f0b0', '#06120e'); big(Hk, '政府後光県立図書館 のデータ', 0, 2.4, -1.95, 3, .36, '#40f0b0', '#06120e');
+        s.hbar = bx(Hk, 0, 1.2, -1.93, 1, .1, .02, 0x40f0b0, 1); s.hok = big(Hk, 'ハッキング成功', 0, 1.38, -1.925, 1.4, .26, '#06120e', '#40f0b0'); s.fx.push(s.hok); bx(Hk, 0, .84, -1.4, .9, .04, .3, 0x2a2a30); bx(Hk, -.45, .3, -.5, .6, .6, .6, 0x3a3a44); }
+      /* ---- 赤鬼の刑の場所 (左の高い台から みんなが見る・奥の門から 赤鬼が出てくる) ---- */
+      { const Ar = s.E.arena = grp(g); bx(Ar, 0, -.05, 0, 26, .1, 16, 0x8a6a50); bx(Ar, 0, 3, -6.5, 26, 6, .4, 0x4a3c3a); bx(Ar, 13, 3, 0, .4, 6, 16, 0x4a3c3a); bx(Ar, 0, 2.1, -6.2, 3.6, 4.2, .3, 0x060404);
+        s.gate = grp(Ar, 0, 0, -6); for (let x = -1.6; x <= 1.61; x += .4) cy(s.gate, x, 2.1, 0, .06, 4.2, 0x8a9098); for (const y of [.3, 2.1, 3.9]) bx(s.gate, 0, y, 0, 3.5, .1, .1, 0x8a9098); big(Ar, '赤鬼の刑', -4.6, 4.6, -6.25, 4, 1, '#fff', '#8a1414');
+        bx(Ar, -10.5, .9, -.5, 5, 1.8, 11, 0x55575e); bx(Ar, -8.05, 2.75, -.5, .08, .08, 11, 0x8a9098); for (let z = -6; z <= 5; z++) bx(Ar, -8.05, 2.3, z, .06, .9, .06, 0x8a9098); for (const x of [3.4, 8]) sp(Ar, x, 5.2, -6.1, .25, 0xff6a3a, 1);
+        s.ex3 = label(Ar, '！', 0, 0, 0, .6, .6, '#ffe14d'); s.fx.push(s.ex3); }
+      /* ---- 独居房エリア (ろうか) と、独居房の中 ---- */
+      { const So = s.E.solo = grp(g); bx(So, 0, -.05, 0, 24, .1, 9, 0x2e2e34); bx(So, 0, 2.6, -3, 24, 5.2, .3, 0x26262c); for (let i = 0; i < 5; i++){ const x = -8 + i * 4; if (i !== 2){ bx(So, x, 1.3, -2.82, 1.5, 2.6, .12, 0x15151a); bx(So, x, 1.85, -2.75, .5, .1, .02, 0x4a4a52); } else bx(So, x, 1.3, -2.84, 1.5, 2.6, .06, 0x020203); bx(So, x, 2.72, -2.8, 1.8, .16, .2, 0x3a3a42); sp(So, x, 3.3, -2.75, .1, 0xff3030, 1); }
+        s.sdoor = grp(So, -.75, 0, -2.74); bx(s.sdoor, .75, 1.3, 0, 1.5, 2.6, .12, 0x15151a); bx(s.sdoor, .75, 1.85, .07, .5, .1, .02, 0x4a4a52); big(So, '独居房エリア', 0, 4.4, -2.82, 6, .9, '#fff', '#3a1a1a'); }
+      { const Sc = room('scell', 3.2, 3.2, 0x1a1a1e, 0x202026, 3.2); bx(Sc, 0, 2.5, -1.48, .5, .1, .02, 0x8a8a92, 1); }
+      /* ---- 看守エリア (看守ロボットが 休憩や充電をする所) ---- */
+      { const Gu = room('guard', 14, 9, 0x4a5262, 0x6a7488, 4.6); big(Gu, '看守エリア', 0, 3.95, -4.35, 5, .85, '#fff', '#1e2a4a'); s.pods = []; for (let i = 0; i < 3; i++){ const x = -4.4 + i * 2.2; bx(Gu, x, 1.25, -3.9, 1.5, 2.5, .3, 0x2a3040); bx(Gu, x, .06, -3.3, 1.5, .12, 1.3, 0x2a3040); s.pods.push(sp(Gu, x, 2.7, -3.7, .1, 0x40f080, 1)); bx(Gu, x + .62, 1.3, -3.6, .04, 1.6, .04, 0x15151a); }
+        label(Gu, '充電中', -2.2, 3.15, -3.72, 1.6, .45, '#40f080', '#15151a'); bx(Gu, 4, .45, -1.5, 2.2, .9, 1, 0x5a4030); bx(Gu, 4, .23, -2.35, .6, .46, .6, 0x3a3a44); cy(Gu, 4.6, .97, -1.4, .06, .12, 0xf4f4f0); bx(Gu, 6.9, 1.1, 1.5, .1, 2.2, 1.4, 0x3a2a1a); }
+      /* ---- 第四のエリア？ ---- */
+      { const Q4 = s.E.q4 = grp(g); bx(Q4, 0, -.05, 0, 30, .1, 30, 0x0a0a0e); bx(Q4, 0, 4, -8, 30, 8, .3, 0x0c0c12); bx(Q4, 0, 2.4, -7.8, 3.4, 4.8, .1, 0x18181f); bx(Q4, 0, 2.4, -7.72, .06, 4.8, .04, 0x5a4a8a, 1); for (const sd of [-1, 1]) bx(Q4, sd * 1.76, 2.4, -7.72, .12, 4.9, .06, 0x5a4a8a, 1); bx(Q4, 0, 4.86, -7.72, 3.64, .12, .06, 0x5a4a8a, 1); s.q4 = label(Q4, '？', 0, 2.6, -7.6, 1.6, 1.6, '#c8a0ff'); s.fx.push(s.q4); }
+      return s; },
+    anim(s, U){ const k = Math.min(PRI_N - 1, Math.floor(U)), u = sat(U - k), PI = Math.PI, H2 = PI / 2, c = s.c, { H, C, Hp, Cp, A, B, G, J, P0, P1, T, W, ONI } = c, S = [c.S0, c.S1, c.S2], X = [c.X0, c.X1, c.X2, c.X3, c.X4, c.X5], R = [c.R0, c.R1, c.R2];
+      for (const a of s.all) a.m.group.visible = false; for (const e in s.E) s.E[e].visible = false; for (const m of s.fx) m.visible = false; for (const e of s.rEyes) e.visible = k === 19 && (u < .72 || Math.floor(u * 40) % 2 === 0); ONI.m.light.intensity = 5; s.bagH.visible = k === 3 && u < .4;
+      const env = n => { s.E[n].visible = true; }, st = (a, x, z, h = 0, o = {}) => { a.m.group.visible = true; pose(a, x, o.y || 0, z, h, o); }, wk = (a, a0, a1, x0, z0, x1, z1, o) => { a.m.group.visible = true; run(a, u, a0, a1, x0, z0, x1, z1, o); }, pt = (a, p, pts, o) => { a.m.group.visible = true; path(a, p, pts, o); }, to = (a, x, z, tx, tz, o) => st(a, x, z, Math.atan2(tx - x, tz - z), o);
+      const sitp = (a, x, z, h, o = {}) => st(a, x, z, h, { legs: -1.5, armL: -.5, armR: -.5, ...o, y: (o.y || 0) - .38 });   /* いすに すわる (y = いすの高さ - 0.46) */
+      const mill = () => X.forEach((a, i) => { const x0 = -12 + i * 4.6, z0 = -2.4 + (i % 3) * 1.5, d = i % 2 ? 1 : -1; pt(a, (u + i * .17) % 1, [[x0, z0], [x0 + d * 2.6, z0 + 1], [x0 + d, z0 - 1.1], [x0, z0]]); });   /* ほかの囚人が うろうろする */
+      const ledge = o => { const up = (a, x, z, q = {}) => st(a, x, z, H2, { ...q, y: 1.8 }); up(G, -9, -2.6, o.G); up(S[0], -9.7, -1.5, { armR: -.9 }); up(S[1], -9.7, -3.8, { armR: -.9 }); up(Hp, -8.7, 1, o.H); up(Cp, -9, 2.2, o.C); up(X[0], -10.8, .2); up(X[1], -10.9, 3.4); up(X[2], -11.4, -2.6); };   /* 赤鬼の刑を 高い台から見る人たち */
+      if (k === 0){ env('town'); s.car.position.set(LP(26, 3.4, ez(sg(u, .18, .48))), 0, 0); s.carL.visible = Math.floor(u * 28) % 2 === 0;
+        if (u < .5){ wk(H, 0, .48, -11, 3.8, -2.4, 3.6); wk(C, 0, .48, -9.6, 3.1, -.8, 3); }
+        else { const cu = u > .64 ? -2.5 : 0, hu = u > .7 ? -2.3 : 0; to(H, -2.4, 3.6, -.8, 3, { armL: hu, armR: hu });
+          if (u < .8){ to(C, -.8, 3, 3, .5, { armL: cu, armR: cu }); wk(P0, .5, .66, 2.2, 1.2, 0, 3.4); wk(P1, .52, .68, 2.8, 1, -.3, 2.1); if (u >= .66) to(P0, 0, 3.4, -.8, 3, { armR: -1.4 }); if (u >= .68) to(P1, -.3, 2.1, -.8, 3, { armR: -1.4 }); }
+          else { wk(C, .8, 1, -.8, 3, 1.7, 1.4, { armL: .5, armR: .5 }); wk(P0, .8, 1, 0, 3.4, 2.5, 1.9); wk(P1, .8, 1, -.3, 2.1, 2.3, .9); } } }
+      else if (k === 1 || k === 4){ env('court'); const D = k === 1 ? C : H, bang = u > .5 && u < .64; st(J, 0, -4.3, 0, { y: .9, armR: bang ? -1.5 + Math.sin(u * 110) * .5 : -.3 }); s.qm.visible = k === 1 && u > .12 && u < .5 && Math.floor(u * 12) % 2 === 0;
+        st(D, 0, -.2, PI, k === 1 && u > .64 ? { armL: -2.5, armR: -2.5 } : {}); st(P0, -1.8, .5, PI); st(P1, 1.8, .5, PI); s.ev.visible = k === 4;
+        if (k === 1){ if (u < .64) sitp(H, -3.4, 2.2, PI, { y: .04 }); else st(H, -3.4, 1.6, PI, { armL: -2.4, armR: -2.4 }); } }
+      else if (k === 2){ env('out'); s.bdoor.rotation.y = -1.3 * ez(sg(u, .66, .78)); const pts = [[0, 12], [1.5, 4], [7.2, -5.2], [7.2, -7.7]]; [P0, C, P1].forEach((a, i) => pt(a, sat(u * 1.1 - i * .045), pts, a === C ? { armL: .5, armR: .5 } : {})); }
+      else if (k === 3){ env('bank'); st(T, -2.6, -2.9, .4, u > .32 && u < .62 ? { armL: -2.8, armR: -2.8 } : {}); s.cash.visible = u > .4;
+        if (u < .26) wk(H, 0, .26, 6.2, 1.8, -.6, -.5); else to(H, -.6, -.5, -2.6, -2.9, u < .62 ? { armR: -1.5 } : { armL: -2.8, armR: -2.8 });
+        if (u > .52){ wk(P0, .52, .68, 6.4, 1.2, .7, -.1); wk(P1, .54, .7, 6.4, 2.4, -.1, .9); if (u >= .68) to(P0, .7, -.1, -.6, -.5, { armR: -1.4 }); if (u >= .7) to(P1, -.1, .9, -.6, -.5, { armR: -1.4 }); } }
+      else if (k === 5){ env('out'); s.bdoor.rotation.y = -1.3 * ez(sg(u, .74, .84));
+        if (u < .5){ wk(H, 0, .28, 0, 13, 0, 7); wk(P0, 0, .28, 1.2, 14.2, 1.2, 8.2); if (u >= .28){ st(H, 0, 7, PI, { rx: -.22 }); to(P0, 1.2, 8.2, 7.2, -6.9, { armR: u > .36 ? -1.5 : 0 }); } }
+        else { pt(H, sg(u, .5, .93), [[0, 7], [7.2, -4.8], [7.2, -7.7]]); pt(P0, sg(u, .55, .99), [[1.2, 8.2], [7.2, -4.4], [7.2, -7.7]]); } }
+      else if (k === 6){ env('yard'); sitp(W, 11.2, -2.95, 0, { rx: .45, armL: -1.3, armR: -1.3, y: .04 }); s.zz.visible = true; s.zz.position.y = 2.1 + Math.sin(u * 12) * .1; s.rest.visible = true; st(R[0], 7.1, -2.4, 0); st(R[1], 8.2, -2.4, 0); mill();
+        if (u < .5) wk(Hp, 0, .5, -15, 3, -5.5, 2.6); else st(Hp, -5.5, 2.6, H2 + Math.sin(u * 14) * .8); }
+      else if (k === 7 || k === 8){ env('yard'); const sec = k === 8 || u > .45; if (k === 7 && u < .3) wk(Hp, 0, .3, -8.5, 1.8, -3, .9); else to(Hp, -3, .9, .8, -1.2);
+        to(G, .8, -1.2, -3, .9, k === 8 ? { armR: u > .12 ? -2.7 : 0 } : { armL: u > .1 && u < .4 ? -1.2 : 0 });
+        [[2.5, -.2], [-.6, -2.8], [2.8, -2.5]].forEach(([x, z], i) => to(S[i], x, z, -3, .9, { armR: sec ? -1.3 + Math.sin(u * 14 + i) * .2 : 0 }));
+        [[-7.5, -3.6], [-9.2, -2], [6.2, -3.6], [8.4, -1.8], [-6, -4.6]].forEach(([x, z], i) => to(X[i], x, z, .8, -1.2)); }
+      else if (k === 9){ env('cell'); const see = u > .42, shock = see && u < .64 ? { armL: -2.5, armR: -2.5, rx: -.12 } : {};
+        if (u < .36) wk(Hp, 0, .36, 3.7, .9, 1.4, .4); else to(Hp, LP(1.4, .3, ez(sg(u, .66, .84))), .4, -1.6, -.3, shock);
+        if (!see) sitp(Cp, -2.45, -.6, H2, { y: .2, rx: .3, armL: -.9, armR: -.9 }); else to(Cp, LP(-2, -1.2, ez(sg(u, .66, .84))), -.4, 1.4, .4, shock);
+        const dl = s.drL[gore === 0 ? 1 : 0]; dl.visible = u > .7; dl.position.set(-1.2, 2.35, -.4); }
+      else if (k === 10){ env('cell'); if (u < .55){ to(Hp, .3, .4, -1.2, -.4, { armR: -1 + Math.sin(u * 18) * .3 }); to(Cp, -1.2, -.4, .3, .4, { armL: u > .25 ? -.9 : 0 }); } else { wk(Hp, .55, .88, .3, .4, 4, .9); wk(Cp, .6, .98, -1.2, -.4, 4, .9); } }
+      else if (k === 11){ env('mess'); const join = u > .58, yay = u > .86 ? -2.8 : -.5; sitp(Hp, 3.2, -.25, .35, { y: .08, armL: yay, armR: u < .4 ? -1 + Math.sin(u * 20) * .3 : yay }); sitp(Cp, 4.7, -.25, -.35, { y: .08, armL: u < .4 ? -.9 - Math.sin(u * 20) * .3 : yay, armR: yay });
+        if (!join) sitp(A, 3.95, -1.55, PI, { y: .08, rx: u > .28 ? -.3 : .15 }); else st(A, 3.95, -.95, 0, { armL: u > .86 ? -2.8 : -1.1, armR: u > .86 ? -2.8 : -1.1, rx: .15 });
+        s.ex.visible = (u > .3 && u < .42) || (u > .46 && u < .58); s.ex.position.set(3.95, u < .44 ? 1.95 : 2.05, u < .44 ? -1.55 : -.25);
+        [[-5, -.25, 0], [-3.2, 1.45, PI], [-4.4, -3.25, 0], [-2.6, -1.55, PI], [5.6, -3.25, 0]].forEach(([x, z, h], i) => sitp(X[i], x, z, h, { y: .08, armR: -.9 + Math.sin(u * 16 + i * 2) * .3 })); st(S[0], 8.2, -3, -H2, { armR: -.9 }); }
+      else if (k === 12){ env('hack'); sitp(H, -.45, -.5, PI, { y: .2, armL: -1.25 + Math.sin(u * 60) * .12, armR: -1.25 - Math.sin(u * 60) * .12 }); const p = sg(u, .08, .5); s.hbar.visible = p < 1; s.hbar.scale.x = Math.max(.001, 1.3 * p); s.hbar.position.x = -.65 + .65 * p; s.hok.visible = p >= 1; }
+      else if (k === 13){ if (u < .52){ env('cell'); s.bp.visible = true; const kn = { legs: -1.1, rx: .3, y: -.42 }; st(Hp, -1.25, .2, H2, { ...kn, armR: -1.1 + Math.sin(u * 16) * .2 }); st(Cp, 1.25, .2, -H2, kn); st(A, 0, -1, 0, kn); }
+        else { env('yard'); to(G, 0, 0, 2, 4); to(S[0], -1.7, -1, 2, 4, { armR: -.9 }); to(S[1], 1.9, -1.3, 2, 4, { armR: -.9 }); s.kl.visible = Math.floor(u * 10) % 2 === 0; s.kl.position.set(.85, 1.2, .3); } }
+      else if (k === 14){ env('yard'); s.crate2.visible = true; const hit = u > .56, gh = hit ? LP(H2, -H2 - .2, ez(sg(u, .56, .64))) : H2; st(G, 1, -.6, gh, hit ? { armR: -1.4 } : { armR: -.6 + Math.sin(u * 12) * .2 }); to(S[0], 3.2, -.4, hit ? -.2 : 1, hit ? -.5 : -.6, { armR: hit ? -1.4 : -.3 });
+        if (u < .48) pt(A, sg(u, .04, .48), [[-4.4, -.5], [-2, -.3], [-.1, -.55]], { rx: .3 }); else st(A, -.1, -.55, H2, hit && u > .6 ? { armL: -2.7, armR: -2.7 } : { rx: .3, armR: -1.3 });
+        if (hit){ wk(S[1], .56, .7, -7, -3.6, -1.1, -1.5); wk(S[2], .58, .74, 9, 2, .6, 1); if (u >= .7) to(S[1], -1.1, -1.5, -.1, -.55, { armR: -1.6 }); if (u >= .74) to(S[2], .6, 1, -.1, -.55, { armR: -1.6 }); s.ex2.visible = u < .72; s.ex2.position.set(-.1, 2.3, -.55); }
+        const dk = hit ? -.7 : -.42; st(Hp, -5.9, 1.1, H2, { legs: -1.1, rx: .3, y: dk }); st(Cp, -6.3, 1.9, H2, { legs: -1.1, rx: .3, y: dk }); }
+      else if (k === 15){ env('arena'); s.gate.position.y = 4.2 * ez(sg(u, .42, .6)); ledge({ G: { armR: u > .1 && u < .4 ? -2.6 : 0 }, H: { armL: -2.2, armR: -2.2 }, C: {} });
+        if (u < .26){ wk(A, 0, .24, -6, 4.5, -2, .6); wk(B, .02, .26, -6, 5.6, 2.2, 1); st(S[2], -6.6, 5.6, 1.2, { armR: -1.3 }); } else { to(A, -2, .6, 0, -6, { ph: u * 70, amp: .06 }); const bu = u > .66 ? -2.6 : 0; to(B, 2.2, 1, 0, -6, { ph: u * 80, amp: .1, armL: bu, armR: bu }); }
+        if (u > .6) wk(ONI, .62, .96, 0, -8.2, 0, -3.4); }
+      else if (k === 16){ env('arena'); s.gate.position.y = 4.2; ledge({ G: {}, H: { armL: -2.4, armR: -2.4 }, C: { armL: -2.4, armR: -2.4 } }); const hitB = u > .56; to(A, -2, .6, 5, -2, { ph: u * 70, amp: .07 });
+        if (u < .5) pt(B, sg(u, .06, .5), [[2.2, 1], [6.5, 3], [9.5, .4], [7.4, -3.4]]); else { st(B, 7.4, -3.4, -2.2, hitB ? {} : { armL: -2.7, armR: -2.7 }); if (hitB) down(B, sg(u, .56, .68), -1); }
+        if (u < .5) pt(ONI, sg(u, .1, .5), [[0, -3.4], [4, .6], [7.6, .2], [6.2, -2.4]]); else to(ONI, 6.2, -2.4, u > .76 ? -2 : 7.4, u > .76 ? .6 : -3.4, { armR: u < .56 ? -2.9 : u < .62 ? -.5 : 0 }); }
+      else if (k === 17){ env('arena'); s.gate.position.y = 4.2; const sh = u > .32, au = sh ? -2.5 : 0; ledge({ G: {}, H: sh ? { armL: -2.5, armR: -2.5, rx: .2 } : { armR: -2.3 }, C: { armL: au, armR: au } }); s.ex3.visible = u > .18 && u < .32; s.ex3.position.set(-8.7, 4.15, 1);
+        st(B, 7.4, -3.4, -2.2); down(B, 1, -1); pt(ONI, u, [[6.2, -2.4], [.2, .2]]); to(A, -2, .6, 6, -2, u > .45 ? {} : { ph: u * 70, amp: .22 }); }
+      else if (k === 18){ env('arena'); const ok = u > .93, cheer = ok ? -2.8 : 0; s.gate.position.y = 4.2 * (1 - ez(sg(u, .93, 1))); ledge({ G: ok ? { ph: u * 90, amp: .3 } : {}, H: { armL: ok ? -2.8 : -2.2, armR: ok ? -2.8 : -2.2 }, C: { armL: cheer, armR: cheer } });
+        st(B, 7.4, -3.4, -2.2); down(B, 1, -1); st(A, -2, .6, H2);
+        if (u < .16) wk(ONI, 0, .16, .2, .2, -.6, .55); else if (u < .6) st(ONI, -.6, .55, -H2, { rx: u < .5 ? .3 * Math.sin(sg(u, .16, .5) * PI * 3) ** 2 : 0, armR: u > .4 && u < .54 ? -2.9 : 0 }); else pt(ONI, sg(u, .62, .93), [[-.6, .55], [0, -3], [0, -8.4]]); }
+      else if (k === 19){ env('solo'); s.sdoor.rotation.y = -1.4 * (1 - ez(sg(u, .74, .84)));
+        if (u < .72) pt(G, sg(u, .04, .7), [[9.5, 1.2], [1.2, 1], [0, -1.4], [0, -3.7]], { armL: .5, armR: .5 });
+        if (u < .66){ pt(R[0], sg(u, .04, .62), [[10.6, 2.1], [2.4, 1.9], [1.3, -1.2]]); pt(R[1], sg(u, 0, .58), [[8.2, .3], [-1.6, .2], [-1.5, -1.1]]); } else { to(R[0], 1.3, -1.2, 0, 5); to(R[1], -1.5, -1.1, 0, 5); }
+        const su = u > .5 ? -2.3 : 0; to(S[0], -3.4, 1.5, 0, -2, { armL: su, armR: su || -.9 }); to(S[1], -4.3, .4, 0, -2, { armL: su, armR: su || -.9 }); }
+      else if (k === 20){ env('yard'); mill(); to(A, 0, -.2, -.3, 4, { armR: -1.3 + Math.sin(u * 12) * .4, armL: u > .5 ? -1.2 : 0 }); to(Hp, -1.7, 1.3, 0, -.2); to(Cp, 1.6, 1.4, 0, -.2); }
+      else if (k === 21){ if (u < .5){ env('solo'); s.sdoor.rotation.y = 0; } else { env('scell'); st(G, 0, -.5, .3, { legs: -1.5, rx: .45, armL: -1.2, armR: -1.2, y: -.9 }); } }
+      else if (k === 22){ env('guard'); R.forEach((r, i) => st(r, -4.4 + i * 2.2, -3.3, 0)); s.pods.forEach((m, i) => { m.visible = Math.floor(u * 14 + i) % 3 !== 0; }); sitp(W, 4, -2.35, 0, { y: .08, armR: -1.2 + Math.sin(u * 8) * .5 }); }
+      else { env('q4'); st(Hp, -1.3, 2.2, PI); st(Cp, 1.3, 2.4, PI); st(A, 0, 3.2, PI, { armR: u > .3 ? -1.5 : 0 }); s.q4.visible = u > .25 && Math.floor(u * 7) % 2 === 0; }
+    } };
+  { const tmp = new THREE.Group(); ROSTER.push(roster(VCAST, 5, '映画「毎日一人死ぬ村」　村の人 10人', -LX + .15, 28, Math.PI / 2, v => v.mk(tmp).m)); }   /* cinema_v11: 村の住民一覧 (だれが どうなるかは 書かない)。cinema_v12: 南のかべ (8番スクリーンになった) から 西のかべへ */
   const IDS = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'beast', 'can', 'drone', 'quiz', 'snow', 'survey', 'tower', 'foot', 'shop', 'balance', 'disaster', 'maze', 'city', 'royale', 'rope', 'hotel', 'steel', 'steel1', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio'];
   const DATES = { mansion: '9月26日', stadium: '9月27日', beast: '9月28日', hide: '9月28日', can: '9月29日', quiz: '9月30日', tower: '10月1日', balance: '10月2日', disaster: '10月3日', royale: '10月5日', rope: '10月6日', steel: '10月7日', hall: '10月8日', ship: '10月29日', rail: '11月1日', casino2: '11月3日', tank: '11月5日', quad: '11月9日', sushi: '11月10日', war: '11月15日', metro: '11月18日', trio: '11月29日' };
   const BUILT = {};
@@ -1390,11 +1561,11 @@ window.FIG = FIG;
           sc(7, '特殊感染者が4体、基地に入ってきた。スワットはバラバラに分かれて戦い、のこった5人が もう一度集まった', 8, 8, .965, { sw: ['20人', '1人'] }), sc(8, '最後のスワットが毒ガスをまいた。しかし、きかなかった', 8, 8, .86, { sw: ['1人', '全滅'] }),
           sc(9, '残った車は3台。そのうち2台には、感染者がひそんでいた', 8, 7, .48), sc(10, 'くずれていく橋を渡る。逃げる車から、2人が落ちた', 7, 5, .62), sc(11, '感染者は、となり町には入れない（こえた感染者はたおれる）。しかし1人が、群れにのまれた', 5, 4, .44),
           sc(12, 'となり町に着いた。しかし1人は、感染していた', 4, 3, .74, { tune: 'sad' }), sc(13, '24人のうち、生きのこったのは 3人だけだった', 3, 3, 0, { tune: 'sad' }), { ...card(4, [['おわり', 72], ['24の逃走所', 30, '#a8c8a0']], '#000'), tune: 'sad' }]; } },
-    { key: 'village', live: 1, title: '毎日一人死ぬ村', sub: '引っ越した村で、毎日1人ずつ消えていく', tune: 'mystery', bg: ['#2a2440', '#08060e'], fg: '#e0c8ff', neu: 1,
+    { key: 'village', live: 1, title: '毎日一人死ぬ村', sub: '引っ越した村で、毎日1人ずつ消えていく', tune: 'mystery', bg: ['#2a2440', '#08060e'], fg: '#e0c8ff',
       build(){ const soft = gore === 0, sc = (k, caps, n0, n1, st, x = {}) => ({ d: VIL_D[k], clip: 'village', u0: k, u1: k + .9995, st, xf: 1, tune: x.tune, tint: x.tint, ov(g, q){ const n = q ? n1 : n0, cap = Array.isArray(caps) ? caps[q] : caps; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(16, 14, 250, 62); TX(g, '村の人', 30, 46, 26, '#e0c8ff', 'left'); TX(g, n + '人', 250, 46, 44, q && n1 !== n0 ? '#ff6a5a' : '#fff', 'right'); if (x.old){ g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(758, 14, 250, 62); TX(g, 'むかしの話', 883, 46, 28, '#ffe0a0'); }
             if (x.paper && q >= 1){ const [ttl, col, ...ls] = x.paper; g.fillStyle = col; g.fillRect(212, 104, 600, 262); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 4; g.strokeRect(212, 104, 600, 262); g.fillStyle = x.ink || '#2a2018'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 22px ' + FONT; g.fillText(ttl, 512, 136); g.font = '900 34px ' + FONT; ls.forEach((l, i) => g.fillText(l, 512, 252 + (i - (ls.length - 1) / 2) * 52, 560)); }
             band(g, 470, 106, .55); WR(g, cap, 512, 523, 30, '#fff', 960); } });
-        return [card(3.4, [['新作', 32, '#c8a0ff'], ['毎日一人死ぬ村', 76]], '#000'), card(4, [['引っ越してきた、小さな村', 40], ['そこに、1通の手紙がとどいた', 44, '#ffe14d']], '#000'),
+        return [card(3.4, [['ゲームの街 映画館', 32, '#c8a0ff'], ['毎日一人死ぬ村', 76]], '#000'), card(4, [['引っ越してきた、小さな村', 40], ['そこに、1通の手紙がとどいた', 44, '#ffe14d']], '#000'),
           sc(0, '主人公と仲間が、小さな村に引っ越してきた。村長が出むかえた', 10, 10, 0),
           sc(1, ['緊急集会が開かれることになり、2人も仕方なく行った', '村に、手紙がとどいていた'], 10, 10, .35, { paper: soft ? ['とどいた手紙', '#f4ecd8', '毎日、1人ずつ消える。', '逃げようとした者も、消える。'] : ['とどいた手紙', '#f4ecd8', '毎日、1人ずつ死ぬ。', '逃げようとした者も、死ぬ。'] }),
           sc(2, ['村長「おれが1人で解決する」', '村人「こんなのは嫌だ。おれは逃げる！」　1人が、にげ出した'], 10, 10, .45),
@@ -1415,7 +1586,46 @@ window.FIG = FIG;
           sc(17, ['古株の家に、かくし通路があった。そこには、なぞのパソコンが', '画面には、こう出ていた'], 5, 5, .62, { paper: ['パソコンの画面', '#0a2a22', '最近、人口は増えすぎだ。', 'これにより、', '人口減少計画を開始する。'], ink: '#40f0b0' }),
           sc(18, ['そこへ、古株が帰って来た', '村いちばんの古株は、ロボットだったのだ！'], 5, 5, .34),
           sc(19, '何とか難をのがれた、主人公と仲間は…', 5, 5, 0),
-          card(4.4, [['次回に続く', 80], ['毎日一人死ぬ村', 30, '#b8a0d8']], '#000')]; } },
+          card(4.4, [['次回に続く', 80], ['毎日一人死ぬ村', 30, '#b8a0d8']], '#000')]; } },    { key: 'prison', live: 1, title: '続 毎日一人死ぬ村刑務所インフィニティ', pl: ['続 毎日一人死ぬ村', '刑務所インフィニティ'], sub: '脱出した囚人は1万年で0名。その刑務所に、仲間が入れられた', tune: 'prison', bg: ['#2c3038', '#07080a'], fg: '#ffb86a', neu: 1,
+      build(){ const soft = gore === 0, bxo = (g, x, w) => { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x, 14, w, 62); };
+        /* 字幕: 1行に入らない文は、まん中に近い「、。）」で 2行に分ける */
+        const capDraw = (g, t) => { g.font = '900 30px ' + FONT; if (g.measureText(t).width <= 960){ TX(g, t, 512, 523, 30); return; } let best = -1; for (let i = 0; i < t.length - 1; i++) if ('、。！）'.includes(t[i]) && (best < 0 || Math.abs(i + 1 - t.length / 2) < Math.abs(best + 1 - t.length / 2))) best = i;
+          const a = best < 0 ? t : t.slice(0, best + 1).trim(), b = best < 0 ? '' : t.slice(best + 1).trim(); g.font = '900 30px ' + FONT; if (best < 0 || Math.max(g.measureText(a).width, g.measureText(b).width) > 960){ WR(g, t, 512, 523, 30, '#fff', 960); return; } TX(g, a, 512, 503.5, 30); TX(g, b, 512, 542.5, 30); };
+        const sc = (k, caps, st, x = {}) => ({ d: PRI_D[k], clip: 'prison', u0: k, u1: k + .9995, st, xf: 1, tune: x.tune, tint: x.tint, ov(g, q){ const cap = Array.isArray(caps) ? caps[q] : caps, ar = Array.isArray(x.area) ? x.area[q] : x.area;
+            if (x.old){ bxo(g, 758, 250); TX(g, 'すこし前の話', 883, 46, 28, '#ffe0a0'); } else if (k >= 2){ bxo(g, 16, 306); TX(g, '脱出した囚人', 30, 46, 24, '#ffb86a', 'left'); TX(g, '0名', 308, 46, 42, '#fff', 'right'); }
+            if (x.oni){ const n = x.oni[q]; bxo(g, 578, 430); TX(g, '赤鬼の刑を乗りこえた囚人', 592, 46, 22, '#ffb0a0', 'left'); TX(g, n, 994, 46, 40, n === '0名' ? '#fff' : '#7dff9a', 'right'); }
+            if (ar){ bxo(g, 648, 360); TX(g, ar, 828, 46, 26, '#cfe8ff'); }
+            if (x.paper && q >= 1){ const [ttl, col, ...ls] = x.paper; g.fillStyle = col; g.fillRect(212, 104, 600, 262); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 4; g.strokeRect(212, 104, 600, 262); g.fillStyle = '#2a2018'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 22px ' + FONT; g.fillText(ttl, 512, 136); g.font = '900 34px ' + FONT; ls.forEach((l, i) => g.fillText(l, 512, 252 + (i - (ls.length - 1) / 2) * 52, 560)); }
+            if (x.draw && q >= 1) x.draw(g);
+            band(g, 470, 106, .55); capDraw(g, cap); } });
+        /* 設計書の絵 (字幕の上に出す) */
+        const blue = g => { g.fillStyle = '#0e2a4a'; g.fillRect(212, 96, 600, 280); g.strokeStyle = '#bfe4ff'; g.lineWidth = 3; g.strokeRect(212, 96, 600, 280); g.fillStyle = '#bfe4ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 24px ' + FONT; g.fillText('刑務所インフィニティ　設計書', 512, 126); g.lineWidth = 4; g.strokeRect(332, 152, 360, 164); g.beginPath(); g.moveTo(452, 152); g.lineTo(452, 316); g.moveTo(572, 152); g.lineTo(572, 316); g.moveTo(332, 234); g.lineTo(452, 234); g.stroke(); g.fillStyle = '#ffd24a'; g.fillRect(482, 310, 60, 12); g.font = '900 22px ' + FONT; g.fillText('正門', 512, 344); g.fillStyle = '#bfe4ff'; g.fillRect(600, 312, 16, 8); g.font = '900 16px ' + FONT; g.fillText('裏門', 608, 340); };
+        return [card(3.6, [['新作', 32, '#ffb86a'], ['続 毎日一人死ぬ村', 60], ['刑務所インフィニティ', 72]], '#000'), card(4, [['何とか難をのがれた、主人公と仲間', 40], ['しかし…', 46, '#ffe14d']], '#000'),
+          sc(0, ['村をぬけ出して、空気が一変した', 'しかしここで、仲間が裁判にかけられてしまう'], .5),
+          sc(1, ['裁判が始まった', '裁判官のなぞの判断で、仲間は「' + (soft ? '村連続事件' : '村連続殺人事件') + '」の犯人になってしまった'], .5, { paper: ['判決', '#f4ecd8', (soft ? '村連続事件' : '村連続殺人事件') + 'の犯人', '有罪'], tune: 'sad' }),
+          sc(2, ['刑務所から脱出した囚人は、1万年前から今まで 0名だと言う', 'その「刑務所インフィニティ」に、仲間は収監されてしまった'], .5, { tune: 'sad' }),
+          sc(3, ['仲間を救いたくなった主人公は、わざと銀行強盗をした', 'そして、つかまった'], .6),
+          sc(4, ['主人公は、裁判で有罪になった', 'こうして主人公も、インフィニティへ行く'], .5, { paper: ['判決', '#f4ecd8', '銀行強盗', '有罪'] }),
+          sc(5, ['インフィニティに着いた', 'しかし入るのは、正面の大きな正門ではない。となりにポツンとあった、小さな裏門からだ'], .42),
+          sc(6, ['しかしインフィニティでは、看守が機能していない', 'なんと、囚人だけでギリギリ治安を保っているのだ'], .5),
+          sc(7, ['囚人の中でいちばん上の位。つまり、いちばん偉い囚人が「案内人」だ', 'そのまわりに、セキュリティが数人。看守に特別に許可をもらって武器を持っている、赤いはちまきの囚人だ'], .45),
+          sc(8, '案内人は、ルールを3つ言った', .22, { paper: ['インフィニティのルール', '#e8e0c8', '1　もめ事を起こさない', '2　セキュリティに逆らわない', '3　絶対に脱獄を企てない'] }),
+          sc(9, ['ルールを聞いたあと、主人公は部屋に入った', soft ? 'そこには、なんと あの仲間がいた！　しかも、いちばん重い刑の囚人になっていた' : 'そこには、なんと あの仲間がいた！　しかも、死刑囚になっていた'], .42),
+          sc(10, [soft ? '刑が行われる日までに、脱獄しないといけない' : '死刑執行までに、脱獄しないといけない', 'そこで2人は、食堂に行くことにした'], .52),
+          sc(11, ['食堂で、脱獄を企てた。しかし、1人の囚人に聞かれていた', '結局、その囚人も仲間になった'], .58),
+          sc(12, ['じつは主人公は、仲間がつかまってから、図書館のデータをハッキングしていた', '（図書館の正式な名前は「政府後光県立図書館」）そして、インフィニティの設計書を見つけていた'], .52, { old: 1, tint: .14, draw: blue, tune: 'mystery' }),
+          sc(13, ['1万年で1度しか開いたことのない正門から、ぬけ出す作戦を立てた', '正門の鍵は、案内人が持っている。すきを見て、ぬすまなければならない'], .52),
+          sc(14, ['すきを見て、鍵に手をのばした', 'しかし、返り討ちにあってしまった'], .56),
+          sc(15, ['刑務所で仲間になった囚人が、「赤鬼の刑」を受けることになった', '今までに乗りこえた囚人は、0名だ'], .45, { oni: ['0名', '0名'] }),
+          sc(16, ['もう1人の囚人も、赤鬼の刑を受けた', soft ? 'しかし、すぐにやられてしまった' : 'しかし、すぐに殺されてしまった'], .56, { oni: ['0名', '0名'] }),
+          sc(17, ['主人公は、赤鬼の刑の乗りこえ方を思い出した', '主人公「動かないことだ！」'], .32, { oni: ['0名', '0名'] }),
+          sc(18, ['仲間は、動かなかった', '何とか、無事にすんだ'], .62, { oni: ['0名', '1名'] }),
+          sc(19, [soft ? 'しかし案内人は、赤鬼の刑でたおせなかったことを理由に' : 'しかし案内人は、赤鬼の刑で殺せなかったことを理由に', '独居房に入れられてしまった'], .5),
+          sc(20, ['刑務所で仲間になった囚人が言うには、刑務所の中は 3つのエリアに分かれている', '1つ目は、雑居房エリア。いつも自分たちがいる場所だ'], .45, { area: [null, '1つ目　雑居房エリア'], tune: 'mystery' }),
+          sc(21, ['2つ目は、独居房エリア。刑務所の中で深い罪を犯した者が、入れられる', '10分もそこにいると、人格が真逆になるとか、ならないとか'], .5, { area: '2つ目　独居房エリア', tune: 'mystery' }),
+          sc(22, ['3つ目は、看守エリア。看守は、この刑務所に 1名だけだ', 'そこは、看守ロボットが休憩や充電をする場所だ'], .45, { area: '3つ目　看守エリア', tune: 'mystery' }),
+          sc(23, 'うわさでは、第四のエリアがあるとか、無いとか…', 0, { area: '第四のエリア？', tune: 'mystery' }),
+          card(4.4, [['次回に続く', 80], ['続 毎日一人死ぬ村刑務所インフィニティ', 28, '#c8a880']], '#000')]; } },
   ];
   for (const f of FILMS){ f.segs = f.build(); f.total = f.segs.reduce((s, q) => s + q.d, 0); }
   /* 映画の t 秒目の絵を作る */
@@ -1431,16 +1641,16 @@ function hallScreen(i, on){ const H = HALLS[i]; H.scr.material.map = on ? CINE.R
 /* ポスター */
 const mins = f => { const m = Math.floor(f.total / 60), s = Math.round(f.total % 60 / 10) * 10; return (m ? m + '分' : '') + (s ? s + '秒' : ''); };
 CINE.FILMS.forEach((f, i) => { const p = posters[i], c = p.cv.getContext('2d'), g = c.createLinearGradient(0, 0, 0, 736); g.addColorStop(0, f.bg[0]); g.addColorStop(1, f.bg[1]); c.fillStyle = g; c.fillRect(0, 0, 512, 736); c.strokeStyle = f.fg; c.lineWidth = 6; c.strokeRect(14, 14, 484, 708); c.textAlign = 'center'; c.textBaseline = 'middle'; const F = '"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif';
-  c.fillStyle = f.fg; c.font = '900 30px ' + F; c.fillText('ゲームの街 映画館', 256, 70); c.fillStyle = '#fff'; const parts = f.title.split('　'); c.font = '900 ' + (parts.some(s => s.length > 6) ? 62 : 74) + 'px ' + F; parts.forEach((s, k) => c.fillText(s, 256, 250 + (k - (parts.length - 1) / 2) * 92, 460));
+  c.fillStyle = f.fg; c.font = '900 30px ' + F; c.fillText('ゲームの街 映画館', 256, 70); c.fillStyle = '#fff'; const parts = f.pl || f.title.split('　'); c.font = '900 ' + Math.min(parts.some(s => s.length > 6) ? 62 : 74, Math.floor(450 / Math.max(...parts.map(s => s.length)))) + 'px ' + F; parts.forEach((s, k) => c.fillText(s, 256, 250 + (k - (parts.length - 1) / 2) * 92, 460));
   c.fillStyle = f.fg; c.font = '800 27px ' + F; let line = '', y = 430; for (const ch of f.sub){ if (c.measureText(line + ch).width > 420){ c.fillText(line, 256, y); y += 40; line = ch; } else line += ch; } c.fillText(line, 256, y); c.fillStyle = '#fff'; c.font = '900 34px ' + F; c.fillText('上映時間 ' + mins(f), 256, 600); c.fillStyle = f.fg; c.font = '900 40px ' + F; c.fillText((i + 1) + '番スクリーン　無料', 256, 670); if (f.neu){ c.save(); c.translate(418, 118); c.rotate(.3); c.fillStyle = '#e8302a'; c.fillRect(-78, -30, 156, 60); c.fillStyle = '#fff'; c.font = '900 40px ' + F; c.fillText('新作', 0, 2); c.restore(); } p.t.needsUpdate = true; });
 $('filmList').innerHTML = CINE.FILMS.map((f, i) => `<li><b>${i + 1}番スクリーン「${f.title}」</b>（${mins(f)}）${f.sub}</li>`).join('');
 HALLS.forEach(H => { const f = CINE.FILMS[H.i], c = H.icv.getContext('2d'), g = c.createLinearGradient(0, 0, 0, 576), F = '"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif'; g.addColorStop(0, f ? f.bg[0] : '#16060a'); g.addColorStop(1, f ? f.bg[1] : '#050203'); c.fillStyle = g; c.fillRect(0, 0, 1024, 576); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffd24a'; c.font = '900 46px ' + F; c.fillText((H.i + 1) + '番スクリーン', 512, 112);
-  c.fillStyle = '#fff'; c.font = '900 86px ' + F; c.fillText(f ? f.title : '準備中', 512, 262, 940); if (f){ c.fillStyle = f.fg; c.font = '800 30px ' + F; c.fillText(f.sub, 512, 368, 940); c.fillStyle = '#e8e0d0'; c.font = '800 28px ' + F; c.fillText('上映時間 ' + mins(f) + '　無料　／　E（コントローラーは A）で始まる', 512, 470, 940); } H.it.needsUpdate = true; });
+  c.fillStyle = '#fff'; if (f && f.pl){ c.font = '900 66px ' + F; f.pl.forEach((t, k) => c.fillText(t, 512, 206 + k * 78, 940)); } else { c.font = '900 86px ' + F; c.fillText(f ? f.title : '準備中', 512, 262, 940); } if (f){ c.fillStyle = f.fg; c.font = '800 30px ' + F; c.fillText(f.sub, 512, 368, 940); c.fillStyle = '#e8e0d0'; c.font = '800 28px ' + F; c.fillText('上映時間 ' + mins(f) + '　無料　／　E（コントローラーは A）で始まる', 512, 470, 940); } H.it.needsUpdate = true; });
 
 // ===================== 動かす =====================
-let state = 'title', paused = false, locked = false, lockFailed = false, yaw = 0, pitch = 0, bob = 0, msgT = 0, film = null, lookY = 0, lookP = 0, house = 1;
+let state = 'title', paused = false, locked = false, lockFailed = false, yaw = Math.PI / 2, pitch = 0, bob = 0, msgT = 0, film = null, lookY = 0, lookP = 0, house = 1;
 const keys = {};
-player = { pos: new THREE.Vector3(EXITX, 0, 29.3), vy: 0, radius: .3, spd: 0 };
+player = { pos: new THREE.Vector3(LX - 2.7, 0, EXITZ), vy: 0, radius: .3, spd: 0 };   /* 東のかべの出口の前から、西 (ロビーの中) を向いて始まる */
 const SEAT = { r: 2 };   /* 見る時は 3列目のまん中 (通路) から見る */
 let padC = -1e9, padV = false;
 function padOn(){ const n = performance.now(); if (n - padC > 800){ padC = n; try { padV = !!(navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)); } catch (e){ padV = false; } } return padV; }
@@ -1460,7 +1670,7 @@ function update(dt){ if (msgT > 0 && (msgT -= dt) <= 0) $('msg').style.opacity =
   p.spd += (sp - p.spd) * Math.min(1, dt * 9); if (len) moveBody(p, dx / len * p.spd * dt, dz / len * p.spd * dt, dt); else moveBody(p, 0, 0, dt); bob += p.spd * dt * 2.6;
   camera.position.set(p.pos.x, p.pos.y + 1.6 + Math.sin(bob) * (p.spd > .5 ? .03 : 0), p.pos.z); camera.rotation.set(pitch, yaw, 0);
   const hi = hallAt(p.pos.x, p.pos.z), inA = hi >= 0; $('timer').textContent = inA ? (hi + 1) + '番スクリーン' : 'ロビー'; $('obj').textContent = inA ? 'この部屋の映画：「' + (CINE.FILMS[hi] ? CINE.FILMS[hi].title : '準備中') + '」' : 'スクリーンの入口のポスターの前で、見たい映画をえらぼう'; updLobby(dt); for (const H of HALLS) H.people.visible = (p.pos.z - H.z0) * H.dir > -5 && Math.abs(p.pos.x - H.cx) < HAX + 5; $('obj').style.color = '#cfd6e4';
-  const np0 = nearPoster(), np = np0 >= 0 ? np0 : inA && (p.pos.z - HALLS[hi].z0) * HALLS[hi].dir > 1.2 ? hi : -1, ex = !inA && p.pos.z > ZL - 2 && Math.abs(p.pos.x - EXITX) < 2.2, ns = !inA && Math.hypot(p.pos.x + 7.7, p.pos.z - 22.5) < 1.8;
+  const np0 = nearPoster(), np = np0 >= 0 ? np0 : inA && (p.pos.z - HALLS[hi].z0) * HALLS[hi].dir > 1.2 ? hi : -1, ex = !inA && p.pos.x > LX - 2 && Math.abs(p.pos.z - EXITZ) < 2.2, ns = !inA && Math.hypot(p.pos.x + 7.7, p.pos.z - 22.5) < 1.8;
   if (np >= 0 && CINE.FILMS[np]){ const fl = CINE.FILMS[np]; setPr('E：' + (np + 1) + '番スクリーンで「' + fl.title + '」を見る（' + mins(fl) + '）'); if (ePress) startFilm(np); } else if (ns){ if (POP.n >= POP.N0) setPr('ポップコーンは まだ いっぱい入っている　Q：1つぶ食べる'); else { setPr('E：ポップコーンをもらう（無料）'); if (ePress) POP.get(); } } else if (ex){ setPr('E：街へもどる'); if (ePress) location.href = '街.html'; } else setPr(POP.have ? 'Q：ポップコーンを1つぶ食べる（のこり ' + POP.n + 'つぶ）' : '');
   const lg = $('padLg'), on = padOn(); if (on && !lg.innerHTML) lg.innerHTML = '<b>コントローラー</b><br>左スティック：歩く<br>ZL（か 左スティックを押しこむ）：走る<br>右スティック：見回す<br>A：映画をえらぶ／ポップコーンをもらう／街へもどる<br>A を長おし：映画を見るのをやめる<br>Y：ポップコーンを1つぶ食べる<br>＋：ポーズ'; lg.style.display = on ? 'block' : 'none'; }
 function startGame(){ if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); audio(); state = 'play'; paused = false; for (const id of ['title', 'pause']) $(id).classList.remove('on'); $('hud').style.display = 'block'; tryLock(); showMsg('スクリーンの入口のポスターの前で、見たい映画をえらぼう', 4); }

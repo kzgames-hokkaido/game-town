@@ -1,6 +1,24 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+<!-- ===== うしろでは静かに (全ページ共通。2026-12-01 弟君「なんかずっと音楽流れてんだけど」「知らねぇ奴の声も聞こえんだけど」) -->
+<script>
+/* エクスプローラーから ゲームを開くと、前のゲームのタブが うしろに残る。ゲームは うしろでも動きつづけるので、音楽や 読み上げの声が ずっと鳴っていた。
+   → このページが 見えなくなったら (ほかのタブを開いた・Chrome を小さくした・ほかのウィンドウの下になった)、音 (AudioContext) を止めて、声 (speechSynthesis) を出さない。
+     見えるようになったら 元にもどす。ゲームが自分で 音を止めている時 (ポーズ中) は、もどさない。ゲームの進み方は 変えない (音だけ) */
+(function(){ if (window.__QUIET) return; var list = [], hid = function(){ return document.hidden; }; window.__QUIET = { list: list };
+  function wrap(name){ var O = window[name]; if (!O || O.__quiet) return; var W = function(opt){ var c = opt === undefined ? new O() : new O(opt), rs = c.resume.bind(c), sp = c.suspend.bind(c); c.__gameOff = false;
+      c.resume = function(){ c.__gameOff = false; if (hid()) return Promise.resolve(); return rs(); };      /* うしろにいる間は 鳴らし始めない */
+      c.suspend = function(){ c.__gameOff = true; return sp(); };                                          /* ゲームが 自分で止めた (ポーズ) */
+      c.__rs = rs; c.__sp = sp; list.push(c); if (hid()){ try { sp(); } catch (e){} } return c; };
+    W.prototype = O.prototype; W.__quiet = true; try { Object.setPrototypeOf(W, O); } catch (e){} window[name] = W; }
+  var same = window.webkitAudioContext && window.webkitAudioContext === window.AudioContext; wrap('AudioContext'); if (same) window.webkitAudioContext = window.AudioContext; else wrap('webkitAudioContext');
+  var SS = window.speechSynthesis; if (SS && SS.speak){ var say = SS.speak.bind(SS); try { SS.speak = function(u){ if (hid()) return; say(u); }; } catch (e){} }   /* うしろにいる間は しゃべらない */
+  function apply(){ var h = hid(); for (var i = 0; i < list.length; i++){ var c = list[i]; try { if (c.state === 'closed') continue; if (h) c.__sp(); else if (!c.__gameOff) c.__rs(); } catch (e){} } if (h && SS){ try { SS.cancel(); } catch (e){} } }
+  document.addEventListener('visibilitychange', apply); addEventListener('pagehide', function(){ if (SS){ try { SS.cancel(); } catch (e){} } });
+})();
+</script>
+<!-- /quiet -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>豪華客船</title>
@@ -99,10 +117,10 @@ a.sub{text-align:center;text-decoration:none}
     <li>じゃんけんは<b>テーブル</b>でやる。テーブルの近くにいる人のそばで <kbd>E</kbd> → カードを <kbd>1</kbd>（グー）<kbd>2</kbd>（チョキ）<kbd>3</kbd>（パー）でえらぶ（5秒以内）</li>
     <li>星は<b>左胸の白い布</b>についている。相手の<b>のこりのカード</b>は、そばに行くと画面の下に出る。相手にないカードを考えて出そう</li>
     <li><b>クリア</b>：制限時間（4分）が終わったとき、<b>カードを12枚ぜんぶ使い切って</b>、星が<b>3つ以上</b></li>
-    <li><b>失格</b>：制限時間内に星が<b>0</b>になった。または、時間が終わったとき星は3つ以上だが<b>カードを使い切っていない</b></li>
-    <li>時間が終わったとき星が<b>3つ未満</b>（1つか2つ）の人は、<b>一応クリア</b></li>
+    <li><b>失格</b>：制限時間内に星が<b>0</b>になった。または、時間が終わったとき星は3つ以上だが<b>カードを使い切っていない</b>。または、星売買時間が終わったとき星が<b>2つ以下</b></li>
+    <li><b>星売買時間</b>：制限時間が終わると、<b>60秒</b>の星売買時間になる。星が<b>2つ以下</b>の人は、星が<b>4つ以上</b>の人（<b>緑色の光</b>に包まれている）のそばで <kbd>E</kbd> → 星を<b>1つ 1万〜3万円</b>で買える（値段は人によってちがう）。お金を払うのは、星3つにとどいていない人。お金は、<b>ゲームに勝った時にもらえる みらいモールのチケット（円）</b>で払う（今回クリアでもらえる5000円チケットも先に使える）。星を3つにできれば助かる。あなたの星が4つ以上なら、買いに来た人（<b>青い光</b>に包まれている）に <kbd>E</kbd> で星を売って、お金をもらえる（星3つはのこる）</li>
     <li>じゃんけんは<b>同時出し</b>。相手の手は申しこんだ瞬間に決まっていて、あなたのカードを見て変えたりしない。星が0になったら係員が<b>別室</b>へ連れていく。別室では自由に歩けて、<kbd>V</kbd> で空から見る観戦もできる（<kbd>Q</kbd> でやめる）</li>
-    <li><b>運だけにならない作戦</b>：①相手の<b>のこりのカード</b>を見る。相手がパーを持っていなければ、グーは<b>負けない</b>（対戦の画面に「負けない手」が出る）②ステージ横の<b>掲示板</b>で、場にのこっている全部のカードの数がわかる（少ない手は出されにくい）③人には<b>くせ</b>がある。最近出した手が見える ④ステージ右横の<b>カード交換所</b>で、星1つはらって、カード1枚を別の種類にかえられる</li>
+    <li><b>運だけにならない作戦</b>：①相手の<b>のこりのカード</b>を見る。相手がパーを持っていなければ、グーは<b>負けない</b>（対戦の画面に「負けない手」が出る）②ステージ横の<b>掲示板</b>で、場にのこっている全部のカードの数がわかる（少ない手は出されにくい）③人には<b>くせ</b>がある。最近出した手が見える</li>
     <li><b>相手も考えている</b>：相手も<b>あなたののこりのカード</b>を見て、あなたの<b>多いカード</b>に勝つ手を出してくることがある。同じカードばかり残さないようにしよう</li>
     <li><b>裏切り</b>：対戦の前に「同じ手を出してあいこにしよう」と<b>約束</b>をもちかけてくる人がいる。守ればおたがい安全にカードをへらせるが、<b>裏切ってくる人</b>もいる（裏切った回数は見える）。あなたも裏切れる（裏切ると、その人はもう約束してくれない）。NPC同士でも裏切りが起きる</li>
     <li><b>失格すると</b>、借金 <b>40万イソ</b> を背負って<b>地下強制労働施設</b>（鉄骨渡り第一ゾーンの地下）へほうりこまれる。給料から返済していく</li>
@@ -226,9 +244,9 @@ let BOARD = null; const SWAP = { x: 26, z: -15.6 }; let MIRROR = null; // 場の
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(16, 3), new THREE.MeshBasicMaterial({ map: tx(sc, false) })); sign.position.set(0, 4.6, HALL.z0 + .45); scene.add(sign);
   // 場にのこっているカードの掲示板 (ステージの左右)
   { const [bc, bg] = mk(512, 192); const bt = tx(bc, false); BOARD = { g: bg, tex: bt, T: null }; for (const x of [-16, 16]){ const b = new THREE.Mesh(new THREE.PlaneGeometry(10, 3.75), new THREE.MeshBasicMaterial({ map: bt })); b.position.set(x, 3.3, HALL.z0 + .45); scene.add(b); } }
-  // カード交換所 (ステージの右横): 星1つで カード1枚を 別の種類に
+  // ship_v12: 前は カード交換所だった所。今は 星売買時間の案内の看板
   solid(24, 0, HALL.z0 + 6.2, 28, 1.0, HALL.z0 + 7.4, woodM); drawBox(23.8, 1.0, HALL.z0 + 6.0, 28.2, 1.1, HALL.z0 + 7.6, goldM);
-  { const [xc, xg] = mk(512, 256); xg.fillStyle = '#1e3a6a'; xg.fillRect(0, 0, 512, 256); xg.fillStyle = '#fff'; xg.textAlign = 'center'; xg.textBaseline = 'middle'; xg.font = 'bold 64px "BIZ UDPGothic","Yu Gothic UI",sans-serif'; xg.fillText('カード交換所', 256, 70); xg.font = 'bold 36px "BIZ UDPGothic","Yu Gothic UI",sans-serif'; xg.fillText('星1つで カード1枚を', 256, 150); xg.fillText('べつの種類に かえる（E）', 256, 200); const m = new THREE.Mesh(new THREE.PlaneGeometry(4, 2), new THREE.MeshBasicMaterial({ map: tx(xc, false) })); m.position.set(26, 2.6, HALL.z0 + .45); scene.add(m); const st = new THREE.Mesh(new THREE.BoxGeometry(.06, 1.2, .06), goldM); st.position.set(26, 1.7, HALL.z0 + 7.5); scene.add(st); const m2 = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .8), new THREE.MeshBasicMaterial({ map: tx(xc, false) })); m2.position.set(26, 2.6, HALL.z0 + 7.5); scene.add(m2); }
+  { const [xc, xg] = mk(512, 256); xg.fillStyle = '#1e3a6a'; xg.fillRect(0, 0, 512, 256); xg.fillStyle = '#fff'; xg.textAlign = 'center'; xg.textBaseline = 'middle'; xg.font = 'bold 64px "BIZ UDPGothic","Yu Gothic UI",sans-serif'; xg.fillText('星売買時間', 256, 70); xg.font = 'bold 36px "BIZ UDPGothic","Yu Gothic UI",sans-serif'; xg.fillText('制限時間のあと 60秒', 256, 150); xg.fillText('星2つ以下は 星を買わないと 脱落', 256, 200, 490); const m = new THREE.Mesh(new THREE.PlaneGeometry(4, 2), new THREE.MeshBasicMaterial({ map: tx(xc, false) })); m.position.set(26, 2.6, HALL.z0 + .45); scene.add(m); const st = new THREE.Mesh(new THREE.BoxGeometry(.06, 1.2, .06), goldM); st.position.set(26, 1.7, HALL.z0 + 7.5); scene.add(st); const m2 = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .8), new THREE.MeshBasicMaterial({ map: tx(xc, false) })); m2.position.set(26, 2.6, HALL.z0 + 7.5); scene.add(m2); }
   // 別室 (西がわ。星が0になった人が連れていかれる。マジックミラーで、中から外が見える)
   { const RM = { x0: -58, x1: -36.4, z0: -8, z1: 8, h: 4 }, rmW = std({ color: 0x3a3a44, roughness: .9 }), rmF = std({ color: 0x2a2a30, roughness: .95 });
     const sgn = (txt, x, y, z, w, ry, bg, fg) => { const lines = String(txt).split('\n'); const [c, g] = mk(512, 40 + lines.length * 64); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 8; g.strokeRect(6, 6, c.width - 12, c.height - 12); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; let px = 44; g.font = 'bold ' + px + 'px "BIZ UDPGothic",sans-serif'; const mw = Math.max(...lines.map(l => g.measureText(l).width)); if (mw > 470) px = Math.floor(px * 470 / mw); g.font = 'bold ' + px + 'px "BIZ UDPGothic",sans-serif'; lines.forEach((l, i) => g.fillText(l, 256, 20 + 64 * (i + .5))); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * c.height / c.width), new THREE.MeshBasicMaterial({ map: tx(c, false) })); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); };   /* 看板 */
@@ -684,11 +702,11 @@ function newGame(){
     const n = makeRunner(name, false, { shirt: UG_COLS[k % 7], pants: 0x3a3e45, hair: [0x1a1210, 0x3b2a1a, 0x5a3a1a, 0x222222][k % 4], skin: [0xf1c7a5, 0xe8b894, 0xd9a47f][k % 3], scale: R(.98, 1.08), look: { hair: ['short', 'slick', 'spiky'][(k >> 2) % 3] } }); n.squad = k % 7 + 1;   /* 地下の人たち (作業着のまま)。帽子や私服はなし */
     let x, z, tries = 0; do { x = R(HALL.x0 + 2, HALL.x1 - 2); z = R(HALL.z0 + 7, HALL.z1 - 4); tries++; } while (tries < 20 && TABLES.some(t => Math.hypot(t.x - x, t.z - z) < 2.2));
     n.pos.set(x, 0, z); n.heading = R(0, Math.PI * 2);
-    Object.assign(n, { liar: Math.random() < .35, betrayed: 0, grudge: false, fav: pick([[1.8, 1, 1], [1, 1.8, 1], [1, 1, 1.8], [1, 1, 1], [1, 1, 1], [1.4, 1.4, 1]]), hist: [], walk: R(2.4, 3.2), st: 'wander', wait: R(.5, 4), table: null, seat: -1, cd: R(1, 8), greedy: Math.random() < .45, smart: Math.random() < .5, hurry: R(.6, 1.4), slow: Math.random() < .32, stuck: 0, tgt: null, px: x, pz: z });
+    Object.assign(n, { yen: pick(YEN0), price: pick(PRICES), tr: null, buyer: false, bid: 0, liar: Math.random() < .35, betrayed: 0, grudge: false, fav: pick([[1.8, 1, 1], [1, 1.8, 1], [1, 1, 1.8], [1, 1, 1], [1, 1, 1], [1.4, 1.4, 1]]), hist: [], walk: R(2.4, 3.2), st: 'wander', wait: R(.5, 4), table: null, seat: -1, cd: R(1, 8), greedy: Math.random() < .45, smart: Math.random() < .5, hurry: R(.6, 1.4), slow: Math.random() < .32, stuck: 0, tgt: null, px: x, pz: z });
     animModel(n, 0); npcs.push(n);
   });
   people = [player, ...npcs];
-  elapsed = 0; lastCount = -1; endT = -1; timeLeft = TIME; fastFwd = false; outN = 0; duel = null; swap = null; ghost = false; playerOut = false; $('duel').style.display = 'none'; boardT = 0;
+  elapsed = 0; lastCount = -1; endT = -1; timeLeft = TIME; fastFwd = false; outN = 0; duel = null; swap = null; trade = null; ringsStep(); ghost = false; playerOut = false; $('duel').style.display = 'none'; boardT = 0;
   for (const id of ['red']) $(id).style.opacity = 0; $('feed').innerHTML = ''; drawHud();
 }
 
@@ -742,6 +760,7 @@ function updateNPC(n, dt){
     animModel(n, dt); return; }
   if (n.detour){ n.detour.t -= dt; if (walkTo(n, n.detour.x, n.detour.z, dt, n.walk) || n.detour.t <= 0) n.detour = null; animModel(n, dt); return; }
   if (endT >= 0 || elapsed < COUNTDOWN){ n.speedNow = 0; animModel(n, dt); return; }
+  if (trade){ tradeNPC(n, dt); animModel(n, dt); return; }   /* ship_v12: 星売買時間 */
   if (n.duel){ n.speedNow = 0; turnTo(n, Math.atan2(n.duel.other.pos.x - n.pos.x, n.duel.other.pos.z - n.pos.z), dt, 6); n.reach = n.duel.t > 1.0 && n.duel.t < 2.1; animModel(n, dt); return; }
   n.reach = false;
   if (cardsLeft(n) <= 0){ // カードを使い切った: ステージの前のラウンジでくつろぐ
@@ -766,6 +785,7 @@ function staffStep(dt){
     if (st.st === 'post') turnTo(st, Math.PI / 2, dt, 4); animModel(st, dt); }
 }
 function tableStep(dt){ // テーブルごとの じゃんけん (NPC同士)。待っている人が2人以上そろったら 始まる
+  if (trade) return;   /* ship_v12: 星売買時間は じゃんけんをしない */
   for (const t of TABLES){
     if (t.duel){ const d = t.duel; d.t += dt; if (d.t >= 2.6){ let ha, hb; const common = HAND.filter(h => d.a.cards[h] > 0 && d.b.cards[h] > 0);
         if (common.length && Math.random() < .35){ const h = pick(common), bt = { G: 'P', C: 'G', P: 'C' }[h]; const bA = d.a.liar && Math.random() < .6 && d.a.cards[bt] > 0, bB = d.b.liar && Math.random() < .6 && d.b.cards[bt] > 0; ha = bA ? bt : h; hb = bB ? bt : h; const near = Math.hypot(d.a.pos.x - player.pos.x, d.a.pos.z - player.pos.z) < 14;
@@ -778,6 +798,47 @@ function tableStep(dt){ // テーブルごとの じゃんけん (NPC同士)。�
 
 // ---------- あなたの じゃんけん ----------
 let duel = null, eTap = false, swap = null;
+/* ===== ship_v12 (2026-12-01 弟君の注文): 星売買時間 =====
+   制限時間が終わると startTrade()。TRADE_TIME 秒の間、星2つ以下の人 (n.buyer = カードを使い切っていて 星1〜2) が、星4つ以上の人 (canSell) から 星を買う。
+   値段 = 売る人の n.price (あなたに売ってもらう時は 買う人の n.bid)。NPC のお金は n.yen。あなたのお金は WALLET の円 (みらいモールのチケット)。trade.adv = 今回の賞金 PRIZE から 先に使った分 */
+const TRADE_TIME = 60, PRIZE = 5000, PRICES = [10000, 15000, 20000, 25000, 30000], YEN0 = [10000, 10000, 10000, 20000, 20000, 30000, 30000, 40000, 60000];   /* ship_v13: 全員が 1万円以上 持っている */
+let trade = null;
+/* ship_v13・ship_v14 (2026-12-01 弟君「自分から買いに来ないって どうなってんの」「他の奴らにもいかないの？」): 星が足りない人は 自分から買いに行く。あなたの所へは あなたが売れる星の数まで、のこりは ほかの 星4つ以上の人の所へ */
+const man = v => (v / 10000) + '万円', dist2 = (a, b) => Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z);
+const wantsStar = p => p.alive && !p.gone && p.stars >= 1 && p.stars <= 2;   /* 星が足りない人 (買う がわ) */
+const canSell = p => p.alive && !p.gone && p.stars >= 4 && !(p.isPlayer && (playerOut || ghost));   /* 星4つ以上 (売れる がわ) */
+const myYen = () => { try { return window.WALLET ? WALLET.get().yen : 0; } catch (e){ return 0; } };
+function startTrade(){ trade = { t: TRADE_TIME, adv: 0, bought: 0, sold: 0, paid: 0, got: 0, deals: 0, yen: myYen() }; timeLeft = 0; fastFwd = false;
+  if (duel){ duel.opp.duel = null; player.duel = null; duel = null; $('duel').style.display = 'none'; }   /* とちゅうの じゃんけんは 流れる (カードは使わない) */
+  for (const t of TABLES){ t.duel = null; t.who = [null, null, null, null]; }
+  for (const n of npcs){ n.duel = null; n.reach = false; n.table = null; n.seat = -1; n.detour = null; if (n.gone) continue; n.st = 'trade'; n.tr = { ph: 'idle', to: null, w: R(.2, 1.2), pr: 0, no: new Set(), said: false }; n.buyer = wantsStar(n) && cardsLeft(n) <= 0; n.bid = n.yen >= 10000 ? Math.min(n.yen, pick([15000, 20000, 25000, 30000])) : 0; }
+  beep(990, .2, .3); setTimeout(() => beep(660, .2, .3), 260); feed('制限時間 終了。星売買時間（60秒）が始まった');
+  if (!playerOut && !ghost) showMsg(cardsLeft(player) > 0 ? '制限時間 終了！ 星売買時間（60秒）。あなたはカードがのこっている…' : wantsStar(player) ? '制限時間 終了！ 星売買時間（60秒）。星4つ以上の人（緑色の光）のそばで E → 星を買う。3つにしないと脱落' : canSell(player) ? '制限時間 終了！ 星売買時間（60秒）。星が足りない人（青い光）のそばで E → 星を売れる（星3つはのこる）' : '制限時間 終了！ 星売買時間（60秒）。あなたは星3つ：売り買いはしなくていい（F で早送り）', 6); }
+function tradeDeal(seller, buyer, price){ seller.stars--; buyer.stars++; if (!seller.isPlayer) seller.yen += price; if (!buyer.isPlayer){ buyer.yen -= price; buyer.bid = buyer.yen >= 10000 ? Math.min(buyer.bid || buyer.yen, buyer.yen) : 0; } trade.deals++; for (const q of [seller, buyer]) if (!q.isPlayer) drawPatch(q);
+  if (seller.isPlayer || buyer.isPlayer || dist2(seller, player) < 14) feed(`${who(buyer)} が ${who(seller)} から 星を1つ買った（${man(price)}）`); trade.yen = myYen(); }
+function tradeNPC(n, dt){ const T = n.tr; n.speedNow = 0; n.reach = false; if (!T || !n.buyer || n.stars >= 3) return;   /* 買う人だけが動く。売る人は その場で待つ */
+  if (T.ph === 'idle'){ T.w -= dt; if (T.w > 0) return; let best = null, bs = 1e9;   /* 売ってくれる人をさがす (安い人・近い人) */
+    for (const q of people){ if (q === n || !canSell(q) || T.no.has(q)) continue; const pr = q.isPlayer ? n.bid : q.price; if (pr < 10000 || pr > n.yen) continue; if (q.isPlayer && npcs.filter(m => m !== n && !m.gone && m.tr && m.tr.to === q && m.stars < 3).length >= q.stars - 3) continue;   /* ship_v14: あなたの所へ来るのは、あなたが売れる星の数まで。のこりの人は ほかの人の所へ */ const sc = (q.isPlayer ? 0 : pr / 5000) + dist2(q, n) * .12 + R(0, 2);   /* あなたも「売る人の1人」(少しだけ えらばれやすい) */ if (sc < bs){ bs = sc; best = q; T.pr = pr; } }
+    if (!best){ let bd = 1e9; for (const q of npcs){ if (q === n || !canSell(q) || T.no.has(q)) continue; const d = dist2(q, n); if (d < bd){ bd = d; best = q; T.pr = q.price; } } }   /* ship_v13: お金が足りなくても、近くの人に たのみに行く */
+    if (best){ T.to = best; T.ph = 'go'; T.said = false; } else T.w = R(3, 6); return; }   /* 売る人が だれもいない: 少し待って また さがす */
+  const q = T.to; if (!q || !canSell(q)){ T.ph = 'idle'; T.w = R(.3, 1); return; } const d = dist2(q, n);
+  if (T.ph === 'go'){ if (d > 1.5) walkTo(n, q.pos.x, q.pos.z, dt, n.walk * 1.25); else { T.ph = 'talk'; T.w = q.isPlayer ? 7 : R(1.2, 2.2); if (q.isPlayer && !T.said){ T.said = true; feed(`${who(n)}「星を1つ、${man(T.pr)}で売ってくれ！」`); beep(700, .08, .08); } } return; }
+  if (d > 2.8){ T.ph = 'go'; return; } turnTo(n, Math.atan2(q.pos.x - n.pos.x, q.pos.z - n.pos.z), dt, 8); n.reach = true; T.w -= dt; if (T.w > 0) return;
+  if (q.isPlayer) T.no.add(q);   /* あなたが 売ってくれなかった → ほかの人へ */ else if (n.yen >= T.pr) tradeDeal(q, n, T.pr); else { T.no.add(q); if (dist2(n, player) < 14) feed(`${who(n)} は お金が足りなくて、星を買えなかった`); }   /* ship_v13 */ T.ph = 'idle'; T.w = R(.6, 1.6); }
+function tradePlayer(){ let tx = ''; const have = trade.yen;   /* 星売買時間の あなた。E で 買う／売る */
+  if (wantsStar(player)){ let best = null, bd = 2.8; for (const n of npcs){ if (!canSell(n)) continue; const d = dist2(n, player); if (d < bd){ bd = d; best = n; } } const adv = cardsLeft(player) <= 0 ? PRIZE - trade.adv : 0;
+    if (best){ const ok = have + adv >= best.price; tx = ok ? `E：${who(best)} から 星を1つ買う（${man(best.price)}）　あなたのお金 ${have.toLocaleString()}円` + (adv > 0 ? `＋今回のチケット ${adv.toLocaleString()}円` : '') : `${who(best)} は 星1つ ${man(best.price)}。お金が足りない（あなたのお金 ${have.toLocaleString()}円` + (adv > 0 ? `＋今回のチケット ${adv.toLocaleString()}円）` : '）');
+      if (eTap && ok){ const pr = best.price, w = Math.min(have, pr); if (w > 0) WALLET.spend(w); trade.adv += pr - w; trade.bought++; trade.paid += pr; tradeDeal(best, player, pr); beep(990, .12, .2); showMsg(`星を1つ買った（${man(pr)}）。星は ${player.stars}つ` + (player.stars >= 3 ? '。これで助かる！' : `。あと ${3 - player.stars}つ`), 3.5); } }
+    else tx = `星売買時間：星4つ以上の人（緑色の光）のそばで E → 星を買う。星3つにしないと脱落　あなたのお金 ${have.toLocaleString()}円`; }
+  else if (canSell(player)){ let best = null, bd = 2.8; for (const n of npcs){ if (n.gone || !n.buyer || n.stars >= 3 || n.bid < 10000 || n.bid > n.yen) continue; const d = dist2(n, player); if (d < bd){ bd = d; best = n; } }
+    if (best){ const pr = best.bid; tx = `E：${who(best)} に 星を1つ売る（${man(pr)} もらえる）　あなたの星 ${player.stars}つ（3つはのこる）`;
+      if (eTap){ trade.sold++; trade.got += pr; if (window.WALLET) WALLET.add(pr, 'ship'); tradeDeal(player, best, pr); beep(990, .12, .2); showMsg(`星を1つ売った（${man(pr)}）。星は ${player.stars}つ`, 3.5); if (best.tr){ best.tr.ph = 'idle'; best.tr.w = R(.6, 1.6); best.tr.to = null; } } }
+    else tx = '星売買時間：星が足りない人（青い光）が、あなたや ほかの星4つ以上の人の所へ買いに来る。そばで E → 星を売る（星3つはのこる）　F：早送り'; }
+  else tx = cardsLeft(player) > 0 ? '星売買時間：あなたはカードがのこっている…（F：早送り）' : '星売買時間：あなたは星3つ。売り買いはしなくていい（F：早送り）';
+  $('prompt').style.display = 'block'; $('prompt').textContent = tx; }
+/* 人を包む 光の柱 (足もとの輪は じゅうたんの金色の線と まぎれて 見えなかった): 緑 = 星を売れる人 (星4つ以上)・青 = 星を買いたい人 (お金を持っている) */
+const RINGS = [], ringG = new THREE.CylinderGeometry(.55, .55, 2.7, 20, 1, true), ringMs = [0x5aff3a, 0x3a9aff].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .3, toneMapped: false, side: THREE.DoubleSide, depthWrite: false }));
+function ringsStep(){ let k = 0; if (trade && state === 'play') for (const n of npcs){ const kind = n.gone ? -1 : canSell(n) ? 0 : (n.buyer && n.stars < 3 && n.yen >= 10000 ? 1 : -1); if (kind < 0) continue; let m = RINGS[k]; if (!m){ m = RINGS[k] = new THREE.Mesh(ringG, ringMs[0]); scene.add(m); } m.material = ringMs[kind]; m.position.set(n.pos.x, n.pos.y + 1.35, n.pos.z); m.visible = true; k++; } for (; k < RINGS.length; k++) RINGS[k].visible = false; }
 function openSwap(){ swap = { give: null }; $('duel').style.display = 'block'; $('duelTitle').textContent = 'カード交換所　星1つで、カード1枚を別の種類にかえる'; $('duelRev').textContent = ''; $('duelRes').textContent = ''; $('duelRes').className = 'res'; $('duelCnt').textContent = ''; drawSwap(); beep(700, .08, .08); }
 function drawSwap(){ const give = swap.give; $('duelOpp').innerHTML = give ? `わたすカード：<b>${HEMO[give]} ${HNAME[give]}</b>　→　もらうカードをえらぶ（1・2・3）　<small>E：やめる</small>` : `わたすカードをえらぶ（1・2・3）　星 <b>${'★'.repeat(player.stars)}</b> → 交換すると星が1つへる　<small>E：やめる</small>`;
   $('duelPick').innerHTML = HAND.map((h, i) => { const dis = give ? h === give : player.cards[h] <= 0; return `<button data-sw="${h}" ${dis ? 'disabled' : ''}>${HEMO[h]} ${HNAME[h]}<small>${i + 1} キー　のこり ${player.cards[h]}枚</small></button>`; }).join(''); $('duelPick').querySelectorAll('button').forEach(b => b.onclick = () => swapPick(b.dataset.sw)); }
@@ -814,7 +875,7 @@ function duelStep(dt){ if (!duel) return; duel.t += dt; duel.opp.duel.t = duel.t
         if (oppB && !meB) r.textContent += '　← 裏切られた！'; else if (meB && !oppB) r.textContent += '　← あなたが裏切った'; else if (meB && oppB) r.textContent += '　← おたがい裏切り！'; else r.textContent = '約束どおり あいこ。カードを1枚へらせた'; }
       drawHud(); } }
   else if (duel.t >= 8.2){ const n = duel.opp; n.duel = null; if (!n.gone){ leaveSeat(n); n.st = 'wander'; n.cd = n.slow ? R(9, 22) : R(2, 6); } player.duel = null; duel = null; $('duel').style.display = 'none';
-    if (cardsLeft(player) <= 0 && state === 'play' && !ghost){ showMsg(player.stars >= 3 ? 'カードを使い切った！ 星はもう取られない。時間が終わるまで待とう（F で早送り）' : 'カードを使い切った。星が3つ未満なので「一応クリア」になる（F で早送り）', 5); } }
+    if (cardsLeft(player) <= 0 && state === 'play' && !ghost){ showMsg(player.stars >= 3 ? 'カードを使い切った！ 星はもう取られない。時間が終わるまで待とう（F で早送り）' : 'カードを使い切った。星が3つ未満：時間のあとの星売買時間に、星を買わないと脱落（F で早送り）', 5); } }
 }
 
 // ---------- あなた ----------
@@ -843,11 +904,11 @@ function updatePlayer(dt){
   const speed = running ? 5.4 : 3.2; const ox = player.pos.x, oz = player.pos.z; moveBody(player, dx * speed * dt, dz * speed * dt, dt); if (player.inRoom){ player.pos.x = clamp(player.pos.x, -57.5, -36.9); player.pos.z = clamp(player.pos.z, -7.5, 7.5); }
   const moved = Math.hypot(player.pos.x - ox, player.pos.z - oz); bob += moved * (running ? 2.4 : 2.9);
   // じゃんけんを申しこむ
-  const n = can && canPlay(player) ? nearWaiting() : null; player.near = n;
+  const n = can && !trade && canPlay(player) ? nearWaiting() : null; player.near = n;
   if (player.inRoom){ $('prompt').style.display = 'block'; $('prompt').textContent = '別室（マジックミラー：中から大広間が見える）　中は自由に歩ける　V：空から見る　F：早送り　Q：やめる'; }
+  else if (can && trade) tradePlayer();
   else if (can){ if (n){ $('prompt').style.display = 'block'; $('prompt').textContent = `E：${who(n)} にカードじゃんけんを申しこむ（相手 ${'★'.repeat(n.stars)}　✊${n.cards.G} ✌${n.cards.C} ✋${n.cards.P}　最近の手 ${n.hist && n.hist.length ? n.hist.map(h => HEMO[h]).join('') : '－'}${n.betrayed ? '　裏切り' + n.betrayed + '回' : ''}）`; if (eTap) startDuel(n); }
-    else if (Math.hypot(player.pos.x - SWAP.x, player.pos.z - SWAP.z) < 2.6){ $('prompt').style.display = 'block'; const ok = player.stars >= 2 && cardsLeft(player) > 0; $('prompt').textContent = ok ? 'E：カード交換所（星1つで、カード1枚を別の種類にかえる）' : 'カード交換所（星が2つ以上で、カードがのこっているときだけ）'; if (eTap && ok) openSwap(); }
-    else { $('prompt').style.display = cardsLeft(player) > 0 ? 'block' : 'none'; $('prompt').textContent = 'テーブルの近くで、人のそばに行って E（相手の星とのこりカードが出る）　ステージの右横に カード交換所'; } }
+    else { $('prompt').style.display = cardsLeft(player) > 0 ? 'block' : 'none'; $('prompt').textContent = 'テーブルの近くで、人のそばに行って E（相手の星とのこりカードが出る）'; } }
   else $('prompt').style.display = 'none';
   eTap = false;
   camera.position.set(player.pos.x, player.pos.y + camY + Math.sin(bob) * (moved > .001 ? .035 : 0), player.pos.z);
@@ -859,13 +920,13 @@ function update(dt){
   elapsed += dt;
   if (elapsed < COUNTDOWN){ const c = Math.ceil(COUNTDOWN - elapsed); if (c !== lastCount){ lastCount = c; beep(660); showMsg(String(c), .8); } }
   else if (lastCount !== 0){ lastCount = 0; beep(990, .15, .3); showMsg('スタート！ テーブルの近くで、人のそばに行って E で申しこもう', 3); }
-  const ff = fastFwd && (cardsLeft(player) <= 0 || ghost || player.inRoom) && !duel ? 8 : 1;
+  const ff = fastFwd && (trade || cardsLeft(player) <= 0 || ghost || player.inRoom) && !duel ? 8 : 1;
   for (let k = 0; k < ff; k++){
-    if (elapsed >= COUNTDOWN && endT < 0){ timeLeft -= dt; if (timeLeft <= 0){ timeLeft = 0; endGame('time'); } }
+    if (elapsed >= COUNTDOWN && endT < 0){ if (trade){ trade.t -= dt; if (trade.t <= 0){ trade.t = 0; endGame('time'); } } else { timeLeft -= dt; if (timeLeft <= 0){ timeLeft = 0; startTrade(); } } }   /* ship_v12: 制限時間 → 星売買時間 → 結果 */
     for (const n of npcs) updateNPC(n, dt); tableStep(dt); staffStep(dt);
     if (state !== 'play') break;
   }
-  updatePlayer(dt); duelStep(dt); if (MIRROR) MIRROR.visible = !player.inRoom && !ghost && player.pos.x - HALL.x0 < 28;   /* 鏡は近くにいるときだけ (軽く) */
+  updatePlayer(dt); duelStep(dt); ringsStep(); if (MIRROR) MIRROR.visible = !player.inRoom && !ghost && player.pos.x - HALL.x0 < 28;   /* 鏡は近くにいるときだけ (軽く) */
   if (msgT > 0){ msgT -= dt; if (msgT <= 0) $('msg').style.opacity = 0; }
   drawHud();
 }
@@ -874,33 +935,34 @@ let boardT = 0;
 function drawBoard(){ if (!BOARD) return; const T = { G: 0, C: 0, P: 0 }; for (const p of people){ if (!p.alive || p.gone) continue; T.G += p.cards.G; T.C += p.cards.C; T.P += p.cards.P; } const g = BOARD.g; g.fillStyle = '#101828'; g.fillRect(0, 0, 512, 192); g.strokeStyle = '#ffd24a'; g.lineWidth = 6; g.strokeRect(3, 3, 506, 186); g.fillStyle = '#ffd24a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 40px "BIZ UDPGothic","Yu Gothic UI",sans-serif'; g.fillText('場に のこっている カード', 256, 44); g.fillStyle = '#fff'; g.font = 'bold 46px sans-serif'; g.fillText('✊' + T.G, 88, 125); g.fillText('✌' + T.C, 256, 125); g.fillText('✋' + T.P, 424, 125); BOARD.tex.needsUpdate = true; BOARD.T = T; }
 function drawHud(){ if ((boardT -= 1) <= 0){ boardT = 30; drawBoard(); }
   const m = Math.floor(timeLeft / 60), s = Math.floor(timeLeft % 60);
-  $('timer').textContent = elapsed < COUNTDOWN ? 'まもなく開始' : `のこり ${m}:${String(s).padStart(2, '0')}` + (fastFwd && cardsLeft(player) <= 0 ? '（早送り中）' : '');
+  $('timer').textContent = trade ? `星売買時間　のこり ${Math.floor(trade.t / 60)}:${String(Math.floor(trade.t % 60)).padStart(2, '0')}` + (fastFwd ? '（早送り中）' : '') : elapsed < COUNTDOWN ? 'まもなく開始' : `のこり ${m}:${String(s).padStart(2, '0')}` + (fastFwd && cardsLeft(player) <= 0 ? '（早送り中）' : '');
   $('starRow').textContent = player.stars > 0 ? '★'.repeat(player.stars) + '☆'.repeat(Math.max(0, MAX_STARS - player.stars)) : '星なし（失格・観戦中）';
   $('cardRow').innerHTML = HAND.map(h => `<span class="${player.cards[h] ? '' : 'z'}">${HEMO[h]}${HNAME[h]} ${player.cards[h]}</span>`).join('');
-  const left = cardsLeft(player); $('noteRow').textContent = left > 0 ? `のこり ${left}枚（時間が終わるまでに使い切る）　勝ち${player.win} 負け${player.lose} あいこ${player.draw}` : (player.stars >= 3 ? '使い切った！ 時間まで待てばクリア（F で早送り）' : '使い切った。時間が終わると「一応クリア」（F で早送り）');
-  const playing = npcs.filter(n => canPlay(n) || n.duel).length; const lft = npcs.filter(n => !n.gone && n.stars >= 3 && cardsLeft(n) > 0).length; $('alive').textContent = `まだ対戦できる人：${playing}人　／　星0で失格：${outN}人　／　星3つ以上でカードが余っている人：${lft}人（時間切れで失格）`;
+  const left = cardsLeft(player); if (trade) $('noteRow').textContent = (left > 0 ? `カードが ${left}枚のこっている（星があっても失格）` : player.stars >= 3 ? `星 ${player.stars}つ・カードなし → クリアの形` + (player.stars >= 4 ? '（星4つ以上：売れる）' : '') : `星があと ${3 - player.stars}つ足りない（買わないと脱落）`) + `　あなたのお金 ${trade.yen.toLocaleString()}円`; else $('noteRow').textContent = left > 0 ? `のこり ${left}枚（時間が終わるまでに使い切る）　勝ち${player.win} 負け${player.lose} あいこ${player.draw}` : (player.stars >= 3 ? '使い切った！ 時間まで待てばクリア（F で早送り）' : '使い切った。星が3つ未満：星売買時間に星を買わないと脱落（F で早送り）');
+  const playing = npcs.filter(n => canPlay(n) || n.duel).length; const lft = npcs.filter(n => !n.gone && n.stars >= 3 && cardsLeft(n) > 0).length; if (trade) $('alive').textContent = `星売買時間：星を売れる人（星4つ以上）${npcs.filter(canSell).length}人　／　星が足りない人 ${npcs.filter(q => !q.gone && q.stars >= 1 && q.stars <= 2).length}人　／　売買 ${trade.deals}回　／　星0で失格：${outN}人`; else $('alive').textContent = `まだ対戦できる人：${playing}人　／　星0で失格：${outN}人　／　星3つ以上でカードが余っている人：${lft}人（時間切れで失格）`;
   $('obj').textContent = elapsed < COUNTDOWN ? '' : (left > 0 ? `クリア：時間が終わるまでに カードを使い切り、星3つ以上` : '') + (BOARD && BOARD.T ? `　｜　場のカード ✊${BOARD.T.G} ✌${BOARD.T.C} ✋${BOARD.T.P}` : '');
 }
 let msgT = 0;
 function showMsg(t, dur){ $('msg').textContent = t; $('msg').style.opacity = 1; msgT = dur; }
 function feed(t){ const d = document.createElement('div'); d.textContent = t; $('feed').prepend(d); while ($('feed').children.length > 6) $('feed').lastChild.remove(); setTimeout(() => d.style.opacity = 0, 5500); setTimeout(() => d.remove(), 6700); }
 function judgeAll(){ // NPC も同じ条件で判定 (時間が終わったとき)。zero: 星0 / left: 星3以上だがカードが余った / clear / semi: 星3未満
-    const J = { zero: 0, left: 0, clear: 0, semi: 0 }; for (const n of npcs){ if (n.gone || n.stars <= 0) J.zero++; else if (cardsLeft(n) > 0 && n.stars >= 3) J.left++; else if (n.stars >= 3) J.clear++; else J.semi++; } J.fail = J.zero + J.left; return J; }
+    const J = { zero: 0, left: 0, clear: 0, low: 0 }; for (const n of npcs){ if (n.gone || n.stars <= 0) J.zero++; else if (cardsLeft(n) > 0 && n.stars >= 3) J.left++; else if (n.stars >= 3) J.clear++; else J.low++; } J.fail = J.zero + J.left + J.low; return J; }   /* ship_v12: 星2つ以下 (low) も 失格 */
 function endGame(why){ // why: 'time' (制限時間) / 'zero' (星が0) / 'quit'
   if (state === 'over') return;
   if (why === 'zero' && !playerOut){ playerOut = true; player.esc = null; player.inRoom = false; showMsg('星が0になった… 失格。係員が来る', 3); return; }   /* 星が0: 係員が来て 別室へ (弟君の注文)。時間が終わるか Q で 結果 */
   if (playerOut) why = 'zero';
-  state = 'over'; endT = elapsed; duel = null; swap = null; ghost = false; $('duel').style.display = 'none'; const J = judgeAll();
+  state = 'over'; endT = elapsed; duel = null; swap = null; ghost = false; $('duel').style.display = 'none'; ringsStep(); const J = judgeAll();
   const left = cardsLeft(player); let kind, title, text;
   if (why === 'zero'){ kind = 'fail'; title = '失格…'; text = '制限時間内に<b>星が0</b>になった。'; }
   else if (why === 'quit'){ kind = 'fail'; title = 'やめた'; text = ''; }
   else if (left <= 0 && player.stars >= 3){ kind = 'clear'; title = 'クリア！'; text = `カードを<b>12枚ぜんぶ使い切って</b>、星は<b>${player.stars}つ</b>！`; }
   else if (player.stars >= 3){ kind = 'fail'; title = '失格…'; text = `星は${player.stars}つあるが、カードが<b>${left}枚のこっていた</b>（使い切っていない）。`; }
-  else { kind = 'semi'; title = '一応クリア'; text = `時間が終わったとき星は<b>${player.stars}つ</b>（3つ未満）。${left > 0 ? `カードは${left}枚のこっていた。` : ''}`; }
-  if (kind === 'clear' && window.ACH) ACH.clear('ship'); else if (kind === 'semi' && window.ACH) ACH.clear('ship', { pay: 2000 });
+  else { kind = 'fail'; title = '失格…'; text = `星売買時間が終わったとき、星は<b>${player.stars}つ</b>。<b>星が2つ以下</b>の人は脱落。${left > 0 ? `カードは${left}枚のこっていた。` : ''}`; }   /* ship_v12: 星3つ未満でも通る あつかいは なくなった */
+  if (trade && (trade.bought || trade.sold)) text += `<br>星売買：${trade.bought ? `星を${trade.bought}つ買った（${trade.paid.toLocaleString()}円はらった${trade.adv ? `。うち ${trade.adv.toLocaleString()}円は 今回のチケットから` : ''}）` : ''}${trade.sold ? `星を${trade.sold}つ売った（${trade.got.toLocaleString()}円もらった）` : ''}`;
+  if (kind === 'clear' && window.ACH) ACH.clear('ship', { pay: Math.max(0, PRIZE - (trade ? trade.adv : 0)) });
   if (document.pointerLockElement) document.exitPointerLock();
   $('resTitle').textContent = title;
-  $('resText').innerHTML = `<p>${text}</p><p>勝ち ${player.win}回　負け ${player.lose}回　あいこ ${player.draw}回　星 ${player.stars}つ　のこりカード ${left}枚</p><p>ほかの102人：<b>失格 ${J.fail}人</b>（星0 ${J.zero}人・星3つ以上でカードが余った ${J.left}人）　クリア ${J.clear}人　一応クリア ${J.semi}人</p>`;
+  $('resText').innerHTML = `<p>${text}</p><p>勝ち ${player.win}回　負け ${player.lose}回　あいこ ${player.draw}回　星 ${player.stars}つ　のこりカード ${left}枚</p><p>ほかの102人：<b>失格 ${J.fail}人</b>（星0 ${J.zero}人・星2つ以下 ${J.low}人・星3つ以上でカードが余った ${J.left}人）　クリア ${J.clear}人${trade ? `　／　星の売買 ${trade.deals}回` : ''}</p>`;
   if (kind === 'fail'){ const debt = 400000;   /* 必ず 40万イソ (弟君の注文 2026-11-03) */ try { localStorage.setItem('ug_pending', JSON.stringify({ debt, from: 'ship', t: Date.now() })); } catch (e){}   /* 一の位は 0 */
     $('resText').innerHTML += `<p style="color:#ff8a8a">失格した人は、借金 <b>${debt.toLocaleString()}イソ</b> を背負って<b>地下強制労働施設</b>へほうりこまれる…（鉄骨渡り第一ゾーンの地下で働いて返す）</p>`; let b = $('toUG'); if (!b){ b = document.createElement('button'); b.className = 'big'; b.id = 'toUG'; $('retryBtn').parentNode.insertBefore(b, $('retryBtn')); } b.style.display = 'inline-block'; b.textContent = '地下へほうりこまれる…'; b.onclick = () => { location.href = '鉄骨渡り第一ゾーン.html'; }; } else { const b = $('toUG'); if (b) b.style.display = 'none'; }
   $('hud').style.display = 'none'; $('result').classList.add('on');
@@ -947,7 +1009,7 @@ function tick(){
   renderer.render(scene, camera);
 }
 window.__ready = true;
-window.__game = { get state(){ return state; }, get people(){ return people; }, get npcs(){ return npcs; }, get player(){ return player; }, get TABLES(){ return TABLES; }, get elapsed(){ return elapsed; }, get timeLeft(){ return timeLeft; }, set timeLeft(v){ timeLeft = v; }, get duel(){ return duel; }, get outN(){ return outN; }, keys,
+window.__game = { get state(){ return state; }, get people(){ return people; }, get npcs(){ return npcs; }, get player(){ return player; }, get TABLES(){ return TABLES; }, get elapsed(){ return elapsed; }, get timeLeft(){ return timeLeft; }, set timeLeft(v){ timeLeft = v; }, get duel(){ return duel; }, get outN(){ return outN; }, get trade(){ return trade; }, startTrade, judgeAll, canSell, wantsStar, tap(){ eTap = true; }, keys,
   setView(y, p){ yaw = y; pitch = p; }, get camera(){ return camera; }, get scene(){ return scene; }, startDuel, choose, endGame, nearWaiting, resolve, npcPick, groundHeight,
   sim(sec, render = true){ const n = Math.round(sec * 30); for (let i = 0; i < n; i++){ if (state === 'play') update(1 / 30); } if (render) renderer.render(scene, camera); } };
 loop();
