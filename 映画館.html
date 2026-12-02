@@ -379,14 +379,14 @@ function personalize(o){
   if (x < .18) L.glasses = true;
   else if (x < .3){ L.hat = pk(['cap', 'cap', 'beanie', 'headband']); L.hatColor = pk([0x222222, 0x34495e, 0xc62828, 0x1e5aa8, 0xf4f4f4, 0x2e7d32]); }
   else if (x < .34) L.scarf = pk([0xc0392b, 0x34495e, 0x8a6a4a]);
-  else if (x < .36) L.hair = pk(['spiky', 'curly', 'twin']); // ちょっと目立つ髪形はたまに
+  else if (x < .36) L.hair = pk(['spiky', 'twin']); // ちょっと目立つ髪形はたまに
   if (rnd() < .06) L.dye = pk([0x8a5a2a, 0x6a4020, 0xc8a060]); // 茶色っぽく染めた髪 (たまに)
   return L;
 }
 const XGEO = {}; // 新しい髪形・帽子の形
 function xg(k, f){ return XGEO[k] || (XGEO[k] = f()); }
 function makePerson(o){
-  const mats = [], L = personalize(o);
+  const mats = [], L = personalize(o); if (L.hair === 'mohawk' || L.hair === 'curly' || L.hair === 'afro') L.hair = 'short';   /* hair_ban (2026-12-02 弟君「モヒカンやめて パーマも絶対」。アフロも): この3つの髪形は どこから指定されても ふつうの短い髪にする */
   const M = (c, extra = {}) => { const m = std({ color: c, roughness: .85, ...extra }); mats.push(m); return m; };
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
   const mSkin = M(o.skin), mPants = M(o.pants), mHair = M(L.dye ?? o.hair), mShoe = M(0x222222);
@@ -611,7 +611,7 @@ const LOOKS = {
   'めい': { hair: 'pony', miniRibbon: 0xe53935, shirt: 0xa8d08d, pants: 0x55595e, hairColor: 0x4a3020 },
   'たくみ': { hat: 'headband', hatColor: 0xf4f4f4, shirt: 0x3b6fb6, pants: 0x2c2c2c, hairColor: 0x111111 },
   'かいと': { hood: true, shirt: 0x8a8f96, pants: 0x3d5a80, hairColor: 0x2a1a10 },
-  'いつき': { hair: 'curly', shirt: 0x6a4c93, pants: 0x55595e, hairColor: 0x3b2a1a },
+  'いつき': { hair: 'short', shirt: 0x6a4c93, pants: 0x55595e, hairColor: 0x3b2a1a },
   'ことね': { hair: 'bob', hairpin: 0x4fc3f7, shirt: 0xf6c9a0, pants: 0x5d4037, hairColor: 0x2a1a10 },
   'ひまり': { hair: 'bun', shirt: 0xf8bbd0, pants: 0x3d5a80, hairColor: 0x3b2a1a },
   'そら': { hat: 'cap', hatColor: 0x1e5aa8, shirt: 0xe8e2d0, pants: 0x4e5a3a, hairColor: 0x1a1210 },
@@ -1032,9 +1032,9 @@ const FIG = (() => {
     { n: '緑のギザギザ', sv: 9, ord: 14, fate: '基地で かくれ感染者におそわれる', shirt: 0x1f8a3c, pants: 0xf4f4f2, hair: 0x7a4424, look: { hair: 'bob' }, print: T.zigzag },
     { n: 'ユニコーンの服', sv: 17, ord: 7, fate: '最初に車から落ちる', shirt: 0xf4f4f4, pants: 0x1f8f9a, hair: 0x6b3a1e, look: { hair: 'long' }, print: T.unicorn, arm: 0xf2a8cf },
     { n: '金のかみ・黒とピンク', sv: 20, ord: 1, fate: '最初にやられる', shirt: 0x16161a, pants: 0x16161a, hair: BL, look: { hair: 'pony' }, print: T.tank, bare: 1 },
-    { n: 'もようのセーター', sv: 0, ord: 0, fate: '生きのこる', shirt: 0x1f2f5a, pants: 0x9a8a5a, hair: BR, look: { hair: 'curly', glasses: true }, print: T.fair },
+    { n: 'もようのセーター', sv: 0, ord: 0, fate: '生きのこる', shirt: 0x1f2f5a, pants: 0x9a8a5a, hair: BR, look: { hair: 'short', glasses: true }, print: T.fair },
     { n: '山のマークの青い服', sv: 1, ord: 0, fate: '生きのこる', shirt: 0x2a62c8, pants: 0xf5b014, hair: BR, look: { hair: 'spiky' }, print: T.mount, face: P => F.stubble(P) },
-    { n: '赤いスタジャン', sv: 7, ord: 17, fate: '車の中にいた感染者にやられる', shirt: 0xc8202a, pants: 0x18181a, hair: BR, look: { hair: 'curly' }, print: T.varsity },
+    { n: '赤いスタジャン', sv: 7, ord: 17, fate: '車の中にいた感染者にやられる', shirt: 0xc8202a, pants: 0x18181a, hair: BR, look: { hair: 'short' }, print: T.varsity },
     { n: '白いスーツ', sv: 6, ord: 18, fate: 'くずれる橋で 車から落ちる', shirt: 0xf1f1ee, pants: 0xf1f1ee, hair: BR, look: { hair: 'slick', glasses: true }, print: T.suit },
     { n: '白いヘルメット', sv: 8, ord: 16, fate: 'スワット基地で かくれていた感染者', shirt: 0xf4f4f2, pants: 0xf4f4f2, hair: BK, look: { hair: 'short', hat: 'helmet', hatColor: 0xf4f4f2 }, print: T.racer, hand: 0xf4f4f2, face: P => F.must(P, DK) },
     { n: '青いホッケーの服', sv: 12, ord: 12, fate: '車から落ちる（3人のうち2番目）', shirt: 0x2456b8, pants: 0x2456b8, hair: BK, look: { hair: 'short', hat: 'helmet', hatColor: 0x16181c }, print: T.hockey, arm: 0x16181c, hand: 0x5a5e64 },
@@ -1276,7 +1276,7 @@ window.FIG = FIG;
     { key: 'C', n: '仲間', mk: g => actor(g, 0x3498db, 0x34495e, { skin: 0xe9bb98, look: { hat: 'cap', hatColor: 0x1e5aa8 } }) },
     { key: 'M', n: '村長', mk: g => actor(g, 0x4a3a2a, 0x2a2622, { skin: 0xd9a47f, hair: 0xb8b8b8, look: { hair: 'slick', scarf: 0x8a1a1a }, scale: 1.06 }) },
     { key: 'V1', n: 'にげ出した村人', mk: g => actor(g, 0x2e7d32, 0x4e342e, { skin: 0xe9bb98, look: { hair: 'spiky' } }) },
-    { key: 'P', n: 'ピエロ', mk: g => { const a = actor(g, 0xf4d03f, 0x7a3ad2, { skin: 0xf6f6f6, hair: 0xe03020, look: { hair: 'afro', hat: 'party', hatColor: 0x2a6ad8 } }); sp(a.m.group, 0, 1.72, .15, .038, 0xe02020, 1); return a; } },
+    { key: 'P', n: 'ピエロ', mk: g => { const a = actor(g, 0xf4d03f, 0x7a3ad2, { skin: 0xf6f6f6, hair: 0xe03020, look: { hair: 'short', hat: 'party', hatColor: 0x2a6ad8 } }); sp(a.m.group, 0, 1.72, .15, .038, 0xe02020, 1); return a; } },
     { key: 'R', n: '金持ち', mk: g => actor(g, 0x2a2a3a, 0x2a2a3a, { skin: 0xf2cdb0, look: { hat: 'tophat', hatColor: 0x15151a, blazer: true, tieColor: 0xc8a040 }, scale: 1.04 }) },
     { key: 'F', n: 'お花屋さん', mk: g => { const a = actor(g, 0xf06292, 0x5d4037, { skin: 0xf2cdb0, look: { hat: 'straw', hatColor: 0xe8d8a0 } }); bx(a.m.group, 0, 1.08, .145, .3, .46, .02, 0x3a8a4a); return a; } },
     { key: 'X', n: 'もう1人の村人', mk: g => actor(g, 0x8d6e63, 0x37474f, { skin: 0xd9a47f, look: { hat: 'beanie', hatColor: 0x455a64 } }) },
@@ -1389,11 +1389,11 @@ window.FIG = FIG;
       /* ---- 人 ---- */
       A('H', hero(g)); A('C', actor(g, 0x3498db, 0x34495e, { skin: 0xe9bb98, look: { hat: 'cap', hatColor: 0x1e5aa8 } }));
       A('Hp', uni(0xe67e22, { skin: 0xf2cdb0 })); A('Cp', uni(0x3498db, { skin: 0xe9bb98, look: { hat: 'cap', hatColor: 0x1e5aa8 } }));
-      A('A', uni(0x2e9a4a, { skin: 0xd9a47f, hair: 0x8a5a2a, look: { hair: 'spiky' } })); A('B', uni(0x3a3a42, { skin: 0xe9bb98, look: { hair: 'mohawk' } }));
+      A('A', uni(0x2e9a4a, { skin: 0xd9a47f, hair: 0x8a5a2a, look: { hair: 'spiky' } })); A('B', uni(0x3a3a42, { skin: 0xe9bb98, look: { hair: 'short' } }));
       A('G', uni(0x3a3a42, { skin: 0xd9a47f, hair: 0x2a2a2a, scale: 1.12, look: { hair: 'slick', scarf: 0xc8a040 } })); s.key = grp(c.G.m.group, .19, .98, .1); bx(s.key, 0, -.12, 0, .04, .26, .03, 0xffd24a, 1); sp(s.key, 0, .04, 0, .06, 0xffd24a, 1); bx(s.key, .04, -.2, 0, .07, .04, .03, 0xffd24a, 1);
       for (let i = 0; i < 3; i++){ const a = A('S' + i, uni(0x3a3a42, { skin: SKIN[i], look: { hat: 'headband', hatColor: 0xd02020 } })); bx(a.m.armR, 0, -.78, .1, .05, .05, .55, 0x15151a); }
-      [{}, { hair: 'buzz' }, { hair: 'curly' }, { glasses: true }, { hair: 'bob' }, { hat: 'beanie', hatColor: 0x455a64 }].forEach((lk, i) => A('X' + i, uni(0x3a3a42, { skin: SKIN[(i + 1) % 4], hair: HAIRS[i % HAIRS.length], scale: .94 + (i % 3) * .05, look: lk })));
-      A('J', actor(g, 0x15151a, 0x15151a, { skin: 0xf2cdb0, hair: 0xe8e8e8, look: { hair: 'curly', glasses: true }, scale: 1.04 })); bx(c.J.m.armR, 0, -.66, .12, .1, .1, .3, 0x5a3a20);
+      [{}, { hair: 'buzz' }, { hair: 'short' }, { glasses: true }, { hair: 'bob' }, { hat: 'beanie', hatColor: 0x455a64 }].forEach((lk, i) => A('X' + i, uni(0x3a3a42, { skin: SKIN[(i + 1) % 4], hair: HAIRS[i % HAIRS.length], scale: .94 + (i % 3) * .05, look: lk })));
+      A('J', actor(g, 0x15151a, 0x15151a, { skin: 0xf2cdb0, hair: 0xe8e8e8, look: { hair: 'short', glasses: true }, scale: 1.04 })); bx(c.J.m.armR, 0, -.66, .12, .1, .1, .3, 0x5a3a20);
       for (let i = 0; i < 2; i++) A('P' + i, actor(g, 0x1e2a4a, 0x1a2238, { skin: SKIN[i + 1], look: { hat: 'cap', hatColor: 0x1e2a4a } }));
       A('T', actor(g, 0xf0f0f0, 0x2a2a3a, { skin: 0xf2cdb0, look: { blazer: true, tieColor: 0x2a6ad8 } })); A('W', actor(g, 0x2a3a5a, 0x1a2238, { skin: 0xe9bb98, look: { hat: 'cap', hatColor: 0x2a3a5a } }));
       for (let i = 0; i < 3; i++){ const r = A('R' + i, actor(g, 0x8a9098, 0x5a6068, { skin: 0x9aa0a8, hair: 0x9aa0a8, look: { hat: 'helmet', hatColor: 0x2a3a5a } })); for (const x of [-.05, .05]) s.rEyes.push(sp(r.m.group, x, 1.75, .135, .042, 0xff2020, 1)); cy(r.m.group, .1, 2.02, 0, .012, .2, 0xb8c0c8); s.rEyes.push(sp(r.m.group, .1, 2.13, 0, .03, 0xff2020, 1)); bx(r.m.group, 0, 1.25, .13, .2, .14, .02, 0x30d8ff, 1); }

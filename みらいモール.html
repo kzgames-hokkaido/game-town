@@ -1945,7 +1945,7 @@ const PHONE = (() => {
   /* 知らない人 (オンライン): 名前はなく番号で呼ぶ。見た目と性格はランダム */
   const lbl = c => c.stranger ? c.label : c.no + '番の人';
   const pickR = a => a[(Math.random() * a.length) | 0];
-  const randLook = () => ({ shirt: pickR([0xd04040, 0x3a6ad0, 0x2e9a4a, 0xf1c40f, 0xff8a1e, 0x8e44ad, 0xff7ab8, 0xf4f4f4, 0x222428, 0x1abc9c]), pants: pickR([0x2c3e50, 0x222428, 0x6b4a2a, 0x3a5aa0, 0x7f8c8d]), hair: pickR([0x1a1210, 0x4a2e1a, 0x8a5a2a, 0xd8b060]), skin: pickR([0xf6d7bc, 0xf1c7a5, 0xe0ac84, 0xc68a5e]), look: { hair: pickR(['short', 'spiky', 'long', 'bob', 'pony', 'curly', 'slick']), glasses: Math.random() < .2 } });
+  const randLook = () => ({ shirt: pickR([0xd04040, 0x3a6ad0, 0x2e9a4a, 0xf1c40f, 0xff8a1e, 0x8e44ad, 0xff7ab8, 0xf4f4f4, 0x222428, 0x1abc9c]), pants: pickR([0x2c3e50, 0x222428, 0x6b4a2a, 0x3a5aa0, 0x7f8c8d]), hair: pickR([0x1a1210, 0x4a2e1a, 0x8a5a2a, 0xd8b060]), skin: pickR([0xf6d7bc, 0xf1c7a5, 0xe0ac84, 0xc68a5e]), look: { hair: pickR(['short', 'spiky', 'long', 'bob', 'pony', 'slick']), glasses: Math.random() < .2 } });
   const myRate = () => (ph().phone.rate || 1000), rankOf = rt => Math.max(1, Math.round(5200 - (rt - 1000) * 11));
   function matchmake(g){ bPage('<h4>🌐 オンライン対戦</h4><div style="text-align:center;font-size:40px;margin:24px 0">🔍</div><p style="text-align:center">インターネットで、対戦相手をさがしています…<br><small>あなたのレート ' + myRate() + '</small></p>'); snd(600, .06, .05);
     setTimeout(() => { if (page !== 'battle' || !isOpen) return; if (!wifi()){ battle(); return; } const c = { stranger: true, label: 'No.' + (1000 + ((Math.random() * 9000) | 0)) + 'の人', kind: pickR(['genki', 'nonbiri', 'monoshiri', 'shy']), look: randLook(), rate: myRate() + (((Math.random() * 300) | 0) - 150) };
@@ -2507,7 +2507,7 @@ const G3D = (() => {
   /* ===================== みらいバース: 大きなオンラインゲームの中の体験 ===================== */
   const rngB = seed => { let z = seed >>> 0 || 1; return () => (z = (Math.imul(z, 1664525) + 1013904223) >>> 0) / 4294967296; };
   const pkR = (rd, a) => a[(rd() * a.length) | 0], clampN = (v, a, b) => Math.max(a, Math.min(b, v));
-  const lookR = rd => ({ shirt: pkR(rd, [0xd04040, 0x3a6ad0, 0x2e9a4a, 0xf1c40f, 0xff8a1e, 0x8e44ad, 0xff7ab8, 0xf4f4f4, 0x222428, 0x1abc9c]), pants: pkR(rd, [0x2c3e50, 0x222428, 0x6b4a2a, 0x3a5aa0, 0x7f8c8d]), hair: pkR(rd, [0x1a1210, 0x4a2e1a, 0x8a5a2a, 0xd8b060]), skin: pkR(rd, [0xf6d7bc, 0xf1c7a5, 0xe0ac84, 0xc68a5e]), look: { hair: pkR(rd, ['short', 'spiky', 'long', 'bob', 'pony', 'curly']), glasses: rd() < .15 } });
+  const lookR = rd => ({ shirt: pkR(rd, [0xd04040, 0x3a6ad0, 0x2e9a4a, 0xf1c40f, 0xff8a1e, 0x8e44ad, 0xff7ab8, 0xf4f4f4, 0x222428, 0x1abc9c]), pants: pkR(rd, [0x2c3e50, 0x222428, 0x6b4a2a, 0x3a5aa0, 0x7f8c8d]), hair: pkR(rd, [0x1a1210, 0x4a2e1a, 0x8a5a2a, 0xd8b060]), skin: pkR(rd, [0xf6d7bc, 0xf1c7a5, 0xe0ac84, 0xc68a5e]), look: { hair: pkR(rd, ['short', 'spiky', 'long', 'bob', 'pony']), glasses: rd() < .15 } });
   const strangerB = rd => 'No.' + (1000 + ((rd() * 9000) | 0)) + 'の人';
   const inp = () => { const ax = ((keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0)), az = ((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)), l = Math.hypot(ax, az) || 1; return { x: ax / l, z: az / l, on: !!(ax || az), run: !!(keys.ShiftLeft || keys.ShiftRight) }; };
   const tagS = (txt, col) => { const sp = label(txt, col); sp.scale.set(1.25, .31, 1); return sp; };
@@ -3348,7 +3348,7 @@ const INV = (() => {
   /* スキンのタブ */
   const SKINS = [0xf6d7bc, 0xf1c7a5, 0xe0ac84, 0xc68a5e, 0x8d5a3a, 0x5a3a26], HAIRC = [0x1a1210, 0x4a2e1a, 0x8a5a2a, 0xd8b060, 0xe8e0d0, 0xc0392b, 0x2e86de, 0xff7ab8, 0x2e9a4a],
     CLOTH = [0x3a7bd5, 0xc62828, 0x2e9a4a, 0xf1c40f, 0xff8a1e, 0x8e44ad, 0xff7ab8, 0xf4f4f4, 0x222428, 0x7f8c8d, 0x6b4a2a, 0x1abc9c, 0x3f51b5, 0x6a7a5a, 0x7a6a5a, 0x5a6a7a, 0x7a7a5a, 0x8a5a5a, 0x5a7a7a, 0x7a5a7a, 0x3a3e45] /* 2026-11-07 弟君: 地下の借金の人たちの作業服の色 (7色 + ズボンの色) を足した */,   /* さいごは、鉄骨渡り第一ゾーンの4番の人の服の色 */
-    STYLES = [['short', 'ふつう'], ['spiky', 'ツンツン'], ['slick', '七三'], ['long', 'ロング'], ['bob', 'ボブ'], ['pony', 'ポニーテール'], ['twin', 'ツインテール'], ['bun', 'おだんご'], ['curly', 'くるくる'], ['afro', 'アフロ'], ['mohawk', 'モヒカン']];
+    STYLES = [['short', 'ふつう'], ['spiky', 'ツンツン'], ['slick', '七三'], ['long', 'ロング'], ['bob', 'ボブ'], ['pony', 'ポニーテール'], ['twin', 'ツインテール'], ['bun', 'おだんご']];
   function drawSkin(){ const sk = W().skin(), b = sk.base, hex = c => '#' + c.toString(16).padStart(6, '0');
     const row = (lab, key, list) => `<div class="mclab">${lab}</div><div class="mcsw">` + list.map(c => `<button data-k="${key}" data-v="${c}" style="background:${hex(c)}" class="${b[key] === c ? 'sel' : ''}"></button>`).join('') + '</div>';
     $i('invSkinOpts').innerHTML = row('肌の色', 'skin', SKINS) + `<div class="mclab">髪型</div><div class="mcsw">` + STYLES.map(([v, l]) => `<button class="txt ${b.hairStyle === v ? 'sel' : ''}" data-k="hairStyle" data-v="${v}">${l}</button>`).join('') + '</div>'
@@ -4095,14 +4095,14 @@ function personalize(o){
   if (x < .18) L.glasses = true;
   else if (x < .3){ L.hat = pk(['cap', 'cap', 'beanie', 'headband']); L.hatColor = pk([0x222222, 0x34495e, 0xc62828, 0x1e5aa8, 0xf4f4f4, 0x2e7d32]); }
   else if (x < .34) L.scarf = pk([0xc0392b, 0x34495e, 0x8a6a4a]);
-  else if (x < .36) L.hair = pk(['spiky', 'curly', 'twin']); // ちょっと目立つ髪形はたまに
+  else if (x < .36) L.hair = pk(['spiky', 'twin']); // ちょっと目立つ髪形はたまに
   if (rnd() < .06) L.dye = pk([0x8a5a2a, 0x6a4020, 0xc8a060]); // 茶色っぽく染めた髪 (たまに)
   return L;
 }
 const XGEO = {}; // 新しい髪形・帽子の形
 function xg(k, f){ return XGEO[k] || (XGEO[k] = f()); }
 function makePerson(o){
-  const mats = [], L = personalize(o);
+  const mats = [], L = personalize(o); if (L.hair === 'mohawk' || L.hair === 'curly' || L.hair === 'afro') L.hair = 'short';   /* hair_ban (2026-12-02 弟君「モヒカンやめて パーマも絶対」。アフロも): この3つの髪形は どこから指定されても ふつうの短い髪にする */
   const M = (c, extra = {}) => { const m = std({ color: c, roughness: .85, ...extra }); mats.push(m); return m; };
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
   const mSkin = M(o.skin), mPants = M(o.pants), mHair = M(L.dye ?? o.hair), mShoe = M(0x222222);
@@ -4327,7 +4327,7 @@ const LOOKS = {
   'めい': { hair: 'pony', miniRibbon: 0xe53935, shirt: 0xa8d08d, pants: 0x55595e, hairColor: 0x4a3020 },
   'たくみ': { hat: 'headband', hatColor: 0xf4f4f4, shirt: 0x3b6fb6, pants: 0x2c2c2c, hairColor: 0x111111 },
   'かいと': { hood: true, shirt: 0x8a8f96, pants: 0x3d5a80, hairColor: 0x2a1a10 },
-  'いつき': { hair: 'curly', shirt: 0x6a4c93, pants: 0x55595e, hairColor: 0x3b2a1a },
+  'いつき': { hair: 'short', shirt: 0x6a4c93, pants: 0x55595e, hairColor: 0x3b2a1a },
   'ことね': { hair: 'bob', hairpin: 0x4fc3f7, shirt: 0xf6c9a0, pants: 0x5d4037, hairColor: 0x2a1a10 },
   'ひまり': { hair: 'bun', shirt: 0xf8bbd0, pants: 0x3d5a80, hairColor: 0x3b2a1a },
   'そら': { hat: 'cap', hatColor: 0x1e5aa8, shirt: 0xe8e2d0, pants: 0x4e5a3a, hairColor: 0x1a1210 },
