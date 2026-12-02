@@ -3348,7 +3348,7 @@ const INV = (() => {
   /* スキンのタブ */
   const SKINS = [0xf6d7bc, 0xf1c7a5, 0xe0ac84, 0xc68a5e, 0x8d5a3a, 0x5a3a26], HAIRC = [0x1a1210, 0x4a2e1a, 0x8a5a2a, 0xd8b060, 0xe8e0d0, 0xc0392b, 0x2e86de, 0xff7ab8, 0x2e9a4a],
     CLOTH = [0x3a7bd5, 0xc62828, 0x2e9a4a, 0xf1c40f, 0xff8a1e, 0x8e44ad, 0xff7ab8, 0xf4f4f4, 0x222428, 0x7f8c8d, 0x6b4a2a, 0x1abc9c, 0x3f51b5, 0x6a7a5a, 0x7a6a5a, 0x5a6a7a, 0x7a7a5a, 0x8a5a5a, 0x5a7a7a, 0x7a5a7a, 0x3a3e45] /* 2026-11-07 弟君: 地下の借金の人たちの作業服の色 (7色 + ズボンの色) を足した */,   /* さいごは、鉄骨渡り第一ゾーンの4番の人の服の色 */
-    STYLES = [['short', 'ふつう'], ['spiky', 'ツンツン'], ['slick', '七三'], ['long', 'ロング'], ['bob', 'ボブ'], ['pony', 'ポニーテール'], ['twin', 'ツインテール'], ['bun', 'おだんご']];
+    STYLES = [['short', 'ふつう'], ['spiky', 'ツンツン'], ['slick', '七三'], ['long', 'ロング'], ['bob', 'ボブ'], ['pony', 'ポニーテール'], ['twin', 'ツインテール'], ['bun', 'おだんご'], ['afro', 'アフロ']];
   function drawSkin(){ const sk = W().skin(), b = sk.base, hex = c => '#' + c.toString(16).padStart(6, '0');
     const row = (lab, key, list) => `<div class="mclab">${lab}</div><div class="mcsw">` + list.map(c => `<button data-k="${key}" data-v="${c}" style="background:${hex(c)}" class="${b[key] === c ? 'sel' : ''}"></button>`).join('') + '</div>';
     $i('invSkinOpts').innerHTML = row('肌の色', 'skin', SKINS) + `<div class="mclab">髪型</div><div class="mcsw">` + STYLES.map(([v, l]) => `<button class="txt ${b.hairStyle === v ? 'sel' : ''}" data-k="hairStyle" data-v="${v}">${l}</button>`).join('') + '</div>'
@@ -4102,7 +4102,7 @@ function personalize(o){
 const XGEO = {}; // 新しい髪形・帽子の形
 function xg(k, f){ return XGEO[k] || (XGEO[k] = f()); }
 function makePerson(o){
-  const mats = [], L = personalize(o); if (L.hair === 'mohawk' || L.hair === 'curly' || L.hair === 'afro') L.hair = 'short';   /* hair_ban (2026-12-02 弟君「モヒカンやめて パーマも絶対」。アフロも): この3つの髪形は どこから指定されても ふつうの短い髪にする */
+  const mats = [], L = personalize(o); if (!L.hairOK && (L.hair === 'mohawk' || L.hair === 'curly')) L.hair = 'short';   /* hair_ban (2026-12-02 弟君「モヒカンやめて パーマも絶対」): この2つの髪形は どこから指定されても ふつうの短い髪にする。例外は 映画のモヒカン君だけ (hairOK。同じ日 本人「モヒカン君の髪型はモヒカンでOK」)。アフロは 使ってよい (同じ日 本人「アフロは戻して」) */
   const M = (c, extra = {}) => { const m = std({ color: c, roughness: .85, ...extra }); mats.push(m); return m; };
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
   const mSkin = M(o.skin), mPants = M(o.pants), mHair = M(L.dye ?? o.hair), mShoe = M(0x222222);

@@ -87,6 +87,15 @@ a.sub{text-align:center;text-decoration:none}
 #duel .rev{font-size:30px;font-weight:800;margin:6px 0}
 #duel .res{font-size:24px;font-weight:800;color:#ffd24a;min-height:30px}
 #duel .res.lose{color:#ff8a8a}
+/* ship_v15: タイトル画面の「失格になる形」の絵 */
+#loseFig{margin:10px 0 14px;padding:10px 12px 12px;border:2px solid #ff8a8a;border-radius:12px;background:rgba(60,14,18,.45)}
+#loseFig .lfT{font-size:18px;font-weight:800;color:#ff8a8a;margin-bottom:8px}
+#loseFig .lfRow{display:flex;gap:10px}
+#loseFig figure{margin:0 0 8px;flex:1;min-width:0}
+#loseFig canvas{display:block;width:100%;height:auto;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:#1a2036}
+#loseFig figcaption{font-size:14px;line-height:1.5;color:#fff;margin-top:4px}
+#loseFig figcaption b{color:#ffd24a}
+#loseFig .no{display:inline-block;background:#ff8a8a;color:#201014;font-weight:800;border-radius:6px;padding:0 7px;margin-right:6px}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
@@ -111,6 +120,13 @@ a.sub{text-align:center;text-decoration:none}
 <div class="screen on" id="title"><div class="panel">
   <h1><small>豪華客船</small>豪華客船 カードじゃんけん</h1>
   <p>夜の海、港にとまった豪華客船の大広間。集められたのは、<b>借金を作って地下強制労働施設にほうりこまれた103人</b>（鉄骨渡りで落ちた人たち。作業着のまま）。だれも信用できない。胸の<b>星</b>をかけて、テーブルで<b>カードのじゃんけん</b>をする。</p>
+  <div id="loseFig"><div class="lfT">こうなると失格（負け）</div>
+    <div class="lfRow">
+      <figure><canvas id="lf0" width="480" height="360"></canvas><figcaption><span class="no">1</span><b>星が0</b>。カードがあまっていても失格<br>（絵：カード3枚・星0）</figcaption></figure>
+      <figure><canvas id="lf1" width="480" height="360"></canvas><figcaption><span class="no">2</span><b>星3つ以上</b>でも、<b>カードがあまっている</b><br>（絵：カード2枚・星4つ）</figcaption></figure>
+    </div>
+    <figure><canvas id="lf2" width="960" height="360"></canvas><figcaption><span class="no">3</span><b>カード0</b>で、<b>星が2つ以下</b>（星売買時間が終わった時）<br>（絵：星2つの人と星1つの人。カードなし）</figcaption></figure>
+  </div>
   <ul>
     <li>カードは<b>グー・チョキ・パー 各4枚</b>（合計12枚）。1回のじゃんけんで1枚使う（あいこでも使う）</li>
     <li>最初の星は<b>3つ</b>。勝った人は、負けた人の星を<b>1つうばう</b>。星は<b>9つまで</b>（左胸の白い布に 3×3 でならぶ）</li>
@@ -436,7 +452,7 @@ function personalize(o){
 const XGEO = {}; // 新しい髪形・帽子の形
 function xg(k, f){ return XGEO[k] || (XGEO[k] = f()); }
 function makePerson(o){
-  const mats = [], L = personalize(o); if (L.hair === 'mohawk' || L.hair === 'curly' || L.hair === 'afro') L.hair = 'short';   /* hair_ban (2026-12-02 弟君「モヒカンやめて パーマも絶対」。アフロも): この3つの髪形は どこから指定されても ふつうの短い髪にする */
+  const mats = [], L = personalize(o); if (!L.hairOK && (L.hair === 'mohawk' || L.hair === 'curly')) L.hair = 'short';   /* hair_ban (2026-12-02 弟君「モヒカンやめて パーマも絶対」): この2つの髪形は どこから指定されても ふつうの短い髪にする。例外は 映画のモヒカン君だけ (hairOK。同じ日 本人「モヒカン君の髪型はモヒカンでOK」)。アフロは 使ってよい (同じ日 本人「アフロは戻して」) */
   const M = (c, extra = {}) => { const m = std({ color: c, roughness: .85, ...extra }); mats.push(m); return m; };
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
   const mSkin = M(o.skin), mPants = M(o.pants), mHair = M(L.dye ?? o.hair), mShoe = M(0x222222);
@@ -1009,6 +1025,34 @@ function tick(){
   renderer.render(scene, camera);
 }
 window.__ready = true;
+/* ===== ship_v15 (2026-12-02 弟君「負けた時の連想図をタイトル画面に表示して」): タイトル画面の「失格になる形」の絵 =====
+   ゲームの中と同じ人 (makePerson + 左むねの星の布 addPatch) を、小さな絵に 3まい描いて、タイトル画面の canvas (lf0・lf1・lf2) に写す。はじめに1回だけ。
+   1) カード3枚・星0　2) めがねの人が カード2枚・星4つ　3) 星2つと星1つの人が たくさん・カードなし */
+function loseFig(){ try {
+  const sc = new THREE.Scene(); sc.background = new THREE.Color(0x1a2036); sc.add(new THREE.HemisphereLight(0xffffff, 0x666677, 1.7)); const dl = new THREE.DirectionalLight(0xffffff, 1.3); dl.position.set(2, 4, 6); sc.add(dl);
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), std({ color: 0x6a2028, roughness: 1 })); fl.rotation.x = -Math.PI / 2; sc.add(fl);
+  const tex = (w, h, draw) => { const [c, g] = mk(w, h); draw(g); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const cardT = {}; for (const h of HAND) cardT[h] = tex(128, 180, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 180); g.strokeStyle = '#222'; g.lineWidth = 8; g.strokeRect(4, 4, 120, 172); g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '78px sans-serif'; g.fillText(HEMO[h], 64, 70); g.font = '900 ' + (h === 'C' ? 36 : 44) + 'px "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif'; g.fillText(HNAME[h], 64, 142); });
+  const plate = (t, w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t }));
+  /* 頭の上の札 (星の数)。0 の時は 赤 */
+  const tag = n => { const m = plate(tex(256, 96, g => { g.fillStyle = n ? '#15151a' : '#c02828'; g.fillRect(0, 0, 256, 96); g.strokeStyle = '#ffd24a'; g.lineWidth = 6; g.strokeRect(3, 3, 250, 90); g.textAlign = 'center'; g.textBaseline = 'middle'; if (!n){ g.fillStyle = '#fff'; g.font = '900 56px "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif'; g.fillText('星 0', 128, 50); } else { g.fillStyle = '#f2c230'; for (let i = 0; i < n; i++){ starPath(g, 128 + (i - (n - 1) / 2) * 54, 48, 25); g.fill(); } } }), .56, .21); return m; };
+  const all = [];
+  const man = (x, z, k, stars, cards, look, tagY = 2.08) => { const m = makePerson({ shirt: UG_COLS[k % 7], pants: 0x3a3e45, hair: [0x1a1210, 0x3b2a1a, 0x5a3a1a, 0x222222][k % 4], skin: [0xf1c7a5, 0xe8b894, 0xd9a47f][k % 3], scale: 1, look: { hair: ['short', 'slick', 'spiky'][k % 3], ...(look || {}) } }), p = { m, stars }; addPatch(p); m.group.position.set(x, 0, z); sc.add(m.group); all.push(m.group);
+    const t = tag(stars); t.position.set(0, tagY, 0); m.group.add(t);
+    if (cards.length){ m.armL.rotation.x = m.armR.rotation.x = -.95; cards.forEach((h, i) => { const c = plate(cardT[h], .3, .42), o = i - (cards.length - 1) / 2; c.position.set(o * .28, 1 - Math.abs(o) * .03, .5 + i * .004); c.rotation.z = -o * .2; m.group.add(c); }); }   /* カードは おなかの前に 広げて持つ (星の布に かぶらない高さ) */
+    else { m.group.rotation.x = .1; m.armL.rotation.x = m.armR.rotation.x = .12; }
+    return m; };
+  const shoot = (id, w, h, cam, at, fov = 30) => { const cv = $(id); if (!cv) return; const rt = new THREE.WebGLRenderTarget(w, h), c = new THREE.PerspectiveCamera(fov, w / h, .1, 60), buf = new Uint8Array(w * h * 4); c.position.set(...cam); c.lookAt(...at); renderer.setRenderTarget(rt); renderer.render(sc, c); renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf); renderer.setRenderTarget(null); rt.dispose();
+    const g = cv.getContext('2d'), id2 = g.createImageData(w, h), lut = new Uint8Array(256); for (let i = 0; i < 256; i++) lut[i] = Math.round(255 * Math.pow(i / 255, 1 / 2.2));
+    for (let y = 0; y < h; y++){ const a = (h - 1 - y) * w * 4, b = y * w * 4; for (let x = 0; x < w * 4; x += 4){ id2.data[b + x] = lut[buf[a + x]]; id2.data[b + x + 1] = lut[buf[a + x + 1]]; id2.data[b + x + 2] = lut[buf[a + x + 2]]; id2.data[b + x + 3] = 255; } } g.putImageData(id2, 0, 0); };
+  const clear = () => { for (const g of all) sc.remove(g); all.length = 0; };
+  man(0, 0, 2, 0, ['G', 'C', 'P']); shoot('lf0', 480, 360, [0, 1.45, 3.3], [0, 1.36, 0]); clear();
+  man(0, 0, 4, 4, ['G', 'P'], { glasses: true }); shoot('lf1', 480, 360, [0, 1.45, 3.3], [0, 1.36, 0]); clear();
+  for (let i = 0; i < 6; i++) man(-2.5 + i, -1, i + 3, i % 2 ? 2 : 1, [], null, 2.42);   /* 後ろの列の札は 高く */
+  for (let i = 0; i < 7; i++) man(-3 + i, 0, i, i % 2 ? 1 : 2, []);
+  shoot('lf2', 960, 360, [0, 1.75, 11.2], [0, 1.34, 0], 16);   /* 遠くから 細い角度で写す (はしの人が ゆがまない) */ clear();
+} catch (e){ console.warn('loseFig', e); const f = $('loseFig'); if (f) for (const c of f.querySelectorAll('canvas')) c.style.display = 'none'; } }
+loseFig();
 window.__game = { get state(){ return state; }, get people(){ return people; }, get npcs(){ return npcs; }, get player(){ return player; }, get TABLES(){ return TABLES; }, get elapsed(){ return elapsed; }, get timeLeft(){ return timeLeft; }, set timeLeft(v){ timeLeft = v; }, get duel(){ return duel; }, get outN(){ return outN; }, get trade(){ return trade; }, startTrade, judgeAll, canSell, wantsStar, tap(){ eTap = true; }, keys,
   setView(y, p){ yaw = y; pitch = p; }, get camera(){ return camera; }, get scene(){ return scene; }, startDuel, choose, endGame, nearWaiting, resolve, npcPick, groundHeight,
   sim(sec, render = true){ const n = Math.round(sec * 30); for (let i = 0; i < n; i++){ if (state === 'play') update(1 / 30); } if (render) renderer.render(scene, camera); } };

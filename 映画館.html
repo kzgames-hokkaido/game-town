@@ -98,7 +98,7 @@ a.sub{text-align:center;text-decoration:none}
 
 <div class="screen on" id="title"><div class="panel">
   <h1><small>ゲームの街</small>映画館</h1>
-  <p>ゲームの街の<b>ゲームについての映画</b>と、<b>新作の映画</b>を上映している映画館。広いロビーに、<b>1番〜8番のスクリーン</b>の入口がならんでいる（1つずつ別の部屋）。入口の<b>ポスター</b>の前か、スクリーンの部屋の中で映画をえらぶと、その部屋の客席にすわって見られる。映画は<b>8本</b>で、<b>ぜんぶ無料</b>。見るのをやめる時は、<kbd>E</kbd> を<b>長おし</b>する。</p>
+  <p>ゲームの街の<b>ゲームについての映画</b>と、<b>新作の映画</b>を上映している映画館。広いロビーに、<b>1番〜9番のスクリーン</b>の入口がならんでいる（1つずつ別の部屋）。入口の<b>ポスター</b>の前か、スクリーンの部屋の中で映画をえらぶと、その部屋の客席にすわって見られる。映画は<b>9本</b>で、<b>ぜんぶ無料</b>。見るのをやめる時は、<kbd>E</kbd> を<b>長おし</b>する。</p>
   <ul class="films" id="filmList"></ul>
   <p style="font-size:13px">映画の中では、人が<b>たおれる・落ちる</b>場面が出る。とちゅうでやめられる。</p>
   <p style="margin:8px 0 0;font-weight:800;font-size:14px">こわい表現（映画「24の逃走所」で、かまれた時。映画「毎日一人死ぬ村」の言葉）</p>
@@ -129,7 +129,9 @@ const $ = id => document.getElementById(id);
 const R = (a, b) => a + (b - a) * Math.random();
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const pick = a => a[(Math.random() * a.length) | 0];
-/* cinema_v12 (2026-12-01 弟君「新しい映画（毎日一人死ぬ村の続編）」): 8本目の映画「続 毎日一人死ぬ村刑務所インフィニティ」(CLIPS.prison・24場面)。8番スクリーンの部屋を 南のかべの 東よりに足した (HALLS は 北4・南4)。
+/* cinema_v13 (2026-12-02 弟君「続 毎日一人死ぬ村インフィニティ刑務所の続き」): 9本目の映画「続 刑務所インフィニティ１万年の数字」(CLIPS.gate・21場面)。ロビーを 西へ 14m のばして (西のかべは -LW)、北のかべの 西のはしに 9番スクリーンの部屋を足した。
+   西のかべの 一覧 2つは 新しい西のかべへ。前の映画 (CLIPS.prison) の食堂の場面に モヒカン君を足した (この人だけ モヒカン。look に hairOK)。
+   cinema_v12 (2026-12-01 弟君「新しい映画（毎日一人死ぬ村の続編）」): 8本目の映画「続 毎日一人死ぬ村刑務所インフィニティ」(CLIPS.prison・24場面)。8番スクリーンの部屋を 南のかべの 東よりに足した (HALLS は 北4・南4)。
    そこにあった 街への出口は 東のかべへ (EXITZ)、村の人の一覧は 西のかべへ動かした。
    cinema_v11 (2026-11-30 弟君「ロビーをもっと広くして。何番スクリーンとか書いてるけど実質同じスクリーンやん！ ロビーにいるNPCはゼロだし」): ロビーを 20×14m → 56×22m に。スクリーンを 1番〜7番の 別々の部屋に (HALLS・buildHall。映画は その番号の部屋で流れる)。ロビーに 人を 22人 (lobby・updLobby)。7本目の映画「毎日一人死ぬ村」(CLIPS.village)。
    cinema_v10 (2026-11-26 弟君が写真でくれた人形のとおり): 「24の逃走所」の 生存者24人・スワット20人を、人形と同じ服・かみ・ぼうしに (体は いつもの人。fig_snip.js の FIG.CIV・FIG.SWAT)。だれが どの場面でやられるかは FIG.CIV の sv。
@@ -188,10 +190,10 @@ const BLOOD_TEX = (() => { const [c, g] = mk(256, 256);
    スクリーンの部屋 (HALLS) は、入口のかべを lz = 0 として、奥 (スクリーン) へ向かって lz がふえる。北がわの部屋は dir = -1 (世界の z がへる)、南がわは dir = 1。
    世界の z = H.z0 + H.dir * lz。客席は 5列 × 8こ、スクリーンに向かって下がる。部屋ごとに いすと幕の色がちがう */
 const walls = [], surfaces = [];
-const LX = 28, ZW = 10, ZL = 32, HLB = 5.2, HAX = 7, RW = 5.4, HDEP = 18.5, HA = 6.6, NROW = 5, FRONT = -1.6, RAMP0 = 2.95, RAMP1 = 11.45;
+const LX = 28, LW = 42, ZW = 10, ZL = 32, HLB = 5.2, HAX = 7, RW = 5.4, HDEP = 18.5, HA = 6.6, NROW = 5, FRONT = -1.6, RAMP0 = 2.95, RAMP1 = 11.45;
 const rowL = r => 3.8 + (NROW - 1 - r) * 1.7, rowH = r => -(NROW - 1 - r) * .32;
 const SCR = { w: 10.5, h: 5.9, y: 2.15 };
-const HALLS = [[-21, -1], [-7, -1], [7, -1], [21, -1], [-21, 1], [-7, 1], [7, 1], [21, 1]].map(([cx, dir], i) => ({ i, cx, dir, z0: dir < 0 ? ZW : ZL }));
+const HALLS = [[-21, -1], [-7, -1], [7, -1], [21, -1], [-21, 1], [-7, 1], [7, 1], [21, 1], [-35, -1]].map(([cx, dir], i) => ({ i, cx, dir, z0: dir < 0 ? ZW : ZL }));
 const wz = (H, l) => H.z0 + H.dir * l;
 const EXITZ = 26.5;   /* 街への出口 (東のかべ。cinema_v12: 前は 南のかべの 東よりだったが、そこは 8番スクリーンになった) */
 function ctex(w, h, draw){ const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; }
@@ -199,21 +201,22 @@ const M = { carpet: std({ map: ctex(128, 128, c => { c.fillStyle = '#7a1a22'; c.
   wall: std({ color: 0x8a4a56, roughness: .9 }), wallA: std({ color: 0x2a2632, roughness: 1 }), ceil: std({ color: 0x3a3440, roughness: 1 }), gold: std({ color: 0xc8a040, metalness: .6, roughness: .35 }), dark: std({ color: 0x111115, roughness: .9 }), step: std({ color: 0x2a2630, roughness: .95 }),
   seat: std({ color: 0x8a1a24, roughness: .8 }), wood: std({ color: 0x6a4a2e, roughness: .8 }), glass: std({ color: 0x9fd0e8, transparent: true, opacity: .3, roughness: .1 }), lamp: new THREE.MeshBasicMaterial({ color: 0xffe2a8 }), stepL: new THREE.MeshBasicMaterial({ color: 0x4a8aff }), curtain: std({ color: 0x6a1018, roughness: .9 }), white: std({ color: 0xf0ece0, roughness: .7 }), pop: std({ color: 0xf2d24a, roughness: .7 }), red: std({ color: 0xc0281e, roughness: .6 }),
   leaf: std({ color: 0x2e7a3a, roughness: .9 }), pot: std({ color: 0x8a5a3a, roughness: .9 }), marble: std({ color: 0xd8d0c4, roughness: .5 }) };
-/* 部屋ごとの色 (いす・幕): 1 赤・2 青・3 緑・4 むらさき・5 だいだい・6 青緑・7 こん・8 灰色 */
-const HCOL = [[0x8a1a24, 0x6a1018], [0x1e3f8a, 0x142a5e], [0x1e6a3a, 0x144a28], [0x5e2a8a, 0x3e1a5e], [0x9a5a1a, 0x6a3c10], [0x1a6a6e, 0x104a4c], [0x2a2a6a, 0x1a1a48], [0x5a5e68, 0x34373e]];
+/* 部屋ごとの色 (いす・幕): 1 赤・2 青・3 緑・4 むらさき・5 だいだい・6 青緑・7 こん・8 灰色・9 もも色 */
+const HCOL = [[0x8a1a24, 0x6a1018], [0x1e3f8a, 0x142a5e], [0x1e6a3a, 0x144a28], [0x5e2a8a, 0x3e1a5e], [0x9a5a1a, 0x6a3c10], [0x1a6a6e, 0x104a4c], [0x2a2a6a, 0x1a1a48], [0x5a5e68, 0x34373e], [0x9a3a6a, 0x6a2448]];
 function box(x0, y0, z0, x1, y1, z1, mat){ const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); scene.add(m); return m; }
 function solid(x0, y0, z0, x1, y1, z1, mat){ walls.push({ x0, x1, z0, z1, y0, y1 }); return mat ? box(x0, y0, z0, x1, y1, z1, mat) : null; }
 function sign(txt, x, y, z, w, h, bg, fg, ry = 0){ const t = ctex(256, Math.round(256 * h / w), (c, W, H) => { c.fillStyle = bg; c.fillRect(0, 0, W, H); c.fillStyle = fg; c.font = '900 ' + Math.round(H * .6) + 'px "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, W / 2, H / 2 + 2, W - 12); }); const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t })); p.position.set(x, y, z); p.rotation.y = ry; scene.add(p); return p; }
 const posters = [];
-const BENCH = [[3, 20.5, 7, 21.5], [-19, 20.5, -15, 21.5], [-24.6, 14.2, -23.6, 18.2], [26, 21.3, 27, 24.2], [12, 14.6, 16, 15.6], [-3, 27.4, 1, 28.4]];   /* ロビーのベンチ [x0, z0, x1, z1] */
-const PILLAR = [[-14, 16.5], [0, 16.5], [14, 16.5], [-14, 25.5], [0, 25.5], [14, 25.5]];
+const BENCH = [[3, 20.5, 7, 21.5], [-19, 20.5, -15, 21.5], [-24.6, 14.2, -23.6, 18.2], [26, 21.3, 27, 24.2], [12, 14.6, 16, 15.6], [-3, 27.4, 1, 28.4], [-37, 20.5, -33, 21.5]];   /* ロビーのベンチ [x0, z0, x1, z1] */
+const PILLAR = [[-28, 16.5], [-28, 25.5], [-14, 16.5], [0, 16.5], [14, 16.5], [-14, 25.5], [0, 25.5], [14, 25.5]];
 { /* ---- ロビー ---- */
-  surfaces.push({ x0: -LX, x1: LX, z0: ZW - .25, z1: ZL + .25, h0: 0, h1: 0 }); { const t = M.carpet.map.clone(); t.repeat.set(LX, (ZL - ZW) / 2); t.needsUpdate = true; const f = new THREE.Mesh(new THREE.PlaneGeometry(LX * 2, ZL - ZW + .5), std({ map: t, roughness: .95 })); f.rotation.x = -Math.PI / 2; f.position.set(0, 0, (ZW + ZL) / 2); scene.add(f); }
-  solid(-LX - .4, 0, ZW - .4, -LX, HLB, ZL + .4, M.wall); solid(LX, 0, ZW - .4, LX + .4, HLB, ZL + .4, M.wall); box(-LX, HLB, ZW, LX, HLB + .3, ZL, M.ceil);
-  for (let x = -24; x <= 24; x += 6) for (const z of [13.5, 21, 28.5]) box(x - .5, HLB - .06, z - .5, x + .5, HLB - .01, z + .5, M.lamp);
+  surfaces.push({ x0: -LW, x1: LX, z0: ZW - .25, z1: ZL + .25, h0: 0, h1: 0 }); { const t = M.carpet.map.clone(); t.repeat.set((LX + LW) / 2, (ZL - ZW) / 2); t.needsUpdate = true; const f = new THREE.Mesh(new THREE.PlaneGeometry(LX + LW, ZL - ZW + .5), std({ map: t, roughness: .95 })); f.rotation.x = -Math.PI / 2; f.position.set((LX - LW) / 2, 0, (ZW + ZL) / 2); scene.add(f); }
+  solid(-LW - .4, 0, ZW - .4, -LW, HLB, ZL + .4, M.wall); solid(LX, 0, ZW - .4, LX + .4, HLB, ZL + .4, M.wall); box(-LW, HLB, ZW, LX, HLB + .3, ZL, M.ceil);
+  solid(-LW, 0, ZL, -LX, HLB, ZL + .4, M.wall); sign('ゲームの街 映画館', -35, 2.7, ZL - .03, 6.4, .9, '#101014', '#ffd24a', Math.PI);   /* cinema_v13: 南のかべの 西のはし (9番スクリーンの向かい) は かべだけ */
+  for (let x = -36; x <= 24; x += 6) for (const z of [13.5, 21, 28.5]) box(x - .5, HLB - .06, z - .5, x + .5, HLB - .01, z + .5, M.lamp);
   for (const [x, z] of PILLAR){ solid(x - .35, 0, z - .35, x + .35, HLB, z + .35, M.marble); box(x - .42, 0, z - .42, x + .42, .3, z + .42, M.gold); box(x - .42, HLB - .3, z - .42, x + .42, HLB, z + .42, M.gold); }
   for (const [x0, z0, x1, z1] of BENCH){ solid(x0, 0, z0, x1, .45, z1, M.seat); box(x0, 0, z0, x1, .08, z1, M.gold); }
-  for (const [x, z] of [[-17.6, 10.75], [17.6, 10.75], [-10.4, 10.75], [10.4, 10.75], [-17.6, 31.25], [-10.4, 31.25], [3.6, 31.25], [-10.8, 18.2], [-5.4, 23.9], [9, 27.2]]){   /* うえ木は 入口 (cx ± 5.4〜7) の前に 置かない */ const p = new THREE.Mesh(new THREE.CylinderGeometry(.32, .24, .6, 12), M.pot); p.position.set(x, .3, z); scene.add(p); const l = new THREE.Mesh(new THREE.SphereGeometry(.55, 10, 8), M.leaf); l.position.set(x, 1.15, z); l.scale.y = 1.35; scene.add(l); walls.push({ x0: x - .3, x1: x + .3, z0: z - .3, z1: z + .3, y0: 0, y1: 1.6 }); }
+  for (const [x, z] of [[-17.6, 10.75], [17.6, 10.75], [-10.4, 10.75], [10.4, 10.75], [-17.6, 31.25], [-10.4, 31.25], [3.6, 31.25], [-10.8, 18.2], [-5.4, 23.9], [9, 27.2], [-38.6, 10.75], [-31.4, 10.75], [-39, 31.25], [-31, 31.25]]){   /* うえ木は 入口 (cx ± 5.4〜7) の前に 置かない */ const p = new THREE.Mesh(new THREE.CylinderGeometry(.32, .24, .6, 12), M.pot); p.position.set(x, .3, z); scene.add(p); const l = new THREE.Mesh(new THREE.SphereGeometry(.55, 10, 8), M.leaf); l.position.set(x, 1.15, z); l.scale.y = 1.35; scene.add(l); walls.push({ x0: x - .3, x1: x + .3, z0: z - .3, z1: z + .3, y0: 0, y1: 1.6 }); }
   /* 東のかべ: 街への出口 (cinema_v12。ガラスの戸は かべの前に はってあるだけ) */
   solid(LX - .12, 0, EXITZ - 1.7, LX, 2.7, EXITZ + 1.7, M.glass); box(LX - .16, 0, EXITZ - 1.85, LX, 2.8, EXITZ - 1.7, M.gold); box(LX - .16, 0, EXITZ + 1.7, LX, 2.8, EXITZ + 1.85, M.gold); box(LX - .16, 2.7, EXITZ - 1.85, LX, 2.85, EXITZ + 1.85, M.gold); sign('出口（ゲームの街）', LX - .03, 3.25, EXITZ, 3.2, .5, '#101014', '#7dff9a', -Math.PI / 2);
   /* 売店 (ポップコーン。場所は 前と同じ。広くなったロビーでは 島になるので、後ろに かべを足す) */
@@ -222,7 +225,7 @@ const PILLAR = [[-14, 16.5], [0, 16.5], [14, 16.5], [-14, 25.5], [0, 25.5], [14,
   for (const z of [21.6, 23.36]){ box(-8.24, 1.1, z, -8.2, 2.0, z + .04, M.gold); box(-9.36, 1.1, z + (z < 22 ? 0 : .02), -8.24, 2.0, z + (z < 22 ? .02 : .04), M.glass); } box(-8.22, 1.1, 21.64, -8.2, 2.0, 23.36, M.glass); sign('ポップコーン', -8.15, 2.5, 22.5, 1.9, .42, '#c0281e', '#fff', Math.PI / 2);
   /* 案内カウンター */
   solid(8, 0, 25, 13, 1.1, 26.1, M.wood); box(7.9, 1.1, 24.9, 13.1, 1.16, 26.2, M.gold); sign('案内（映画は ぜんぶ無料）', 10.5, .62, 24.97, 4.2, .42, '#101014', '#ffd24a', Math.PI);
-  sign('ゲームの街 映画館　1番〜4番スクリーン', 0, HLB - .45, ZW + .23, 13, .55, '#101014', '#ffd24a'); sign('5番〜8番スクリーン', 0, HLB - .45, ZL - .23, 7, .55, '#101014', '#ffd24a', Math.PI);
+  sign('ゲームの街 映画館　1番〜4番スクリーン（9番は西のはし）', 0, HLB - .45, ZW + .23, 15, .55, '#101014', '#ffd24a'); sign('5番〜8番スクリーン', 0, HLB - .45, ZL - .23, 7, .55, '#101014', '#ffd24a', Math.PI);
 }
 /* ---- スクリーンの部屋 ---- */
 function buildHall(H){ const cx = H.cx, [cS, cC] = HCOL[H.i], mSeat = std({ color: cS, roughness: .8 }), mCur = std({ color: cC, roughness: .9 }), face = H.dir < 0 ? 0 : Math.PI;
@@ -386,7 +389,7 @@ function personalize(o){
 const XGEO = {}; // 新しい髪形・帽子の形
 function xg(k, f){ return XGEO[k] || (XGEO[k] = f()); }
 function makePerson(o){
-  const mats = [], L = personalize(o); if (L.hair === 'mohawk' || L.hair === 'curly' || L.hair === 'afro') L.hair = 'short';   /* hair_ban (2026-12-02 弟君「モヒカンやめて パーマも絶対」。アフロも): この3つの髪形は どこから指定されても ふつうの短い髪にする */
+  const mats = [], L = personalize(o); if (!L.hairOK && (L.hair === 'mohawk' || L.hair === 'curly')) L.hair = 'short';   /* hair_ban (2026-12-02 弟君「モヒカンやめて パーマも絶対」): この2つの髪形は どこから指定されても ふつうの短い髪にする。例外は 映画のモヒカン君だけ (hairOK。同じ日 本人「モヒカン君の髪型はモヒカンでOK」)。アフロは 使ってよい (同じ日 本人「アフロは戻して」) */
   const M = (c, extra = {}) => { const m = std({ color: c, roughness: .85, ...extra }); mats.push(m); return m; };
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
   const mSkin = M(o.skin), mPants = M(o.pants), mHair = M(L.dye ?? o.hair), mShoe = M(0x222222);
@@ -628,10 +631,10 @@ const aud = [];
 for (const H of HALLS){ const used = new Set(); for (let i = 0; i < 7; i++){ let rw, k; do { rw = (Math.random() * NROW) | 0; k = (Math.random() * 8) | 0; } while (used.has(rw + ',' + k) || (rw < 2 && (k % 4) < 2)); used.add(rw + ',' + k); const m = mkP({ scale: R(.92, 1.04) }); H.people.add(m.group); sit(m, H.cx + (k < 4 ? -1 : 1) * (1.25 + (k % 4) * 1.15), rowH(rw) - .34, wz(H, rowL(rw) - .42), H.dir < 0 ? Math.PI : 0); aud.push(m); } }
 /* ロビーの人 (cinema_v11): 歩き回る人 9・ポスターを見ている人 5・ベンチにすわっている人 6・係の人 2 (売店と案内)。名前はない */
 const lobby = [];
-const WAY = [[-22, 14], [-12, 14.5], [-3, 13.6], [6, 13.4], [19, 13.8], [24, 19], [20, 23.5], [10, 22.5], [3, 24], [-4, 19], [-13, 28], [-22, 27.5], [-24, 20], [-5, 30], [8, 29.6], [18, 29], [-17, 18], [5, 17.6], [-12, 17], [22, 28.5]];
-for (let i = 0; i < 9; i++){ const w = WAY[(i * 7) % WAY.length]; lobby.push({ kind: 'walk', m: mkP(), pos: new THREE.Vector3(w[0], 0, w[1]), vy: 0, radius: .3, heading: R(0, 6.28), speedNow: 0, phase: R(0, 6), tgt: null, wait: R(0, 3), sp: R(1.0, 1.5), stuck: 0 }); }
-for (const [hi, dx] of [[0, -.7], [2, .6], [3, -.5], [5, .7], [7, -.4]]){ const H = HALLS[hi], a = { kind: 'look', m: mkP(), h: H.dir < 0 ? Math.PI : 0, phase: R(0, 6) }; a.m.group.position.set(H.cx + dx, 0, wz(H, -1.8 - Math.abs(dx) * .6)); a.m.group.rotation.set(0, a.h, 0); lobby.push(a); }
-for (const [x, z, h] of [[4, 21, 0], [6.2, 21, Math.PI], [-17, 21, 0], [-24.1, 16, Math.PI / 2], [14, 15.1, 0], [-1, 27.9, Math.PI]]){ const a = { kind: 'sit', m: mkP() }; sit(a.m, x, -.38, z, h); a.m.group.position.x += Math.sin(h) * .12; a.m.group.position.z += Math.cos(h) * .12; lobby.push(a); }
+const WAY = [[-22, 14], [-12, 14.5], [-3, 13.6], [6, 13.4], [19, 13.8], [24, 19], [20, 23.5], [10, 22.5], [3, 24], [-4, 19], [-13, 28], [-22, 27.5], [-24, 20], [-5, 30], [8, 29.6], [18, 29], [-17, 18], [5, 17.6], [-12, 17], [22, 28.5], [-33, 14], [-38, 18], [-36, 26], [-31, 29]];
+for (let i = 0; i < 11; i++){ const w = WAY[(i * 7) % WAY.length]; lobby.push({ kind: 'walk', m: mkP(), pos: new THREE.Vector3(w[0], 0, w[1]), vy: 0, radius: .3, heading: R(0, 6.28), speedNow: 0, phase: R(0, 6), tgt: null, wait: R(0, 3), sp: R(1.0, 1.5), stuck: 0 }); }
+for (const [hi, dx] of [[0, -.7], [2, .6], [3, -.5], [5, .7], [7, -.4], [8, .6]]){ const H = HALLS[hi], a = { kind: 'look', m: mkP(), h: H.dir < 0 ? Math.PI : 0, phase: R(0, 6) }; a.m.group.position.set(H.cx + dx, 0, wz(H, -1.8 - Math.abs(dx) * .6)); a.m.group.rotation.set(0, a.h, 0); lobby.push(a); }
+for (const [x, z, h] of [[4, 21, 0], [6.2, 21, Math.PI], [-17, 21, 0], [-24.1, 16, Math.PI / 2], [14, 15.1, 0], [-1, 27.9, Math.PI], [-36, 21, 0]]){ const a = { kind: 'sit', m: mkP() }; sit(a.m, x, -.38, z, h); a.m.group.position.x += Math.sin(h) * .12; a.m.group.position.z += Math.cos(h) * .12; lobby.push(a); }
 for (const [x, z, h] of [[-9.0, 20.95, Math.PI / 2], [10.5, 26.7, Math.PI]]){ const a = { kind: 'staff', m: mkP({ shirt: 0xc0281e, pants: 0x1a1a22, scale: 1, look: { hat: 'cap', hatColor: 0xc0281e } }), h, phase: R(0, 6) }; a.m.group.position.set(x, 0, z); a.m.group.rotation.set(0, h, 0); lobby.push(a); }
 let lobT = 0;
 function updLobby(dt){ lobT += dt; for (const a of lobby){
@@ -1228,7 +1231,7 @@ window.FIG = FIG;
     const bh = 3.7, bw = bh * W / H, y0 = .62, pl = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), new THREE.MeshBasicMaterial({ map: t })); pl.position.set(wx, y0 + bh / 2, wz); pl.rotation.y = ry; scene.add(pl);
     const fr = new THREE.Mesh(new THREE.BoxGeometry(bw + .16, bh + .16, .04), M.gold); fr.position.set(wx - Math.sin(ry) * .03, y0 + bh / 2, wz - Math.cos(ry) * .03);   /* わくは 絵の後ろ (かべがわ) */ fr.rotation.y = ry; scene.add(fr); return { cv, pl, W, H };
   } catch (e){ console.warn('roster', e); return null; } }
-  const ROSTER = [roster(FIG.CIV, 12, '映画「24の逃走所」　生存者 24人', LX - .15, 17, -Math.PI / 2), roster(FIG.SWAT, 10, '映画「24の逃走所」　スワット 20人', -LX + .15, 21, Math.PI / 2)];
+  const ROSTER = [roster(FIG.CIV, 12, '映画「24の逃走所」　生存者 24人', LX - .15, 17, -Math.PI / 2), roster(FIG.SWAT, 10, '映画「24の逃走所」　スワット 20人', -LW + .15, 21, Math.PI / 2)];
   /* ===== 脱落者の記録 (cinema_v3)。ゲームに入れた記録 sayonara_log_v1 を読んで、ひな段に 12人ずつ ならべる ===== */
   const NAMES24 = ['ゆうと', 'はると', 'そうた', 'みなと', 'あおい', 'ひなた', 'りこ', 'さくら', 'ゆい', 'こうき', 'れん', 'めい', 'たくみ', 'かいと', 'いつき', 'ことね', 'ひまり', 'そら', 'ゆうま', 'あかり', 'しょう', 'なぎさ', 'けんた', 'まお'];
   const FILE_ORDER = ['鬼ごっこマンション', '熱湯スタジアム', '熱湯スタジアム崩壊', '首輪マーク当て', 'ブラックジャック', 'トンネル逃亡', 'ぶら下がり耐久', 'おみくじデスゲーム', '巨大草園かくれんぼ', '猛獣ハンター', '缶蹴り', 'ドローンレーザー', '二択問題', '雪合戦', '魔女狩り', 'アンケート', '東京ビンゴタワー', '足跡かくれんぼ', '買い物競争', 'てんびん', '自然災害', 'ラビリンス', 'サバイバル', 'バトルロワイアル', 'ロープ', 'ビル', '鉄骨渡り', '鉄骨渡り第一ゾーン', '実験ゲーム', 'ミニゲームホール', '空中ケンパ', '豪華客船', '人生のレール', '多数派ゲーム', '裏カジノ', 'ドリル戦車', '四つの試練', '回転寿司サバイバル', '上陸作戦', '緑のタイル', '27人の三番勝負'];
@@ -1276,7 +1279,7 @@ window.FIG = FIG;
     { key: 'C', n: '仲間', mk: g => actor(g, 0x3498db, 0x34495e, { skin: 0xe9bb98, look: { hat: 'cap', hatColor: 0x1e5aa8 } }) },
     { key: 'M', n: '村長', mk: g => actor(g, 0x4a3a2a, 0x2a2622, { skin: 0xd9a47f, hair: 0xb8b8b8, look: { hair: 'slick', scarf: 0x8a1a1a }, scale: 1.06 }) },
     { key: 'V1', n: 'にげ出した村人', mk: g => actor(g, 0x2e7d32, 0x4e342e, { skin: 0xe9bb98, look: { hair: 'spiky' } }) },
-    { key: 'P', n: 'ピエロ', mk: g => { const a = actor(g, 0xf4d03f, 0x7a3ad2, { skin: 0xf6f6f6, hair: 0xe03020, look: { hair: 'short', hat: 'party', hatColor: 0x2a6ad8 } }); sp(a.m.group, 0, 1.72, .15, .038, 0xe02020, 1); return a; } },
+    { key: 'P', n: 'ピエロ', mk: g => { const a = actor(g, 0xf4d03f, 0x7a3ad2, { skin: 0xf6f6f6, hair: 0xe03020, look: { hair: 'afro', hat: 'party', hatColor: 0x2a6ad8 } }); sp(a.m.group, 0, 1.72, .15, .038, 0xe02020, 1); return a; } },
     { key: 'R', n: '金持ち', mk: g => actor(g, 0x2a2a3a, 0x2a2a3a, { skin: 0xf2cdb0, look: { hat: 'tophat', hatColor: 0x15151a, blazer: true, tieColor: 0xc8a040 }, scale: 1.04 }) },
     { key: 'F', n: 'お花屋さん', mk: g => { const a = actor(g, 0xf06292, 0x5d4037, { skin: 0xf2cdb0, look: { hat: 'straw', hatColor: 0xe8d8a0 } }); bx(a.m.group, 0, 1.08, .145, .3, .46, .02, 0x3a8a4a); return a; } },
     { key: 'X', n: 'もう1人の村人', mk: g => actor(g, 0x8d6e63, 0x37474f, { skin: 0xd9a47f, look: { hat: 'beanie', hatColor: 0x455a64 } }) },
@@ -1390,6 +1393,8 @@ window.FIG = FIG;
       A('H', hero(g)); A('C', actor(g, 0x3498db, 0x34495e, { skin: 0xe9bb98, look: { hat: 'cap', hatColor: 0x1e5aa8 } }));
       A('Hp', uni(0xe67e22, { skin: 0xf2cdb0 })); A('Cp', uni(0x3498db, { skin: 0xe9bb98, look: { hat: 'cap', hatColor: 0x1e5aa8 } }));
       A('A', uni(0x2e9a4a, { skin: 0xd9a47f, hair: 0x8a5a2a, look: { hair: 'spiky' } })); A('B', uni(0x3a3a42, { skin: 0xe9bb98, look: { hair: 'short' } }));
+      /* モヒカン君 (cinema_v13。仲間の友達。食堂で いつもクッキーをくれる)。この人だけ モヒカン (本人「モヒカン君の髪型はモヒカンでOK」)。hairOK を付けた人は 見はり (hair_ban) が 直さない */
+      A('MO', uni(0x3a3a42, { skin: 0xe9bb98, hair: 0xc0392b, look: { hair: 'mohawk', hairOK: 1 } })); const cookie = q => { cy(q, 0, 0, 0, .12, .015, 0xf4f4f0); for (const [x, z] of [[-.04, .03], [.05, -.02], [0, -.06]]) cy(q, x, .02, z, .035, .02, 0xb07a3a); return q; }; s.cook = cookie(grp(c.MO.m.armR, 0, -.64, .1));
       A('G', uni(0x3a3a42, { skin: 0xd9a47f, hair: 0x2a2a2a, scale: 1.12, look: { hair: 'slick', scarf: 0xc8a040 } })); s.key = grp(c.G.m.group, .19, .98, .1); bx(s.key, 0, -.12, 0, .04, .26, .03, 0xffd24a, 1); sp(s.key, 0, .04, 0, .06, 0xffd24a, 1); bx(s.key, .04, -.2, 0, .07, .04, .03, 0xffd24a, 1);
       for (let i = 0; i < 3; i++){ const a = A('S' + i, uni(0x3a3a42, { skin: SKIN[i], look: { hat: 'headband', hatColor: 0xd02020 } })); bx(a.m.armR, 0, -.78, .1, .05, .05, .55, 0x15151a); }
       [{}, { hair: 'buzz' }, { hair: 'short' }, { glasses: true }, { hair: 'bob' }, { hat: 'beanie', hatColor: 0x455a64 }].forEach((lk, i) => A('X' + i, uni(0x3a3a42, { skin: SKIN[(i + 1) % 4], hair: HAIRS[i % HAIRS.length], scale: .94 + (i % 3) * .05, look: lk })));
@@ -1430,7 +1435,7 @@ window.FIG = FIG;
       /* ---- 食堂 ---- */
       { const Me = room('mess', 18, 11, 0x8a8478, 0xa8a498, 4.6); for (const z of [.6, -2.4]) for (const x of [-4, 4]){ bx(Me, x, .74, z, 5.4, .08, 1, 0xb8a888); for (const dx of [-2.4, 2.4]) bx(Me, x + dx, .37, z, .1, .74, .9, 0x55575e); for (const dz of [-.85, .85]) bx(Me, x, .42, z + dz, 5.4, .08, .4, 0x7a6a50);
           for (let i = 0; i < 4; i++){ const tx = x - 1.9 + i * 1.25, tz = z + (i % 2 ? .22 : -.22); bx(Me, tx, .8, tz, .5, .03, .34, 0xd8d8d0); sp(Me, tx, .86, tz, .08, [0xf0e0a0, 0xc86a3a, 0x7ab84a][i % 3]); } }
-        bx(Me, 0, .55, -4.6, 12, 1.1, .8, 0x8a9098); big(Me, '食堂', 5.6, 3.7, -5.35, 2.6, .9, '#fff', '#3a3a3a'); s.ex = label(Me, '！', 0, 0, 0, .6, .6, '#ff5040'); s.fx.push(s.ex); }
+        bx(Me, 0, .55, -4.6, 12, 1.1, .8, 0x8a9098); big(Me, '食堂', 5.6, 3.7, -5.35, 2.6, .9, '#fff', '#3a3a3a'); s.ex = label(Me, '！', 0, 0, 0, .6, .6, '#ff5040'); s.fx.push(s.ex); s.cookT = cookie(grp(Me, 4.95, .8, .3)); s.moL = label(Me, 'モヒカン君', 0, 0, 0, 1.3, .36, '#fff', '#8a1414'); s.fx.push(s.cookT, s.moL); }
       /* ---- ハッキングの部屋 (すこし前の話) ---- */
       { const Hk = room('hack', 8, 6, 0x2a2a30, 0x1a1a22, 4); bx(Hk, 0, .4, -1.7, 2.6, .8, 1, 0x3a2a20); bx(Hk, 0, 1.45, -2, 1.7, 1.1, .08, 0x15151a); bx(Hk, 0, 1.45, -1.95, 1.56, .96, .02, 0x103a30, 1); big(Hk, '政府後光県立図書館', 0, 1.78, -1.93, 1.46, .2, '#40f0b0', '#06120e'); big(Hk, '政府後光県立図書館 のデータ', 0, 2.4, -1.95, 3, .36, '#40f0b0', '#06120e');
         s.hbar = bx(Hk, 0, 1.2, -1.93, 1, .1, .02, 0x40f0b0, 1); s.hok = big(Hk, 'ハッキング成功', 0, 1.38, -1.925, 1.4, .26, '#06120e', '#40f0b0'); s.fx.push(s.hok); bx(Hk, 0, .84, -1.4, .9, .04, .3, 0x2a2a30); bx(Hk, -.45, .3, -.5, .6, .6, .6, 0x3a3a44); }
@@ -1448,6 +1453,7 @@ window.FIG = FIG;
         label(Gu, '充電中', -2.2, 3.15, -3.72, 1.6, .45, '#40f080', '#15151a'); bx(Gu, 4, .45, -1.5, 2.2, .9, 1, 0x5a4030); bx(Gu, 4, .23, -2.35, .6, .46, .6, 0x3a3a44); cy(Gu, 4.6, .97, -1.4, .06, .12, 0xf4f4f0); bx(Gu, 6.9, 1.1, 1.5, .1, 2.2, 1.4, 0x3a2a1a); }
       /* ---- 第四のエリア？ ---- */
       { const Q4 = s.E.q4 = grp(g); bx(Q4, 0, -.05, 0, 30, .1, 30, 0x0a0a0e); bx(Q4, 0, 4, -8, 30, 8, .3, 0x0c0c12); bx(Q4, 0, 2.4, -7.8, 3.4, 4.8, .1, 0x18181f); bx(Q4, 0, 2.4, -7.72, .06, 4.8, .04, 0x5a4a8a, 1); for (const sd of [-1, 1]) bx(Q4, sd * 1.76, 2.4, -7.72, .12, 4.9, .06, 0x5a4a8a, 1); bx(Q4, 0, 4.86, -7.72, 3.64, .12, .06, 0x5a4a8a, 1); s.q4 = label(Q4, '？', 0, 2.6, -7.6, 1.6, 1.6, '#c8a0ff'); s.fx.push(s.q4); }
+      s.kit = { uni, big, room, bars, A };   /* cinema_v13: 続きの映画 (CLIPS.gate) が 同じ道具で 場所と人を足す */
       return s; },
     anim(s, U){ const k = Math.min(PRI_N - 1, Math.floor(U)), u = sat(U - k), PI = Math.PI, H2 = PI / 2, c = s.c, { H, C, Hp, Cp, A, B, G, J, P0, P1, T, W, ONI } = c, S = [c.S0, c.S1, c.S2], X = [c.X0, c.X1, c.X2, c.X3, c.X4, c.X5], R = [c.R0, c.R1, c.R2];
       for (const a of s.all) a.m.group.visible = false; for (const e in s.E) s.E[e].visible = false; for (const m of s.fx) m.visible = false; for (const e of s.rEyes) e.visible = k === 19 && (u < .72 || Math.floor(u * 40) % 2 === 0); ONI.m.light.intensity = 5; s.bagH.visible = k === 3 && u < .4;
@@ -1481,10 +1487,15 @@ window.FIG = FIG;
         if (!see) sitp(Cp, -2.45, -.6, H2, { y: .2, rx: .3, armL: -.9, armR: -.9 }); else to(Cp, LP(-2, -1.2, ez(sg(u, .66, .84))), -.4, 1.4, .4, shock);
         const dl = s.drL[gore === 0 ? 1 : 0]; dl.visible = u > .7; dl.position.set(-1.2, 2.35, -.4); }
       else if (k === 10){ env('cell'); if (u < .55){ to(Hp, .3, .4, -1.2, -.4, { armR: -1 + Math.sin(u * 18) * .3 }); to(Cp, -1.2, -.4, .3, .4, { armL: u > .25 ? -.9 : 0 }); } else { wk(Hp, .55, .88, .3, .4, 4, .9); wk(Cp, .6, .98, -1.2, -.4, 4, .9); } }
-      else if (k === 11){ env('mess'); const join = u > .58, yay = u > .86 ? -2.8 : -.5; sitp(Hp, 3.2, -.25, .35, { y: .08, armL: yay, armR: u < .4 ? -1 + Math.sin(u * 20) * .3 : yay }); sitp(Cp, 4.7, -.25, -.35, { y: .08, armL: u < .4 ? -.9 - Math.sin(u * 20) * .3 : yay, armR: yay });
+      else if (k === 11 && u < .3){ env('mess'); const MO = c.MO, giv = u > .17, up = giv && u < .27 ? -2.7 : -.5;   /* cinema_v13: はじめに モヒカン君が クッキーをくれる (本人「続 毎日一人死ぬ村刑務所インフィニティにも登場させて」)。この場面は u 0〜.3 が モヒカン君、.3〜1 が 前からの中身 */
+        sitp(Hp, 3.2, -.25, .35, { y: .08 }); sitp(Cp, 4.7, -.25, giv ? 0 : -.35, { y: .08, armL: up, armR: up }); sitp(A, 3.95, -1.55, PI, { y: .08, rx: .15 });
+        if (u < .12) pt(MO, sg(u, 0, .12), [[7.6, 1.2], [7.6, -.9], [5.3, -.95]], { armR: -1.2 }); else if (u < .24) to(MO, 5.3, -.95, 4.7, .3, { armR: giv ? -.4 : -1.4 }); else pt(MO, sg(u, .24, .3), [[5.3, -.95], [7.2, -.9]]);
+        s.cook.visible = !giv; s.cookT.visible = giv; s.moL.visible = true; s.moL.position.set(MO.m.group.position.x, 2.32, MO.m.group.position.z);
+        [[-5, -.25, 0], [-3.2, 1.45, PI], [-4.4, -3.25, 0], [-2.6, -1.55, PI], [5.6, -3.25, 0]].forEach(([x, z, h], i) => sitp(X[i], x, z, h, { y: .08, armR: -.9 + Math.sin(u * 16 + i * 2) * .3 })); st(S[0], 8.2, -3, -H2, { armR: -.9 }); }
+      else if (k === 11){ env('mess'); s.cookT.visible = true; const u0 = u; { const u = sat((u0 - .3) / .7); const join = u > .58, yay = u > .86 ? -2.8 : -.5; sitp(Hp, 3.2, -.25, .35, { y: .08, armL: yay, armR: u < .4 ? -1 + Math.sin(u * 20) * .3 : yay }); sitp(Cp, 4.7, -.25, -.35, { y: .08, armL: u < .4 ? -.9 - Math.sin(u * 20) * .3 : yay, armR: yay });
         if (!join) sitp(A, 3.95, -1.55, PI, { y: .08, rx: u > .28 ? -.3 : .15 }); else st(A, 3.95, -.95, 0, { armL: u > .86 ? -2.8 : -1.1, armR: u > .86 ? -2.8 : -1.1, rx: .15 });
         s.ex.visible = (u > .3 && u < .42) || (u > .46 && u < .58); s.ex.position.set(3.95, u < .44 ? 1.95 : 2.05, u < .44 ? -1.55 : -.25);
-        [[-5, -.25, 0], [-3.2, 1.45, PI], [-4.4, -3.25, 0], [-2.6, -1.55, PI], [5.6, -3.25, 0]].forEach(([x, z, h], i) => sitp(X[i], x, z, h, { y: .08, armR: -.9 + Math.sin(u * 16 + i * 2) * .3 })); st(S[0], 8.2, -3, -H2, { armR: -.9 }); }
+        [[-5, -.25, 0], [-3.2, 1.45, PI], [-4.4, -3.25, 0], [-2.6, -1.55, PI], [5.6, -3.25, 0]].forEach(([x, z, h], i) => sitp(X[i], x, z, h, { y: .08, armR: -.9 + Math.sin(u * 16 + i * 2) * .3 })); st(S[0], 8.2, -3, -H2, { armR: -.9 }); } }
       else if (k === 12){ env('hack'); sitp(H, -.45, -.5, PI, { y: .2, armL: -1.25 + Math.sin(u * 60) * .12, armR: -1.25 - Math.sin(u * 60) * .12 }); const p = sg(u, .08, .5); s.hbar.visible = p < 1; s.hbar.scale.x = Math.max(.001, 1.3 * p); s.hbar.position.x = -.65 + .65 * p; s.hok.visible = p >= 1; }
       else if (k === 13){ if (u < .52){ env('cell'); s.bp.visible = true; const kn = { legs: -1.1, rx: .3, y: -.42 }; st(Hp, -1.25, .2, H2, { ...kn, armR: -1.1 + Math.sin(u * 16) * .2 }); st(Cp, 1.25, .2, -H2, kn); st(A, 0, -1, 0, kn); }
         else { env('yard'); to(G, 0, 0, 2, 4); to(S[0], -1.7, -1, 2, 4, { armR: -.9 }); to(S[1], 1.9, -1.3, 2, 4, { armR: -.9 }); s.kl.visible = Math.floor(u * 10) % 2 === 0; s.kl.position.set(.85, 1.2, .3); } }
@@ -1512,7 +1523,153 @@ window.FIG = FIG;
       else if (k === 22){ env('guard'); R.forEach((r, i) => st(r, -4.4 + i * 2.2, -3.3, 0)); s.pods.forEach((m, i) => { m.visible = Math.floor(u * 14 + i) % 3 !== 0; }); sitp(W, 4, -2.35, 0, { y: .08, armR: -1.2 + Math.sin(u * 8) * .5 }); }
       else { env('q4'); st(Hp, -1.3, 2.2, PI); st(Cp, 1.3, 2.4, PI); st(A, 0, 3.2, PI, { armR: u > .3 ? -1.5 : 0 }); s.q4.visible = u > .25 && Math.floor(u * 7) % 2 === 0; }
     } };
-  { const tmp = new THREE.Group(); ROSTER.push(roster(VCAST, 5, '映画「毎日一人死ぬ村」　村の人 10人', -LX + .15, 28, Math.PI / 2, v => v.mk(tmp).m)); }   /* cinema_v11: 村の住民一覧 (だれが どうなるかは 書かない)。cinema_v12: 南のかべ (8番スクリーンになった) から 西のかべへ */
+  /* ===== 映画「続 刑務所インフィニティ１万年の数字」(cinema_v13。2026-12-02 弟君が話してくれた すじ書きのとおり。題名も本人) =====
+     「続 毎日一人死ぬ村刑務所インフィニティ」の続き。21場面 (GT_D 秒)。場所と人は CLIPS.prison.build の物を そのまま使い、足りない物だけ ここで足す。
+     足した場所 (s.E): 集会の場所 den (食堂のうらの倉庫)・政府の大金庫 gov・美術館 museum・第四のエリアの中 q4in・正門の内がわ gin。
+     足した人: 仮面の集団 MM0〜MM7・リーダー LD・もう1人のにせ物 FK・ぬすみに入った時のカイ AK。モヒカン君 MO は prison の方で作る (あちらの食堂の場面にも出る)。
+     名前 (本人「なんか名前つけてくれよ」「こっちにも名前つけて」): 主人公の最初の仲間 Cp = ソラ、刑務所で仲間になった囚人 A = カイ。
+     カイが政府からぬすんだ物 (本人「詳細も作っといて」) = 政府大印 (国に1つだけの判子。押した紙は どんな命令でも本物になる)。
+     点呼の所は「もう1人のにせ物が ばれて 本物の仮面をかぶせられ、次に ソラが モヒカン君の名前を答えた」と読んで作った */
+  const GT_D = [9, 9, 8, 9, 10, 9, 9, 9, 9, 8, 9, 10, 10, 10, 9, 9, 9, 10, 9, 10, 10], GT_N = GT_D.length;
+  const P_DEN = { sky: 0x0c0a08, fog: [22, 70], amb: 1 }, P_MU = { sky: 0x1a1816, fog: [40, 130], amb: 1.3 }, P_Q4 = { sky: 0x0a0616, fog: [16, 64], amb: 1 };
+  const GT_ENV = [
+    { ...INS, cam: [-1, 4.8, 13.2, -1.3, 1.1, .2] }, { ...INS, cam: [7.4, 2.6, 7.8, 1, 1.1, 3.2] }, { ...P_IN, cam: [.5, 2.2, 5.2, -.1, 1.15, -.2] },
+    { ...P_DEN, cam: [0, 3.4, 9.6, 0, 1.3, -.6] }, { ...P_DEN, cam: [.4, 2.9, 8.6, .9, 1.3, 1.2] }, { ...INS, cam: [4.7, 2.1, 3.9, 4.95, 1.2, -.8] },
+    { ...P_DEN, cam: [-.2, 2.3, 7, -2, 1.45, 2.3] }, { ...P_DEN, cam: [0, 3.4, 9.6, 0, 1.4, -.6] }, { ...P_DEN, cam: [.5, 2.3, 1.4, 0, 2.3, -3.2], c2: [.72, 1, 0, 3.4, 9.6, 0, 1.4, -.6] },
+    { ...P_IN, cam: [.6, 2.8, 7.4, -.2, 1.3, -1] }, { ...P_DK, amb: .95, cam: [2.4, 3.2, 11.8, 2, 1.3, -1] }, { ...INS, cam: [.8, 2.8, 7.4, 0, 1.4, -1.5] },
+    { ...P_DK, amb: .95, cam: [1.8, 2.8, 9.8, 1.5, 1.3, -1] }, { ...P_DK, amb: .95, cam: [0, 2.5, 4.6, 0, 1, -.4] }, { ...P_DK, amb: .95, cam: [.3, 2.2, 4.2, -.1, 1.2, -.4] },
+    { ...P_MU, cam: [0, 3.6, 13, 0, 2.7, -4], c2: [.55, 1, -5.5, 3, 8.5, 1.5, 2.8, -5.8] }, { ...P_MU, cam: [0, 2.6, 8.6, 0, 2.7, -5.8] }, { ...P_Q4, cam: [0, 2.4, 10.5, 0, 1.6, -8], c2: [.55, 1, 1.9, 2.4, -19.5, 0, 2.1, -28] },
+    { ...P_OUT, cam: [-6.4, 2.2, 6.4, -8.6, 1.3, 0], c2: [.45, 1, -1.5, 2.4, 15, 0, 5.2, -7] }, { ...P_OUT, cam: [0, 2.2, 5.5, 0, 4.2, -7.2] }, { sky: 0xa8c8e0, fog: [80, 260], amb: 1.3, cam: [0, 3.2, 9.5, 0, 3.2, -8] } ];
+  CLIPS.gate = { n: '１万年の数字', dyn: U => { const k = Math.min(GT_N - 1, Math.floor(U)), e = GT_ENV[k], u = U - k; return e.c2 && u > e.c2[0] && u < e.c2[1] ? { ...e, cam: e.c2.slice(2) } : e; },
+    build(g){ const s = CLIPS.prison.build(g), c = s.c, { uni, big, room, A } = s.kit, HP = Math.PI / 2;
+      /* 仮面 (顔の前に付ける板)。real = 白に赤い線・lead = 黒に金 (リーダー)・fake = 紙で作った にせ物 (少し曲がっている) */
+      const mask = (a, kind) => { const q = grp(a.m.group, 0, 1.73, .148);
+        if (kind === 'fake'){ bx(q, 0, 0, 0, .27, .3, .025, 0xd8c498); bx(q, -.06, .04, .015, .065, .03, .01, 0x15151a, 1); bx(q, .055, .02, .015, .035, .055, .01, 0x15151a, 1); bx(q, .01, -.08, .015, .1, .014, .01, 0x15151a, 1); q.rotation.z = .16; }
+        else if (kind === 'lead'){ bx(q, 0, 0, 0, .27, .31, .03, 0x15151a); for (const x of [-.06, .06]) bx(q, x, .03, .018, .06, .026, .01, 0xffd24a, 1); bx(q, 0, .19, 0, .05, .12, .03, 0xffd24a, 1); for (const x of [-.1, .1]) bx(q, x, .18, 0, .04, .08, .03, 0xffd24a, 1); bx(q, 0, -.09, .018, .12, .014, .01, 0xffd24a, 1); }
+        else { bx(q, 0, 0, 0, .26, .3, .03, 0xf2f2ee); for (const x of [-.06, .06]) bx(q, x, .03, .018, .055, .028, .01, 0x15151a, 1); bx(q, 0, .1, .018, .03, .09, .01, 0xc02020, 1); bx(q, 0, -.08, .018, .09, .014, .01, 0x15151a, 1); }
+        return q; };
+      /* ---- 人 ---- */
+      for (let i = 0; i < 8; i++) mask(A('MM' + i, uni(0x3a3a42, { skin: SKIN[i % 4], hair: HAIRS[i % HAIRS.length], scale: .95 + (i % 3) * .05, look: { hair: ['short', 'buzz', 'slick', 'bob', 'short', 'pony', 'spiky', 'short'][i] } })), 'real');
+      mask(A('LD', uni(0x3a3a42, { skin: 0xd9a47f, hair: 0x2a2a2a, scale: 1.12, look: { hair: 'slick', scarf: 0x8a1414 } })), 'lead');
+      A('FK', uni(0x3a3a42, { skin: 0xf2cdb0, hair: 0x5a3a20, look: { hair: 'bob' } })); s.fkFake = mask(c.FK, 'fake'); s.fkReal = mask(c.FK, 'real'); s.cFake = mask(c.Cp, 'fake');
+      A('AK', actor(g, 0x1a1a22, 0x1a1a22, { skin: 0xd9a47f, hair: 0x8a5a2a, look: { hair: 'spiky' } }));
+      /* 手に持つ物: 政府大印 (カイ)・面会許可書 (カイ)・正門の鍵 (主人公) */
+      const seal = arm => { const q = grp(arm, 0, -.63, .07); cy(q, 0, 0, 0, .05, .1, 0xffd24a, 1); sp(q, 0, .09, 0, .045, 0xc8a040); return q; };
+      s.sealA = seal(c.A.m.armR); s.sealK = seal(c.AK.m.armR); s.perm = grp(c.A.m.armL, 0, -.66, .1); bx(s.perm, 0, 0, 0, .26, .34, .012, 0xf4ecd8); cy(s.perm, .06, -.09, .01, .04, .01, 0xc02020, 1).rotation.x = HP;
+      s.keyH = grp(c.Hp.m.armR, 0, -.66, .08); bx(s.keyH, 0, -.1, 0, .04, .26, .03, 0xffd24a, 1); sp(s.keyH, 0, .06, 0, .06, 0xffd24a, 1); bx(s.keyH, .04, -.18, 0, .07, .04, .03, 0xffd24a, 1);
+      /* 頭の上に出す札 */
+      const lab = (t, w, h, col, bg) => { const m = label(g, t, 0, 0, 0, w, h, col, bg); s.fx.push(m); return m; };
+      s.nC = lab('ソラ', .8, .36, '#fff', '#1e5aa8'); s.nA = lab('カイ', .8, .36, '#fff', '#2e7a3a'); s.nM = lab('モヒカン君', 1.3, .36, '#fff', '#8a1414'); s.gEx = lab('！', .6, .6, '#ff5040'); s.gQ = lab('？', .6, .6, '#ffe14d');
+      s.nKey = lab('正門の鍵', 1.2, .36, '#15151a', '#ffd24a'); s.nSeal = lab('政府大印', 1.2, .36, '#15151a', '#ffd24a'); s.say = big(g, '「モヒカンだ！」', 0, 0, 0, 2.6, .6, '#fff', '#c02020'); s.nPerm = big(g, '面会許可書（政府大印つき）', 0, 0, 0, 3, .42, '#2a2018', '#f4ecd8'); s.fx.push(s.say, s.nPerm);
+      /* ---- 前からある場所に 足す物 ---- */
+      s.mbox = bx(s.E.mess, -7.4, .3, 3.4, 1.2, .6, 1.2, 0x5a4030); s.pm = bx(s.E.cell, 0, .03, .8, .3, .02, .34, 0xd8c498); s.scr = bx(s.E.solo, 5.4, .6, 2.6, 1.6, 1.2, 1.2, 0x4a4238); s.spap = bx(s.E.solo, 3.6, .03, 2, .3, .02, .38, 0xf4ecd8); s.fx.push(s.mbox, s.pm, s.scr, s.spap);
+      /* ---- 集会の場所 (食堂のうらの倉庫)。奥の箱の上に リーダー ---- */
+      { const D = room('den', 14, 10, 0x3a342e, 0x2a2622, 4.8); bx(D, 0, .35, -3.2, 1.8, .7, 1.3, 0x5a4030);
+        for (const b of [-4.7, 4.7]){ bx(D, b, 3.05, -4.86, 2.6, 2.5, .04, 0x6a1010); bx(D, b, 3.1, -4.83, .95, 1.1, .02, 0xf2f2ee, 1); for (const x of [-.21, .21]) bx(D, b + x, 3.2, -4.81, .2, .1, .02, 0x15151a, 1); bx(D, b, 3.47, -4.81, .1, .3, .02, 0xc02020, 1); bx(D, b, 2.8, -4.81, .34, .05, .02, 0x15151a, 1); }   /* 仮面の絵の幕は 左右に (まん中だと リーダーの頭に重なる) */
+        for (const [x, z] of [[-6.2, -4.2], [-5.1, -4.1], [5.7, -4.2], [6.2, -3]]) bx(D, x, .5, z, 1, 1, 1, 0x6a5a3a); bx(D, -5.7, 1.4, -4.2, .9, .8, .9, 0x6a5a3a);
+        for (const x of [-2.4, 2.4]){ cy(D, x, 1.1, -4.4, .04, 2.2, 0x2a2018); sp(D, x, 2.35, -4.4, .17, 0xffb040, 1); } }
+      /* ---- 政府の大金庫 (すこし前の話) ---- */
+      { const Gv = room('gov', 12, 9, 0x2a3040, 0x3a4458, 5); big(Gv, '政府　大金庫', 0, 4.25, -4.37, 4, .7, '#ffd24a', '#15151a'); bx(Gv, 0, .55, -1.5, 1.1, 1.1, 1.1, 0x8a9098); bx(Gv, 0, 1.12, -1.5, 1.2, .06, 1.2, 0xc8a040);
+        s.gcase = bx(Gv, 0, 1.6, -1.5, .9, .9, .9, 0x9fd0e8, .3); s.gseal = grp(Gv, 0, 1.15, -1.5); cy(s.gseal, 0, .08, 0, .13, .16, 0xffd24a, 1); cy(s.gseal, 0, .23, 0, .05, .14, 0xc8a040); sp(s.gseal, 0, .34, 0, .08, 0xffd24a, 1);
+        s.glas = [[.5, -.2], [.95, .5], [.35, 1.2]].map(([y, z]) => bx(Gv, 0, y, z, 11.8, .025, .025, 0xff2020, 1)); s.galm = [-4.6, 4.6].map(x => sp(Gv, x, 4.2, -4.2, .24, 0xff2020, 1));
+        cy(Gv, -4.2, 1.9, -4.3, 1.3, .2, 0x8a9098).rotation.x = HP; cy(Gv, -4.2, 1.9, -4.16, .32, .1, 0x55575e).rotation.x = HP; }
+      /* ---- 美術館 (めちゃくちゃ たくさんの絵。まん中が いちばん大きな 花の絵) ---- */
+      { const Mu = room('museum', 24, 12, 0xb09a78, 0xeeeae0, 6.6); big(Mu, '美術館', -9.6, 6.1, -5.88, 2.6, .6, '#fff', '#3a2a20');
+        const flo = (d, W, H, bg, pet) => { d.fillStyle = bg; d.fillRect(0, 0, W, H); d.fillStyle = '#7ac86a'; d.fillRect(0, H * .8, W, H * .2); const fx = W / 2, fy = H * .4, r = Math.min(W, H) * .17; d.strokeStyle = '#2e8a3a'; d.lineWidth = r * .22; d.beginPath(); d.moveTo(fx, fy); d.lineTo(fx, H * .96); d.stroke(); d.fillStyle = '#2e8a3a'; for (const sd of [-1, 1]){ d.beginPath(); d.ellipse(fx + sd * r * .8, H * .74, r * .7, r * .28, -sd * .5, 0, 7); d.fill(); }
+          d.fillStyle = pet; for (let i = 0; i < 8; i++){ const a = i * Math.PI / 4; d.beginPath(); d.ellipse(fx + Math.cos(a) * r, fy + Math.sin(a) * r, r * .68, r * .42, a, 0, 7); d.fill(); } d.fillStyle = '#ffd24a'; d.beginPath(); d.arc(fx, fy, r * .6, 0, 7); d.fill(); };
+        const ci = (d, x, y, r, col) => { d.fillStyle = col; d.beginPath(); d.arc(x, y, r, 0, 7); d.fill(); };
+        const PK = [(d, W, H) => flo(d, W, H, '#bfe6ff', '#ff6a9a'),
+          (d, W, H) => { d.fillStyle = '#9ad0f0'; d.fillRect(0, 0, W, H); ci(d, W * .78, H * .24, H * .11, '#ffe08a'); ci(d, W * .3, H * 1.25, H * .7, '#4a9a4a'); ci(d, W * .8, H * 1.3, H * .66, '#6ab85a'); },
+          (d, W, H) => { d.fillStyle = '#ffb070'; d.fillRect(0, 0, W, H); ci(d, W / 2, H * .55, H * .22, '#ffe08a'); d.fillStyle = '#2a6aa8'; d.fillRect(0, H * .55, W, H * .45); d.fillStyle = '#5a9ad0'; for (let i = 0; i < 4; i++) d.fillRect(W * (.1 + i * .22), H * (.64 + i * .08), W * .18, H * .02); },
+          (d, W, H) => { d.fillStyle = '#5a4030'; d.fillRect(0, 0, W, H); d.fillStyle = '#9a7a52'; d.fillRect(0, H * .68, W, H * .32); ci(d, W * .34, H * .58, H * .17, '#d02a2a'); ci(d, W * .56, H * .6, H * .15, '#f09a20'); d.fillStyle = '#8ab83a'; d.beginPath(); d.ellipse(W * .76, H * .56, H * .11, H * .17, 0, 0, 7); d.fill(); },
+          (d, W, H) => { d.fillStyle = '#101a3a'; d.fillRect(0, 0, W, H); ci(d, W * .72, H * .28, H * .13, '#ffeeb0'); for (let i = 0; i < 14; i++) ci(d, W * rr(i + 3), H * rr(i + 9) * .6, 1.6, '#fff'); ci(d, W * .3, H * 1.3, H * .62, '#0a1024'); },
+          (d, W, H) => { d.fillStyle = '#f4ecd8'; d.fillRect(0, 0, W, H); d.fillStyle = '#d02a2a'; d.fillRect(W * .1, H * .14, W * .34, H * .4); ci(d, W * .66, H * .56, H * .24, '#2a5ad0'); d.fillStyle = '#f0c020'; d.beginPath(); d.moveTo(W * .2, H * .9); d.lineTo(W * .44, H * .58); d.lineTo(W * .6, H * .9); d.fill(); d.fillStyle = '#15151a'; d.fillRect(W * .05, H * .62, W * .9, H * .025); },
+          (d, W, H) => { d.fillStyle = '#cfe8ff'; d.fillRect(0, 0, W, H); d.fillStyle = '#8ac86a'; d.fillRect(0, H * .78, W, H * .22); d.fillStyle = '#6a4a2e'; d.fillRect(W * .46, H * .46, W * .08, H * .4); ci(d, W / 2, H * .36, H * .27, '#2e8a3a'); },
+          (d, W, H) => { d.fillStyle = '#2a8ac8'; d.fillRect(0, 0, W, H); d.fillStyle = '#f08a20'; d.beginPath(); d.ellipse(W * .46, H / 2, W * .22, H * .2, 0, 0, 7); d.fill(); d.beginPath(); d.moveTo(W * .66, H / 2); d.lineTo(W * .84, H * .28); d.lineTo(W * .84, H * .72); d.fill(); ci(d, W * .34, H * .44, H * .035, '#15151a'); ci(d, W * .16, H * .26, H * .04, '#bfe6ff'); ci(d, W * .22, H * .14, H * .028, '#bfe6ff'); },
+          (d, W, H) => flo(d, W, H, '#ffe8c8', '#ffb020'), (d, W, H) => flo(d, W, H, '#e8e0ff', '#8a5ad8')];
+        const pic = (x, y, z, w, h, kind, ry = 0, px = 128) => { const q = grp(Mu, x, y, z); q.rotation.y = ry; bx(q, 0, 0, 0, w + .24, h + .24, .08, 0xc8a040); const cv = document.createElement('canvas'); cv.width = px; cv.height = Math.round(px * h / w); PK[kind](cv.getContext('2d'), cv.width, cv.height); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx })); m.position.z = .045; q.add(m); };
+        pic(0, 3, -5.84, 4.2, 4.6, 0, 0, 512); let n = 0;
+        for (const sd of [-1, 1]) for (let ci2 = 0; ci2 < 4; ci2++) for (let r = 0; r < 3; r++) pic(sd * (3.5 + ci2 * 2.25), 1.5 + r * 1.6, -5.84, 1.7, 1.2, 1 + (n++ * 4) % 9);
+        for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) for (let r = 0; r < 2; r++) pic(sd * 11.84, 1.8 + r * 1.9, -3.6 + i * 3, 1.9, 1.4, 1 + (n++ * 4) % 9, -sd * HP);
+        for (const x of [-6, 6]) bx(Mu, x, .25, 1.6, 2.4, .5, .8, 0x6a4a2e); s.rip = ms(Mu, US, 0, 3, -5.7, 1, 1, .06, 0xfff2a0, .75); }
+      /* ---- 第四のエリアの中 (絵の中。光る ろうかの先に「インフィニティの出口」) ---- */
+      { const Q = s.E.q4in = grp(g); bx(Q, 0, -.05, -10, 7, .1, 44, 0x140e24); bx(Q, 0, .01, -10, .28, .02, 44, 0x9a6aff, 1);
+        for (const sd of [-1, 1]){ bx(Q, sd * 3.5, 3, -10, .2, 6, 44, 0x0e0a1a); for (let i = 0; i < 11; i++) bx(Q, sd * 3.38, 1.4 + (i % 2) * 1.5, 10 - i * 3.8, .04, .8, .8, [0xff6a9a, 0xffd24a, 0x9a6aff, 0x6ad8ff][i % 4], 1); }
+        s.petals = []; for (let i = 0; i < 16; i++){ const p = grp(Q, (rr(i + 40) - .5) * 5.2, 2.4 + rr(i + 47) * 2, 4.5 - i * 2); p.userData.y0 = p.position.y; sp(p, 0, 0, 0, .09, 0xffd24a, 1); for (let j = 0; j < 5; j++) sp(p, Math.cos(j * 1.2566) * .14, Math.sin(j * 1.2566) * .14, 0, .085, 0xff6a9a, 1); s.petals.push(p); }
+        bx(Q, 0, 3, -28, 7.2, 6, .3, 0x0c0c12); bx(Q, 0, 1.5, -27.82, 1.9, 3, .06, 0xdff5e6, 1); for (const sd of [-1, 1]) bx(Q, sd * 1.02, 1.5, -27.8, .14, 3.1, .1, 0x7dff9a, 1); bx(Q, 0, 3.08, -27.8, 2.18, .14, .1, 0x7dff9a, 1); big(Q, 'インフィニティの出口', 0, 3.75, -27.82, 4.4, .62, '#0a2a14', '#7dff9a'); }
+      /* ---- 正門の内がわ (左の小さな建物が 第四のエリアの出口。門のとびら s.leaf は 外へ向かって開く) ---- */
+      { const N = s.E.gin = grp(g); bx(N, 0, -.08, -10, 140, .1, 160, 0x6e6e66); bx(N, 0, -.04, -34, 7, .1, 72, 0x8a8a80);
+        for (const sd of [-1, 1]) bx(N, sd * 24.5, 7, -8, 40, 14, 2, 0x4a4c55); bx(N, 0, 12, -8, 9, 4, 2, 0x4a4c55); bx(N, 0, 14.3, -8, 89, .6, 2.6, 0x2a2c32);
+        for (const x of [-6.1, 6.1]){ bx(N, x, 7.6, -7.3, 2.6, 15.2, 2.6, 0x3e4048); sp(N, x, 8.6, -5.85, .3, 0xffe08a, 1); } big(N, '正門', 0, 11.1, -6.95, 2.8, 1.1, '#ffd24a', '#15151a');
+        s.leaf = [-1, 1].map(sd => { const L = grp(N, sd * 4.5, 0, -7.25); bx(L, -sd * 2.25, 5, 0, 4.5, 10, .3, 0x2a2420); for (let i = 0; i < 5; i++) bx(L, -sd * 2.25, 1 + i * 2, .17, 3.8, .16, .06, 0x8a7a50); sp(L, -sd * 4, 4.6, .2, .2, 0xc8a040); if (sd > 0) bx(L, -4.15, 1.3, .16, .14, .24, .04, 0x050505, 1); return L; });
+        s.glow = bx(N, 0, 6, -15, 22, 14, .1, 0xfff6d8, 1); s.sun = sp(N, 3, 16, -100, 7, 0xfff2b8, 1); s.fx.push(s.glow, s.sun); for (const [x, z, r] of [[-9, -70, 10], [10, -78, 13], [-26, -84, 16]]) sp(N, x, -2, z, r, 0x5a8a4a);
+        bx(N, -9, 1.6, -2.2, 3.2, 3.2, 3.6, 0x26262c); bx(N, -9, 1.25, -.37, 1.3, 2.5, .06, 0xdff5e6, 1); big(N, '出口', -9, 2.85, -.36, 1.1, .42, '#0a2a14', '#7dff9a'); }
+      return s; },
+    anim(s, U){ const k = Math.min(GT_N - 1, Math.floor(U)), u = sat(U - k), PI = Math.PI, H2 = PI / 2, c = s.c, { Hp, Cp, A, G, LD, FK, MO, AK } = c, S = [c.S0, c.S1, c.S2], X = [c.X0, c.X1, c.X2, c.X3, c.X4, c.X5], R = [c.R0, c.R1, c.R2], MM = [0, 1, 2, 3, 4, 5, 6, 7].map(i => c['MM' + i]), TRIO = [Hp, Cp, A];
+      for (const a of s.all) a.m.group.visible = false; for (const e in s.E) s.E[e].visible = false; for (const m of s.fx) m.visible = false; for (const e of s.rEyes) e.visible = k === 10; for (const a of TRIO) a.m.group.scale.setScalar(a.m.scale);
+      s.cFake.visible = false; s.fkFake.visible = true; s.fkReal.visible = false; s.key.visible = k < 14 || (k === 14 && u < .5); s.keyH.visible = false; s.sealA.visible = false; s.sealK.visible = false; s.perm.visible = false; s.cook.visible = false;
+      const env = n => { s.E[n].visible = true; }, st = (a, x, z, h = 0, o = {}) => { a.m.group.visible = true; pose(a, x, o.y || 0, z, h, o); }, wk = (a, a0, a1, x0, z0, x1, z1, o) => { a.m.group.visible = true; run(a, u, a0, a1, x0, z0, x1, z1, o); }, pt = (a, p, pts, o) => { a.m.group.visible = true; path(a, p, pts, o); }, to = (a, x, z, tx, tz, o) => st(a, x, z, Math.atan2(tx - x, tz - z), o);
+      const sitp = (a, x, z, h, o = {}) => st(a, x, z, h, { legs: -1.5, armL: -.5, armR: -.5, ...o, y: (o.y || 0) - .38 }), kn = { legs: -1.1, rx: .3, y: -.42 };
+      const at = (m, a, dy = 2.15) => { m.visible = true; const p = a.m.group.position; m.position.set(p.x, p.y + dy * a.m.scale, p.z); };   /* 人の頭の上に 札を出す (人を置いた後で呼ぶ) */
+      /* 食堂にいる 仮面の集団 (リーダーは 左の箱の上) */
+      const gang = look => { s.mbox.visible = true; st(LD, -7.4, 3.4, H2, { y: .6, armR: -2.2 + Math.sin(u * 16) * .5, armL: u > .3 ? -1.2 : 0 });
+        [[-5.4, 2.1], [-4.7, 3.4], [-5.4, 4.7], [-3.5, 2.6], [-3.3, 4.1], [-2.3, 3.3], [-4.2, 1.3], [-2.4, 4.9]].forEach(([x, z], i) => { if (look && (i === 5 || i === 7)) st(MM[i], x, z, H2 - .5 + Math.sin(u * 9 + i) * .3); else to(MM[i], x, z, -7.4, 3.4, { armR: Math.sin(u * 14 + i * 1.7) > .6 ? -2.6 : 0 }); }); };
+      /* 集会: リーダーは 奥の箱の上・8人が 2列 (face = みんな リーダーの方を向く) */
+      const den = (o = {}) => { env('den'); MM.forEach((a, i) => { if (o.skip && o.skip.includes(i)) return; const sd = i < 4 ? -1 : 1, x = sd * 2.6, z = -1.6 + (i % 4) * 1.1; st(a, x, z, o.face ? Math.atan2(-x, -3.2 - z) : -sd * (H2 - .7), o.mm ? o.mm(i) : {}); }); };
+      const HOME = [[4.3, 2.7], [5.2, 3.5], [3.5, 3.9]];
+      if (k === 0){ env('mess'); const look = u > .56; gang(look); const from = [[4.8, 9.5], [6, 10.2], [3.8, 10.6]];
+        TRIO.forEach((a, i) => { if (u < .42) pt(a, sg(u, .02 + i * .03, .4 + i * .01), [from[i], HOME[i]]); else st(a, HOME[i][0], HOME[i][1], -H2, look ? { ...kn, rx: .2 } : { armL: -2.4, armR: -2.4 }); }); if (u > .42 && u < .56) at(s.gEx, Hp, 2.2); }
+      else if (k === 1){ env('mess'); gang(false); const go = u > .5; to(Hp, HOME[0][0], HOME[0][1], 4.3, 3.4, { ...kn, armR: -.9 + Math.sin(u * 14) * .3 }); to(A, HOME[2][0], HOME[2][1], 4.3, 3.4, kn);
+        if (go){ to(Cp, HOME[1][0], HOME[1][1], 3.9, 3.2, { armR: -2.7 }); at(s.nC, Cp); } else to(Cp, HOME[1][0], HOME[1][1], 4.3, 3.4, kn); }
+      else if (k === 2){ env('cell'); const done = u > .58; to(Hp, -1.7, -.2, 0, .6, done ? { armR: -2.5 } : {}); to(A, 1.7, -.2, 0, .6, done ? { armL: -1.2, armR: -1.2 } : {});
+        if (!done){ s.pm.visible = true; st(Cp, 0, .2, 0, { ...kn, armL: -1 + Math.sin(u * 30) * .25, armR: -1 - Math.sin(u * 30) * .25 }); } else { s.cFake.visible = true; st(Cp, 0, .3, 0, { armL: -.5, armR: -.5, out: .7 }); at(s.nC, Cp); } }
+      else if (k === 3){ const call = u > .46; den({ mm: i => ({ armR: call && u > .5 + i * .055 && u < .58 + i * .055 ? -2.7 : 0 }) }); st(LD, 0, -3.2, 0, { y: .7, armR: call ? -1.4 : 0 }); s.cFake.visible = true; st(FK, 2.6, 2.8, -(H2 - .7), { ph: u * 60, amp: call ? .05 : 0 });
+        if (u < .4) pt(Cp, sg(u, .03, .4), [[-6.2, 4.6], [-3.6, 4], [-2.6, 2.8]]); else st(Cp, -2.6, 2.8, H2 - .7, { ph: u * 70, amp: call ? .06 : 0 }); }
+      else if (k === 4){ const off = u > .36, on = u > .8, mv = ez(sg(u, .5, .68)), hold = mv > .9 ? -1.6 : 0; den({ skip: [6, 7] }); s.cFake.visible = true; st(Cp, -2.6, 2.8, H2 - .7, { ph: u * 80, amp: .07 });
+        if (u < .3) pt(LD, sg(u, .04, .3), [[0, -2.2], [.5, 1.2], [1.3, 2.5]], { armR: -1.4 }); else to(LD, 1.3, 2.5, 2.6, 2.8, { armR: u < .4 ? -1.9 : -1.4 });
+        s.fkFake.visible = !off; s.fkReal.visible = on; st(FK, 2.6, 2.8, -(H2 - .7), on ? { rx: .22 } : off ? { armL: -2.6, armR: -2.6, ph: u * 70, amp: .08 } : {}); if (off && u < .52) at(s.gEx, FK, 2.25);
+        to(MM[7], LP(2.6, 3.5, mv), LP(1.7, 2.9, mv), 2.6, 2.8, { armL: hold, armR: hold }); to(MM[6], LP(2.6, 2.5, mv), LP(.6, 1.9, mv), 2.6, 2.8, { armL: hold, armR: hold }); }
+      else if (k === 5){ env('mess'); const giv = u > .5; sitp(Cp, 4.7, -.25, 0, { y: .08, armL: giv ? -2.7 : -.5, armR: giv ? -2.7 : -.5 });
+        if (u < .3) pt(MO, sg(u, 0, .3), [[7.6, 1.2], [7.6, -.9], [5.3, -.95]], { armR: -1.2 }); else to(MO, 5.3, -.95, 4.7, .3, { armR: giv ? -.4 : -1.4 }); s.cook.visible = !giv; s.cookT.visible = giv; at(s.nM, MO, 2.32);
+        [[-5, -.25, 0], [-3.2, 1.45, PI], [-4.4, -3.25, 0], [-2.6, -1.55, PI], [5.6, -3.25, 0]].forEach(([x, z, h], i) => sitp(X[i], x, z, h, { y: .08, armR: -.9 + Math.sin(u * 16 + i * 2) * .3 })); }
+      else if (k === 6){ const yell = u > .46, ok = u > .76; den(); s.cFake.visible = true; s.fkFake.visible = false; s.fkReal.visible = true; st(FK, 2.6, 2.8, -(H2 - .7), { rx: .22 });
+        to(LD, -1.1, 2, -2.6, 2.8, { armR: ok ? 0 : -1.4, rx: ok ? .25 * Math.sin(sg(u, .76, .96) * PI * 2) ** 2 : 0 }); st(Cp, -2.6, 2.8, H2 - .7, yell ? { armR: -2.8 } : { ph: u * 90, amp: .09 });
+        if (!yell && u > .12) at(s.gQ, LD, 2.2); if (yell && u < .92){ s.say.visible = true; s.say.position.set(-2.6, 2.75, 2.8); } }
+      else if (k === 7 || k === 8){ const yay = k === 8 && u > .74; den({ face: 1, mm: i => (yay ? { armR: -2.8, armL: i % 2 ? -2.8 : 0 } : {}) }); s.cFake.visible = true; s.fkFake.visible = false; s.fkReal.visible = true; to(FK, 2.6, 2.8, 0, -3.2); to(Cp, -2.6, 2.8, 0, -3.2, yay ? { armR: -2.8 } : {});
+        st(LD, 0, -3.2, 0, k === 7 ? { y: .7, armL: -1.2 + Math.sin(u * 10) * .5, armR: -1.2 - Math.sin(u * 10) * .5, out: .5 } : { y: .7, armR: u > .5 ? -2.9 : -1.3 + Math.sin(u * 12) * .3, armL: u > .5 ? 0 : -.4 }); }
+      else if (k === 9){ env('cell'); const tell = u > .34, wow = u > .64 ? -2.4 : 0; s.cFake.visible = u < .3; if (!tell) wk(Cp, 0, .32, 3.7, .9, 1.2, .5); else to(Cp, 1.2, .5, -1, -.3, { armL: -1 + Math.sin(u * 18) * .5, armR: -1 - Math.sin(u * 18) * .5 });
+        to(Hp, -1.3, .2, 1.2, .5, { armL: wow, armR: wow }); to(A, -.6, -1.1, 1.2, .5, { armL: wow, armR: wow }); }
+      else if (k === 10){ env('solo'); s.sdoor.rotation.y = 0; s.scr.visible = true; const brave = u > .52; to(S[0], -1.5, -1.6, 0, 4, { armR: -.9 }); to(S[1], 1.5, -1.6, 0, 4, { armR: -.9 });
+        pt(S[2], u, [[-7, .3], [2.6, .3], [-7, .3]], { armR: -.9 }); pt(R[0], u, [[2.8, 1.5], [-8, 1.5], [2.8, 1.5]]); pt(R[1], (u + .5) % 1, [[2.8, -.6], [-8, -.6], [2.8, -.6]]);
+        st(Hp, 6.9, 2.3, -H2, kn); st(Cp, 7.5, 3.2, -H2, kn); if (brave){ st(A, 6.6, 3.5, -H2 + .7, { armR: -2.6 }); at(s.nA, A); } else st(A, 6.4, 3.4, -H2, kn); }
+      else if (k === 11){ env('gov'); const lift = ez(sg(u, .36, .46)), got = u > .52, al = u > .6; s.gcase.position.y = 1.6 + lift * 1.3; s.gseal.visible = !got; s.sealK.visible = got; for (const l of s.glas) l.visible = !al || Math.floor(u * 30) % 2 === 0; for (const m of s.galm) m.visible = al && Math.floor(u * 16) % 2 === 0;
+        if (u < .34) pt(AK, sg(u, 0, .34), [[5.4, 3], [2.4, 1.6], [.2, -.5]], { rx: .35 }); else if (u < .66) to(AK, .2, -.5, 0, -1.5, { armR: u > .44 ? -1.4 : 0, armL: u < .46 ? -2 : 0 }); else pt(AK, sg(u, .66, .96), [[.2, -.5], [2.6, 1.8], [6.4, 3.4]]);
+        if (u > .08 && u < .52){ s.nSeal.visible = true; s.nSeal.position.set(-1.5, 1.75, -1.5); } if (u > .08) at(s.nA, AK); }
+      else if (k === 12){ env('solo'); const go = ez(sg(u, .36, .56)), ok = u > .62, mv = ez(sg(u, .64, .8)); s.sdoor.rotation.y = -1.4 * ez(sg(u, .8, .92));
+        const bow = ok ? { armR: 0, rx: .32 } : { armR: -.9 };   /* 許可書を見たら こん棒を下ろして おじぎをする */ to(S[0], LP(-1.2, -2.8, mv), -1.5, 4, 2, bow); to(S[1], LP(1.2, 2.8, mv), -1.5, 4, 2, bow); to(S[2], LP(0, 3.6, mv), LP(-.5, .4, mv), 5, 3, bow);
+        if (u < .36){ s.spap.visible = true; s.sealA.visible = true; st(A, 4.2, 2, -H2, { ...kn, armR: -.9 - Math.abs(Math.sin(u * 26)) * .6 }); at(s.nSeal, A, 1.8); }
+        else { s.perm.visible = true; if (u < .86){ st(A, LP(4.2, 1.6, go), LP(2, .6, go), -H2 - .3, go < 1 ? { ph: u * 40, amp: .7, armL: -1.5 } : { armL: -1.5 }); if (go >= 1){ s.nPerm.visible = true; s.nPerm.position.set(1.6, 2.5, .6); } } else wk(A, .86, 1, 1.6, .6, 0, -2.2, { armL: -1.5 }); }
+        if (u < .84){ to(Hp, 5.4, 2.8, 0, 0); to(Cp, 6.2, 1.8, 0, 0); } else { wk(Hp, .84, 1, 5.4, 2.8, 1.5, .4); wk(Cp, .84, 1, 6.2, 1.8, 2.6, .8); } }
+      else if (k === 13){ env('scell'); if (u < .28) st(G, 0, -.7, 0, { legs: -1.5, rx: .45, armL: -1.2, armR: -1.2, y: -.9 }); else st(G, 0, -.8, 0, { armR: u > .5 ? -1.2 + Math.sin(u * 14) * .4 : 0, armL: u > .62 ? -1.6 : 0 });
+        st(Hp, -.85, .9, PI, kn); st(Cp, .85, .9, PI, kn); st(A, 0, 1.5, PI, kn); }
+      else if (k === 14){ env('scell'); const giv = u > .5; to(G, 0, -.8, .9, -.25, { armL: u > .22 && !giv ? -1.3 : 0 }); to(Hp, .9, -.25, 0, -.8, { armR: giv ? (u > .64 ? -2.6 : -1.3) : u > .34 ? -1.3 : 0 }); s.keyH.visible = giv; st(Cp, -1, .9, PI - .5, giv ? { armL: -2.6, armR: -2.6 } : kn); st(A, -.1, 1.5, PI, giv ? { armR: -2.6 } : kn);
+        if (u > .3){ s.nKey.visible = true; s.nKey.position.set(.5, 2.55, -.4); } }
+      else if (k === 15){ env('museum'); const ends = [[2.6, 1.2], [4, 2], [5.3, 1.1]], from = [[6, 9], [7.2, 9.8], [8.4, 9]];
+        TRIO.forEach((a, i) => { if (u < .42) pt(a, sg(u, .02 + i * .03, .4 + i * .01), [from[i], ends[i]]); else st(a, ends[i][0], ends[i][1], PI + Math.sin(u * 7 + i * 2) * 1.1, i === 1 && u > .7 ? { armR: -2.2 } : {}); }); }
+      else if (k === 16){ env('museum'); let rp = 0;
+        TRIO.forEach((a, i) => { const t = sg(u, .42 + i * .13, .62 + i * .13), x0 = [-1.4, 0, 1.4][i]; if (t > .75 && t < 1) rp = Math.max(rp, (t - .75) * 4); if (t >= 1){ rp = Math.max(rp, 1 - sat((u - .62 - i * .13) / .1)); return; } if (t <= 0){ st(a, x0, -1.5, PI, i === 0 && u > .12 ? { armR: -2.3 } : {}); return; }
+          st(a, LP(x0, x0 * .3, t), -1.5 - 4.2 * t, PI, { y: Math.sin(t * PI) * 1.2 + t * 1.6, armL: -2.8, armR: -2.8, legs: .5, rx: .5 * t }); a.m.group.scale.setScalar(a.m.scale * (1 - .7 * t)); });
+        if (rp > 0){ s.rip.visible = true; const r = .6 + rp * 2.6; s.rip.scale.set(r, r, .06); } else s.rip.visible = false; }
+      else if (k === 17){ env('q4in'); s.petals.forEach((p, i) => { p.position.y = p.userData.y0 + Math.sin(u * 7 + i) * .22; p.rotation.z = u * 3 + i; });
+        TRIO.forEach((a, i) => { const x = [-1.1, 0, 1.1][i]; pt(a, sg(u, 0, .96), [[x, 7.5 + (i % 2) * .8], [x, -24.6 - (i % 2) * .8]], i === 0 && u > .62 ? { armR: -2.2 } : {}); }); }
+      else if (k === 18){ env('gin'); s.leaf[0].rotation.y = s.leaf[1].rotation.y = 0; const wow = u > .56 ? -2.6 : 0, ends = [[-1.4, 1.2], [.2, 2], [1.8, 1.3]];
+        TRIO.forEach((a, i) => { const t = sg(u, .04 + i * .05, .44 + i * .03); if (t <= 0) return; if (t < 1) pt(a, t, [[-9, -.2], [-8.6, 1.6], ends[i]]); else to(a, ends[i][0], ends[i][1], 0, -8, { armL: wow, armR: wow, rx: wow ? -.15 : 0 }); }); }
+      else if (k === 19){ env('gin'); const op = ez(sg(u, .46, .96)), yay = u > .7 ? -2.7 : 0; s.leaf[0].rotation.y = 1.35 * op; s.leaf[1].rotation.y = -1.35 * op; s.glow.visible = true; s.keyH.visible = u < .46;
+        if (u < .3) pt(Hp, sg(u, 0, .3), [[-1.4, 1.2], [.35, -3], [.35, -6.45]], { armR: -1.3 }); else st(Hp, .35, LP(-6.45, -4.6, ez(sg(u, .5, .66))), PI, { armR: u < .46 ? -1.3 + Math.sin(u * 40) * .15 : yay, armL: yay });
+        if (u < .3){ pt(Cp, sg(u, 0, .3), [[.2, 2], [-1.7, -2.6]]); pt(A, sg(u, .02, .3), [[1.8, 1.3], [2, -2.2]]); } else { to(Cp, -1.7, -2.6, 0, -8, { armL: yay, armR: yay }); to(A, 2, -2.2, 0, -8, { armL: yay, armR: yay }); } }
+      else { env('gin'); s.leaf[0].rotation.y = 1.35; s.leaf[1].rotation.y = -1.35; s.sun.visible = true; TRIO.forEach((a, i) => { const x = [-1.3, .1, 1.5][i]; pt(a, sg(u, 0, .97), [[x, 3 + (i % 2)], [x * .8, -36 - (i % 2)]], { armL: -2.7 + Math.sin(u * 30 + i) * .2, armR: -2.7 - Math.sin(u * 30 + i) * .2 }); }); }
+    } };
+  { const tmp = new THREE.Group(); ROSTER.push(roster(VCAST, 5, '映画「毎日一人死ぬ村」　村の人 10人', -LW + .15, 28, Math.PI / 2, v => v.mk(tmp).m)); }   /* cinema_v11: 村の住民一覧 (だれが どうなるかは 書かない)。cinema_v12: 南のかべ (8番スクリーンになった) から 西のかべへ */
   const IDS = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'beast', 'can', 'drone', 'quiz', 'snow', 'survey', 'tower', 'foot', 'shop', 'balance', 'disaster', 'maze', 'city', 'royale', 'rope', 'hotel', 'steel', 'steel1', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio'];
   const DATES = { mansion: '9月26日', stadium: '9月27日', beast: '9月28日', hide: '9月28日', can: '9月29日', quiz: '9月30日', tower: '10月1日', balance: '10月2日', disaster: '10月3日', royale: '10月5日', rope: '10月6日', steel: '10月7日', hall: '10月8日', ship: '10月29日', rail: '11月1日', casino2: '11月3日', tank: '11月5日', quad: '11月9日', sushi: '11月10日', war: '11月15日', metro: '11月18日', trio: '11月29日' };
   const BUILT = {};
@@ -1586,7 +1743,7 @@ window.FIG = FIG;
           sc(17, ['古株の家に、かくし通路があった。そこには、なぞのパソコンが', '画面には、こう出ていた'], 5, 5, .62, { paper: ['パソコンの画面', '#0a2a22', '最近、人口は増えすぎだ。', 'これにより、', '人口減少計画を開始する。'], ink: '#40f0b0' }),
           sc(18, ['そこへ、古株が帰って来た', '村いちばんの古株は、ロボットだったのだ！'], 5, 5, .34),
           sc(19, '何とか難をのがれた、主人公と仲間は…', 5, 5, 0),
-          card(4.4, [['次回に続く', 80], ['毎日一人死ぬ村', 30, '#b8a0d8']], '#000')]; } },    { key: 'prison', live: 1, title: '続 毎日一人死ぬ村刑務所インフィニティ', pl: ['続 毎日一人死ぬ村', '刑務所インフィニティ'], sub: '脱出した囚人は1万年で0名。その刑務所に、仲間が入れられた', tune: 'prison', bg: ['#2c3038', '#07080a'], fg: '#ffb86a', neu: 1,
+          card(4.4, [['次回に続く', 80], ['毎日一人死ぬ村', 30, '#b8a0d8']], '#000')]; } },    { key: 'prison', live: 1, title: '続 毎日一人死ぬ村刑務所インフィニティ', pl: ['続 毎日一人死ぬ村', '刑務所インフィニティ'], sub: '脱出した囚人は1万年で0名。その刑務所に、仲間が入れられた', tune: 'prison', bg: ['#2c3038', '#07080a'], fg: '#ffb86a',
       build(){ const soft = gore === 0, bxo = (g, x, w) => { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x, 14, w, 62); };
         /* 字幕: 1行に入らない文は、まん中に近い「、。）」で 2行に分ける */
         const capDraw = (g, t) => { g.font = '900 30px ' + FONT; if (g.measureText(t).width <= 960){ TX(g, t, 512, 523, 30); return; } let best = -1; for (let i = 0; i < t.length - 1; i++) if ('、。！）'.includes(t[i]) && (best < 0 || Math.abs(i + 1 - t.length / 2) < Math.abs(best + 1 - t.length / 2))) best = i;
@@ -1600,7 +1757,7 @@ window.FIG = FIG;
             band(g, 470, 106, .55); capDraw(g, cap); } });
         /* 設計書の絵 (字幕の上に出す) */
         const blue = g => { g.fillStyle = '#0e2a4a'; g.fillRect(212, 96, 600, 280); g.strokeStyle = '#bfe4ff'; g.lineWidth = 3; g.strokeRect(212, 96, 600, 280); g.fillStyle = '#bfe4ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 24px ' + FONT; g.fillText('刑務所インフィニティ　設計書', 512, 126); g.lineWidth = 4; g.strokeRect(332, 152, 360, 164); g.beginPath(); g.moveTo(452, 152); g.lineTo(452, 316); g.moveTo(572, 152); g.lineTo(572, 316); g.moveTo(332, 234); g.lineTo(452, 234); g.stroke(); g.fillStyle = '#ffd24a'; g.fillRect(482, 310, 60, 12); g.font = '900 22px ' + FONT; g.fillText('正門', 512, 344); g.fillStyle = '#bfe4ff'; g.fillRect(600, 312, 16, 8); g.font = '900 16px ' + FONT; g.fillText('裏門', 608, 340); };
-        return [card(3.6, [['新作', 32, '#ffb86a'], ['続 毎日一人死ぬ村', 60], ['刑務所インフィニティ', 72]], '#000'), card(4, [['何とか難をのがれた、主人公と仲間', 40], ['しかし…', 46, '#ffe14d']], '#000'),
+        return [card(3.6, [['続 毎日一人死ぬ村', 60], ['刑務所インフィニティ', 72]], '#000'), card(4, [['何とか難をのがれた、主人公と仲間', 40], ['しかし…', 46, '#ffe14d']], '#000'),
           sc(0, ['村をぬけ出して、空気が一変した', 'しかしここで、仲間が裁判にかけられてしまう'], .5),
           sc(1, ['裁判が始まった', '裁判官のなぞの判断で、仲間は「' + (soft ? '村連続事件' : '村連続殺人事件') + '」の犯人になってしまった'], .5, { paper: ['判決', '#f4ecd8', (soft ? '村連続事件' : '村連続殺人事件') + 'の犯人', '有罪'], tune: 'sad' }),
           sc(2, ['刑務所から脱出した囚人は、1万年前から今まで 0名だと言う', 'その「刑務所インフィニティ」に、仲間は収監されてしまった'], .5, { tune: 'sad' }),
@@ -1612,7 +1769,7 @@ window.FIG = FIG;
           sc(8, '案内人は、ルールを3つ言った', .22, { paper: ['インフィニティのルール', '#e8e0c8', '1　もめ事を起こさない', '2　セキュリティに逆らわない', '3　絶対に脱獄を企てない'] }),
           sc(9, ['ルールを聞いたあと、主人公は部屋に入った', soft ? 'そこには、なんと あの仲間がいた！　しかも、いちばん重い刑の囚人になっていた' : 'そこには、なんと あの仲間がいた！　しかも、死刑囚になっていた'], .42),
           sc(10, [soft ? '刑が行われる日までに、脱獄しないといけない' : '死刑執行までに、脱獄しないといけない', 'そこで2人は、食堂に行くことにした'], .52),
-          sc(11, ['食堂で、脱獄を企てた。しかし、1人の囚人に聞かれていた', '結局、その囚人も仲間になった'], .58),
+          { ...sc(11, '食堂では、仲間の友達の「モヒカン君」が、いつもクッキーをくれる'), d: 5, u1: 11.3 }, { ...sc(11, ['食堂で、脱獄を企てた。しかし、1人の囚人に聞かれていた', '結局、その囚人も仲間になった'], .58), u0: 11.3 },   /* cinema_v13: はじめの 5秒は モヒカン君 */
           sc(12, ['じつは主人公は、仲間がつかまってから、図書館のデータをハッキングしていた', '（図書館の正式な名前は「政府後光県立図書館」）そして、インフィニティの設計書を見つけていた'], .52, { old: 1, tint: .14, draw: blue, tune: 'mystery' }),
           sc(13, ['1万年で1度しか開いたことのない正門から、ぬけ出す作戦を立てた', '正門の鍵は、案内人が持っている。すきを見て、ぬすまなければならない'], .52),
           sc(14, ['すきを見て、鍵に手をのばした', 'しかし、返り討ちにあってしまった'], .56),
@@ -1626,6 +1783,42 @@ window.FIG = FIG;
           sc(22, ['3つ目は、看守エリア。看守は、この刑務所に 1名だけだ', 'そこは、看守ロボットが休憩や充電をする場所だ'], .45, { area: '3つ目　看守エリア', tune: 'mystery' }),
           sc(23, 'うわさでは、第四のエリアがあるとか、無いとか…', 0, { area: '第四のエリア？', tune: 'mystery' }),
           card(4.4, [['次回に続く', 80], ['続 毎日一人死ぬ村刑務所インフィニティ', 28, '#c8a880']], '#000')]; } },
+    { key: 'gate', live: 1, title: '続 刑務所インフィニティ１万年の数字', pl: ['続 刑務所インフィニティ', '１万年の数字'], sub: '仮面の集団、第四のエリア。1万年開かなかった正門は、開くのか', tune: 'prison', bg: ['#1a2238', '#05060c'], fg: '#ffd24a', neu: 1,
+      build(){ const bxo = (g, x, w) => { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x, 14, w, 62); };
+        const capDraw = (g, t) => { g.font = '900 30px ' + FONT; if (g.measureText(t).width <= 960){ TX(g, t, 512, 523, 30); return; } let best = -1; for (let i = 0; i < t.length - 1; i++) if ('、。！）'.includes(t[i]) && (best < 0 || Math.abs(i + 1 - t.length / 2) < Math.abs(best + 1 - t.length / 2))) best = i;
+          const a = best < 0 ? t : t.slice(0, best + 1).trim(), b = best < 0 ? '' : t.slice(best + 1).trim(); g.font = '900 30px ' + FONT; if (best < 0 || Math.max(g.measureText(a).width, g.measureText(b).width) > 960){ WR(g, t, 512, 523, 30, '#fff', 960); return; } TX(g, a, 512, 503.5, 30); TX(g, b, 512, 542.5, 30); };
+        /* 左上 = 脱出した囚人 (最後の場面で 0名 → 3名)。右上 = 場所の名前 (area)・数える物 (cnt = [名前, 前, 後])・すこし前の話 (old) */
+        const sc = (k, caps, st, x = {}) => ({ d: GT_D[k], clip: 'gate', u0: k, u1: k + .9995, st, xf: 1, tune: x.tune, tint: x.tint, ov(g, q){ const cap = Array.isArray(caps) ? caps[q] : caps, out = x.esc && q;
+            if (x.old){ bxo(g, 758, 250); TX(g, 'すこし前の話', 883, 46, 28, '#ffe0a0'); } else { bxo(g, 16, 306); TX(g, '脱出した囚人', 30, 46, 24, '#ffb86a', 'left'); TX(g, out ? '3名' : '0名', 308, 46, out ? 50 : 42, out ? '#7dff9a' : '#fff', 'right'); }
+            if (x.cnt){ bxo(g, 618, 390); TX(g, x.cnt[0], 632, 46, 24, '#ffe0a0', 'left'); TX(g, x.cnt[q + 1], 994, 46, q ? 46 : 40, q ? '#7dff9a' : '#fff', 'right'); } else if (x.area && !x.old){ bxo(g, 648, 360); TX(g, x.area, 828, 46, 26, '#cfe8ff'); }
+            if (x.draw && q >= 1) x.draw(g);
+            band(g, 470, 106, .55); capDraw(g, cap); } });
+        /* 案内人が言った「花の絵」(字幕の上に 小さく出す) */
+        const flower = g => { g.fillStyle = '#c8a040'; g.fillRect(808, 96, 176, 216); g.fillStyle = '#bfe6ff'; g.fillRect(820, 108, 152, 192); g.fillStyle = '#7ac86a'; g.fillRect(820, 262, 152, 38); g.strokeStyle = '#2e8a3a'; g.lineWidth = 7; g.beginPath(); g.moveTo(896, 190); g.lineTo(896, 292); g.stroke(); g.fillStyle = '#ff6a9a'; for (let i = 0; i < 8; i++){ const a = i * Math.PI / 4; g.beginPath(); g.ellipse(896 + Math.cos(a) * 32, 186 + Math.sin(a) * 32, 22, 14, a, 0, 7); g.fill(); } g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(896, 186, 19, 0, 7); g.fill(); };
+        const M = { tune: 'mystery' }, D = '仮面の集団の集会';
+        return [card(3.6, [['新作', 32, '#ffd24a'], ['続 刑務所インフィニティ', 60], ['１万年の数字', 76]], '#000'), card(4.2, [['うわさでは、第四のエリアがあるとか、無いとか', 36], ['3人は、それを確かめることにした', 42, '#ffe14d']], '#000'),
+          sc(0, ['第四のエリアを確かめようと、食堂に行った', 'するとなんと、なぞの仮面の集団が作られていた！'], .5),
+          sc(1, ['仮面の集団なら、何か知っているかもしれない', '主人公の最初の仲間「ソラ」が、確かめることになった'], .5),
+          sc(2, ['ソラは、にせ物の仮面を作った', 'これをかぶって、仮面の集団にまぎれこむ'], .58),
+          sc(3, ['食堂のうらの倉庫で、仮面の集団の集会が始まった', 'しかし、点呼を取られてしまう'], .46, { area: D }),
+          sc(4, ['点呼で、ソラのほかにも もう1人、にせ物だったことが分かった', '結局、本物の仮面をかぶせられた'], .5, { area: D }),
+          sc(5, ['そこでソラは、モヒカン君がいないことを思い出した', 'モヒカン君は、モヒカンの友達。食堂でいつもクッキーをくれる。今は、仮面の集団の1人だ'], .4, { old: 1, tint: .14, ...M }),
+          sc(6, ['次は、ソラの番だ', 'ソラは、とっさに答えた。「モヒカンだ！」'], .46, { area: D }),
+          sc(7, ['点呼が終わり、リーダーが説明を始めた', 'リーダー「第四のエリアがあると言ううわさは、本当にあるのか？　それを証明する」'], .4, { area: D }),
+          sc(8, ['リーダー「第四のエリアのことを知っているのは、案内人だけらしい」', 'リーダー「案内人を人質に取って、この刑務所から脱出するぞ」'], .5, { area: D }),
+          sc(9, ['ソラは部屋にもどって、主人公たちに このことを話した', '案内人に聞けば、第四のエリアのことが分かる'], .5),
+          sc(10, ['しかし、案内人がいる独居房エリアは、セキュリティの見張りが激しい', 'ところが、刑務所で仲間になった囚人「カイ」は、見張りなんて へっちゃららしい'], .52, { area: '独居房エリア' }),
+          sc(11, ['じつはカイは、政府から とても大事な物をぬすんで、インフィニティに入れられた', 'ぬすんだのは「政府大印」。国に1つだけの判子で、押した紙は どんな命令でも本物になる'], .5, { old: 1, tint: .14, ...M }),
+          sc(12, ['カイは、くつの底にかくしていた政府大印を、紙に押した', '「面会許可書」を見せると、セキュリティは道を開けた'], .45, { area: '独居房エリア' }),
+          sc(13, ['何とか聞き出した。案内人は、こう言った', '案内人「美術館の花の絵に飛びこむと、第四のエリアに行ける」'], .45, { area: '独居房の中', draw: flower, ...M }),
+          sc(14, ['案内人は、正門の鍵も貸してくれた', '1万年で1度しか開いたことのない、あの正門の鍵だ'], .5, { area: '独居房の中', ...M }),
+          sc(15, ['3人は、美術館に来た', 'めちゃくちゃ たくさんの絵がある'], .5, { area: '美術館', ...M }),
+          sc(16, ['その中で いちばん大きな、花の絵', '3人は、絵に飛びこんだ'], .4, { area: '美術館', ...M }),
+          sc(17, ['絵の中は、第四のエリアだった', '少し行くと、そこは「インフィニティの出口」になっていた'], .55, { area: '第四のエリア', ...M }),
+          sc(18, ['しかし、出口の先に続いていたのは…', 'あの正門だった！'], .45),
+          sc(19, ['主人公は、案内人に借りた鍵をさした', '1万年に1度きりしか開かなかった正門が、開いていく'], .46, { cnt: ['正門が開いた回数', '1回', '2回'], tune: 'history' }),
+          sc(20, ['1万年、0名のままだった数字', 'その数字が、ついに更新される！'], .45, { esc: 1, tune: 'history' }),
+          { ...card(4.4, [['脱出した囚人', 40, '#ffb86a'], ['0名 → 3名', 100, '#7dff9a']], '#000'), tune: 'history' }, { ...card(4.4, [['おわり', 80], ['続 刑務所インフィニティ１万年の数字', 28, '#c8a880']], '#000'), tune: 'history' }]; } },
   ];
   for (const f of FILMS){ f.segs = f.build(); f.total = f.segs.reduce((s, q) => s + q.d, 0); }
   /* 映画の t 秒目の絵を作る */

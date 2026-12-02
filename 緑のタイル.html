@@ -389,7 +389,7 @@ function personalize(o){
 const XGEO = {}; // 新しい髪形・帽子の形
 function xg(k, f){ return XGEO[k] || (XGEO[k] = f()); }
 function makePerson(o){
-  const mats = [], L = personalize(o); if (L.hair === 'mohawk' || L.hair === 'curly' || L.hair === 'afro') L.hair = 'short';   /* hair_ban (2026-12-02 弟君「モヒカンやめて パーマも絶対」。アフロも): この3つの髪形は どこから指定されても ふつうの短い髪にする */
+  const mats = [], L = personalize(o); if (!L.hairOK && (L.hair === 'mohawk' || L.hair === 'curly')) L.hair = 'short';   /* hair_ban (2026-12-02 弟君「モヒカンやめて パーマも絶対」): この2つの髪形は どこから指定されても ふつうの短い髪にする。例外は 映画のモヒカン君だけ (hairOK。同じ日 本人「モヒカン君の髪型はモヒカンでOK」)。アフロは 使ってよい (同じ日 本人「アフロは戻して」) */
   const M = (c, extra = {}) => { const m = std({ color: c, roughness: .85, ...extra }); mats.push(m); return m; };
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
   const mSkin = M(o.skin), mPants = M(o.pants), mHair = M(L.dye ?? o.hair), mShoe = M(0x222222);
@@ -666,7 +666,7 @@ const HSTY = {
   oneEye: { m: M0, b: [[.16, .45, .5, .226, .262, .244, 0, 0, 0]], t: [[0, -.12, -.085, .06, 0, .2, .26, .075]] },
   pixie: { m: [.012, -.016, -.25, .224, .254, .24], b: [[.08, -.3, -.18, .226, .26, .242, 0, 0, 0]], t: [[-.097, -.02, 0, 0, 0, .035, .1, .12], [.097, -.02, 0, 0, 0, .035, .1, .12]], hat: 1 },
   permL: { m: [.016, -.008, -.42, .24, .268, .254], b: [[0, 0, 0, .24, .27, .254, 0, 0, 0]], t: [[-.11, -.07, -.02, 0, 0, .09, .2, .15], [.11, -.07, -.02, 0, 0, .09, .2, .15], [0, -.1, -.08, 0, 0, .24, .26, .12]] } };
-const STY_M = [['short', 'side', 'buzz', 'mush', 'spiky', 'center'], ['short', 'side', 'center', 'mush', 'spiky', 'buzz', 'back'], ['short', 'side', 'center', 'mush', 'spiky', 'back', 'buzz', 'lowPony', 'long'], ['short', 'side', 'back', 'buzz', 'center', 'short', 'side', 'mush'], ['short', 'side', 'back', 'buzz', 'bald', 'thin', 'bald', 'center']],
+const STY_M = [['short', 'side', 'buzz', 'mush', 'spiky', 'center'], ['short', 'side', 'center', 'mush', 'spiky', 'buzz', 'back'], ['short', 'side', 'center', 'mush', 'spiky', 'back', 'afro', 'buzz', 'lowPony', 'long'], ['short', 'side', 'back', 'buzz', 'center', 'afro', 'short', 'side', 'mush'], ['short', 'side', 'back', 'buzz', 'bald', 'thin', 'bald', 'center']],
   STY_F = [['bob', 'twin', 'pony', 'braid', 'pixie', 'long', 'bun', 'mush', 'sidePony'], ['bob', 'long', 'pony', 'twin', 'braid', 'medium', 'pixie', 'sidePony', 'oneEye', 'longS'], ['long', 'longS', 'bob', 'pony', 'medium', 'bun', 'pixie', 'permL', 'oneEye', 'sidePony', 'braid'], ['bob', 'medium', 'pony', 'permL', 'bun', 'pixie', 'longS', 'side'], ['bun', 'bob', 'permL', 'pixie', 'medium', 'side', 'short']];
 /* 見た目を 1人分 引く。age: 0 子ども 1 十代 2 若い大人 3 中年 4 お年寄り */
 const usedLook = new Set();
