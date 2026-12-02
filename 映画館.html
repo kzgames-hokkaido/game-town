@@ -98,12 +98,11 @@ a.sub{text-align:center;text-decoration:none}
 
 <div class="screen on" id="title"><div class="panel">
   <h1><small>ゲームの街</small>映画館</h1>
-  <p>ゲームの街の<b>ゲームについての映画</b>と、<b>新作の映画</b>を上映している映画館。広いロビーに、<b>1番〜9番のスクリーン</b>の入口がならんでいる（1つずつ別の部屋）。入口の<b>ポスター</b>の前か、スクリーンの部屋の中で映画をえらぶと、その部屋の客席にすわって見られる。映画は<b>9本</b>で、<b>ぜんぶ無料</b>。見るのをやめる時は、<kbd>E</kbd> を<b>長おし</b>する。</p>
+  <p>ゲームの街の<b>ゲームについての映画</b>と、<b>新作の映画</b>を上映している映画館。広いロビーに、<b>1番〜9番のスクリーン</b>（8番・9番は準備中）の入口がならんでいる（1つずつ別の部屋）。入口の<b>ポスター</b>の前か、スクリーンの部屋の中で映画をえらぶと、その部屋の客席にすわって見られる。映画は<b>7本</b>で、<b>ぜんぶ無料</b>。見るのをやめる時は、<kbd>E</kbd> を<b>長おし</b>する。</p>
   <ul class="films" id="filmList"></ul>
   <p style="font-size:13px">映画の中では、人が<b>たおれる・落ちる</b>場面が出る。とちゅうでやめられる。</p>
   <p style="margin:8px 0 0;font-weight:800;font-size:14px">こわい表現（映画「24の逃走所」で、かまれた時。映画「毎日一人死ぬ村」の言葉）</p>
   <div class="pick" id="pickGore"></div>
-  <p style="font-size:13px;margin:6px 0" id="recInfo"></p>
   <p style="font-size:13px;margin:6px 0">ロビーの売店で、<b>ポップコーン</b>が<b>無料</b>でもらえる。<kbd>Q</kbd> で1つぶずつ食べられる（映画を見ながらでも食べられる）。</p>
   <div class="vol">音の大きさ　<input type="range" id="volIn" min="0" max="100" value="50"> <span id="volTx">50</span></div>
   <div class="keys"><b>キーボード</b>：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>：歩く　<kbd>シフト</kbd>：走る　マウス：見回す　<kbd>E</kbd>：映画をえらぶ／ポップコーンをもらう／街へもどる　<kbd>E</kbd> を長おし：映画を見るのをやめる　<kbd>Q</kbd>：ポップコーンを1つぶ食べる</div>
@@ -129,7 +128,9 @@ const $ = id => document.getElementById(id);
 const R = (a, b) => a + (b - a) * Math.random();
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const pick = a => a[(Math.random() * a.length) | 0];
-/* cinema_v13 (2026-12-02 弟君「続 毎日一人死ぬ村インフィニティ刑務所の続き」): 9本目の映画「続 刑務所インフィニティ１万年の数字」(CLIPS.gate・21場面)。ロビーを 西へ 14m のばして (西のかべは -LW)、北のかべの 西のはしに 9番スクリーンの部屋を足した。
+/* cinema_v14 (2026-12-02 弟君「新しい映画の前に 生き残る方法と さよならの記録と 敵たちの図鑑を消して」): 映画 3本を消して、のこりを 前へつめた (1番 予告編・2番 街ができるまで・3番 24の逃走所・4番 毎日一人死ぬ村・5番 続 毎日一人死ぬ村刑務所インフィニティ・6番 続 刑務所インフィニティ１万年の数字)。
+   7番に 新しい映画「続 １万年の数字プロドクター試験」(CLIPS.exam・23場面)。8番・9番スクリーンは 準備中 (ポスターも「準備中」)。
+   cinema_v13 (2026-12-02 弟君「続 毎日一人死ぬ村インフィニティ刑務所の続き」): 9本目の映画「続 刑務所インフィニティ１万年の数字」(CLIPS.gate・21場面)。ロビーを 西へ 14m のばして (西のかべは -LW)、北のかべの 西のはしに 9番スクリーンの部屋を足した。
    西のかべの 一覧 2つは 新しい西のかべへ。前の映画 (CLIPS.prison) の食堂の場面に モヒカン君を足した (この人だけ モヒカン。look に hairOK)。
    cinema_v12 (2026-12-01 弟君「新しい映画（毎日一人死ぬ村の続編）」): 8本目の映画「続 毎日一人死ぬ村刑務所インフィニティ」(CLIPS.prison・24場面)。8番スクリーンの部屋を 南のかべの 東よりに足した (HALLS は 北4・南4)。
    そこにあった 街への出口は 東のかべへ (EXITZ)、村の人の一覧は 西のかべへ動かした。
@@ -1453,7 +1454,7 @@ window.FIG = FIG;
         label(Gu, '充電中', -2.2, 3.15, -3.72, 1.6, .45, '#40f080', '#15151a'); bx(Gu, 4, .45, -1.5, 2.2, .9, 1, 0x5a4030); bx(Gu, 4, .23, -2.35, .6, .46, .6, 0x3a3a44); cy(Gu, 4.6, .97, -1.4, .06, .12, 0xf4f4f0); bx(Gu, 6.9, 1.1, 1.5, .1, 2.2, 1.4, 0x3a2a1a); }
       /* ---- 第四のエリア？ ---- */
       { const Q4 = s.E.q4 = grp(g); bx(Q4, 0, -.05, 0, 30, .1, 30, 0x0a0a0e); bx(Q4, 0, 4, -8, 30, 8, .3, 0x0c0c12); bx(Q4, 0, 2.4, -7.8, 3.4, 4.8, .1, 0x18181f); bx(Q4, 0, 2.4, -7.72, .06, 4.8, .04, 0x5a4a8a, 1); for (const sd of [-1, 1]) bx(Q4, sd * 1.76, 2.4, -7.72, .12, 4.9, .06, 0x5a4a8a, 1); bx(Q4, 0, 4.86, -7.72, 3.64, .12, .06, 0x5a4a8a, 1); s.q4 = label(Q4, '？', 0, 2.6, -7.6, 1.6, 1.6, '#c8a0ff'); s.fx.push(s.q4); }
-      s.kit = { uni, big, room, bars, A };   /* cinema_v13: 続きの映画 (CLIPS.gate) が 同じ道具で 場所と人を足す */
+      s.kit = { uni, big, room, bars, A, cookie };   /* cinema_v13: 続きの映画 (CLIPS.gate) が 同じ道具で 場所と人を足す */
       return s; },
     anim(s, U){ const k = Math.min(PRI_N - 1, Math.floor(U)), u = sat(U - k), PI = Math.PI, H2 = PI / 2, c = s.c, { H, C, Hp, Cp, A, B, G, J, P0, P1, T, W, ONI } = c, S = [c.S0, c.S1, c.S2], X = [c.X0, c.X1, c.X2, c.X3, c.X4, c.X5], R = [c.R0, c.R1, c.R2];
       for (const a of s.all) a.m.group.visible = false; for (const e in s.E) s.E[e].visible = false; for (const m of s.fx) m.visible = false; for (const e of s.rEyes) e.visible = k === 19 && (u < .72 || Math.floor(u * 40) % 2 === 0); ONI.m.light.intensity = 5; s.bagH.visible = k === 3 && u < .4;
@@ -1669,6 +1670,142 @@ window.FIG = FIG;
         if (u < .3){ pt(Cp, sg(u, 0, .3), [[.2, 2], [-1.7, -2.6]]); pt(A, sg(u, .02, .3), [[1.8, 1.3], [2, -2.2]]); } else { to(Cp, -1.7, -2.6, 0, -8, { armL: yay, armR: yay }); to(A, 2, -2.2, 0, -8, { armL: yay, armR: yay }); } }
       else { env('gin'); s.leaf[0].rotation.y = 1.35; s.leaf[1].rotation.y = -1.35; s.sun.visible = true; TRIO.forEach((a, i) => { const x = [-1.3, .1, 1.5][i]; pt(a, sg(u, 0, .97), [[x, 3 + (i % 2)], [x * .8, -36 - (i % 2)]], { armL: -2.7 + Math.sin(u * 30 + i) * .2, armR: -2.7 - Math.sin(u * 30 + i) * .2 }); }); }
     } };
+  /* ===== 映画「続 １万年の数字プロドクター試験」(cinema_v14。2026-12-02 弟君が話してくれた すじ書きのとおり。題名は Claude が 今までの付け方に合わせて付けた) =====
+     「続 刑務所インフィニティ１万年の数字」の続き。23場面 (EX_D 秒)。人と道具は CLIPS.prison.build の物を使い (主人公 H・Hp、ソラ C・Cp、カイ A、モヒカン君 MO、ロボット R0、警察 P0)、足りない物だけ ここで足す。
+     足した場所 (s.E): 刑務所の島 isle (正門の外。まわりは海・橋は1本)・海 sea・最初の村 vil (金持ちの家に バリア)・ロウタイシイ街 city・バー bar・プロドクター本施設の中 hall・その外 plaza。
+     足した人: ふだんの服のカイ KN・赤ベストの村人 RV と 金持ち RICH (どちらも「毎日一人死ぬ村」の VCAST と同じ形)・黄色のレインコートの子供 KID・試験官 EX・町の人や受験者 N0〜N11 (N0〜N5 は 詐欺師で、一次試験で 出て行く方)。
+     お金の束 s.bun…: 金持ち → 主人公とソラ → 子供と警察 → カイが取り返す。人を食らう生物 s.cr は、こわい表現「なし」の時は 背びれだけ (頭は出さない)。
+     自分で決めた所: 子供は「受験の受付」と言って だます・カイは バーで 2人の後ろを通って 取り返す・最後は「次回に続く」 */
+  const EX_D = [10, 8, 8, 9, 10, 9, 9, 9, 10, 10, 8, 9, 7, 9, 8, 10, 8, 9, 9, 8, 9, 10, 9], EX_N = EX_D.length;
+  const P_SEA = { sky: 0x9ac8e8, fog: [70, 240], amb: 1.3 }, P_BAR = { sky: 0x0a0806, fog: [30, 80], amb: 1.15 };
+  const EX_ENV = [
+    { ...P_SEA, cam: [-8, 5, 15, -8, 2, -8], c2: [.56, 1, 7.5, 2.8, 4.5, 2.6, 1.2, -4.4] }, { ...P_SEA, cam: [-8, 3, 18.5, -7, 1, 9.5] }, { ...P_SEA, cam: [-1, 4.2, 14, -1, .8, 0] },
+    { ...P_SEA, cam: [1, 4.6, 13, 1.5, .6, 0] }, { ...P_SEA, cam: [-3.5, 3.6, 11.5, -4.5, .9, .6] }, { ...P_SEA, cam: [2.6, 2.6, 7.5, 3, 1.1, 0], c2: [.55, 1, -2, 4.4, 14, 5, 1, -2] },
+    { ...DAY, cam: [-5, 3.4, 14, -4.5, 1.4, 1], c2: [.56, 1, 2, 4.2, 16, 7, 2.2, -4] }, { ...DAY, cam: [3, 3.2, 12.5, 6, 2, -3.5] }, { ...DAY, cam: [.3, 2.3, 7.6, .3, 1, 2.4] },
+    { ...DAY, cam: [.5, 2.5, 8.4, .5, 1.3, 2.4] }, { ...DAY, cam: [0, 4.2, 17, 0, 3.2, 0] }, { ...DAY, cam: [0, 3.4, 13.5, 0, 1.6, 0] },
+    { ...DAY, cam: [1, 3.2, 13, 1, 1.6, 0] }, { ...P_BAR, cam: [2.2, 2.6, 7.8, 2.4, 1.2, .6] }, { ...DAY, cam: [10.8, 2.8, 10.5, 11.2, 1.4, 1.5] },
+    { ...P_BAR, cam: [.4, 3.2, 9.6, .2, 1.2, -.6] }, { ...INS, cam: [0, 4.8, 13, 0, 2.2, -3] }, { ...INS, cam: [0, 3.6, 9.5, 0, 2.2, -4.5] },
+    { ...INS, cam: [0, 4.8, 13, 1, 2, -2] }, { ...DAY, cam: [0, 2.8, 9.5, 0, 1.4, 1.5] }, { ...DAY, cam: [1.6, 2.6, 9, 0, 1.5, 0] },
+    { ...DAY, cam: [0, 3.2, 13.5, 0, 1.3, 1.5], c2: [.5, 1, 3.4, 1.9, 6.2, 3.75, 1.1, 1.5] }, { ...DAY, amb: 1, cam: [0, 2.8, 9, 0, 1.8, -3.5] } ];
+  CLIPS.exam = { n: 'プロドクター試験', dyn: U => { const k = Math.min(EX_N - 1, Math.floor(U)), e = EX_ENV[k], u = U - k; return e.c2 && u > e.c2[0] && u < e.c2[1] ? { ...e, cam: e.c2.slice(2) } : e; },
+    build(g){ const s = CLIPS.prison.build(g), c = s.c, { big, room, A, cookie } = s.kit, HP = Math.PI / 2; s.bun = [];
+      /* ---- 人 ---- */
+      A('KN', actor(g, 0x2e9a4a, 0x3a3a42, { skin: 0xd9a47f, hair: 0x8a5a2a, look: { hair: 'spiky' } })); A('RV', VCAST.find(v => v.key === 'S').mk(g)); A('RICH', VCAST.find(v => v.key === 'R').mk(g));
+      { const a = A('KID', actor(g, 0xf2c81e, 0xf2c81e, { skin: 0xf2cdb0, scale: .74, look: { hat: 'beanie', hatColor: 0xf2c81e } })); cy(a.m.group, 0, 1, 0, .23, .46, 0xf2c81e); }   /* 黄色のレインコートの子供 */
+      { const a = A('EX', actor(g, 0xf4f4f4, 0x2a2a3a, { skin: 0xd9a47f, hair: 0x2a2a2a, scale: 1.16, look: { hair: 'slick', glasses: true } })); bx(a.m.group, 0, .98, -.01, .42, .56, .27, 0xf4f4f4); bx(a.m.group, 0, 1.3, .135, .05, .3, .02, 0xc02020); }   /* 試験官 (白い長い上着) */
+      { const NS = [0x8e44ad, 0xc0392b, 0x2c3e50, 0x7f8c8d, 0x16a085, 0xd35400, 0x2980b9, 0x27ae60, 0xe84393, 0xf39c12, 0x34495e, 0x6c5ce7], NL = [{ glasses: true }, { hat: 'cap', hatColor: 0x222222 }, { hair: 'slick' }, { hat: 'beanie', hatColor: 0x34495e }, { hair: 'buzz', glasses: true }, { hair: 'long' }, { hair: 'bob' }, { hair: 'short' }, { hair: 'pony' }, { hair: 'spiky' }, { hat: 'cap', hatColor: 0x1e5aa8 }, { hair: 'bun' }];
+        for (let i = 0; i < 12; i++) A('N' + i, actor(g, NS[i], [0x2c3e50, 0x3a3a42, 0x4e342e][i % 3], { skin: SKIN[i % 4], hair: HAIRS[i % HAIRS.length], scale: .95 + (i % 4) * .04, look: NL[i] })); }
+      /* ---- お金の束 (手に持つ) ---- */
+      const bun = par => { const q = grp(par, 0, -.62, .08); bx(q, 0, 0, 0, .24, .13, .14, 0x7ab87a); bx(q, 0, 0, 0, .07, .135, .145, 0xf4f4f0); s.bun.push(q); return q; };
+      s.bunH = bun(c.H.m.armL); s.bunC = bun(c.C.m.armL); s.bunR1 = bun(c.RICH.m.armL); s.bunR2 = bun(c.RICH.m.armR); s.bunK = bun(c.KID.m.armR); s.bunP = bun(c.P0.m.armL); s.bunA1 = bun(c.KN.m.armL); s.bunA2 = bun(c.KN.m.armR);
+      /* ---- 札 ---- */
+      const lab = (t, w, h, col, bg) => { const m = label(g, t, 0, 0, 0, w, h, col, bg); s.fx.push(m); return m; }, bigf = (t, w, h, col, bg) => { const m = big(g, t, 0, 0, 0, w, h, col, bg); s.fx.push(m); return m; };
+      s.xEx = lab('！', .6, .6, '#ff5040'); s.xQ = [lab('？', .6, .6, '#ffe14d'), lab('？', .6, .6, '#ffe14d')]; s.zz2 = lab('Zzz', .9, .45, '#cfe8ff'); s.pol = lab('警察', .8, .36, '#fff', '#1e2a4a'); s.pin = lab('暗証番号？', 1.5, .36, '#fff', '#c02020');
+      s.sag = [0, 1, 2, 3, 4, 5].map(() => lab('詐欺師', .9, .34, '#fff', '#8a1a5a')); s.kpap = bigf('受験の受付は こちら', 2.2, .36, '#2a2018', '#f4ecd8'); s.pass = bigf('合格', 1.5, .8, '#fff', '#c02020');
+      s.say2 = [bigf('「大量虐殺なんて無理だ！」', 3.4, .5, '#fff', '#1e3a6a'), bigf('「そんなこと、できるわけがない！」', 4, .5, '#fff', '#1e3a6a')];
+      /* ---- 船 2そう と 人を食らう生物 (場所をまたいで使うので 根に付ける) ---- */
+      s.boatH = grp(g); bx(s.boatH, 0, .25, 0, 4.2, .5, 1.6, 0xf4f4f0); bx(s.boatH, 2.3, .3, 0, .6, .4, 1.1, 0xf4f4f0); bx(s.boatH, 0, .08, 0, 4.3, .12, 1.7, 0xc02020); bx(s.boatH, -1.1, .95, 0, 1.3, .9, 1.2, 0x2a6ad8); bx(s.boatH, -1.1, 1.05, .61, .9, .4, .02, 0xbfe6ff, 1);
+      s.ring = cy(s.boatH, 0, .02, 0, 3.2, .05, 0x40f0ff, .5); cy(s.boatH, 1.2, 1.1, 0, .04, 1.2, 0x8a9098); sp(s.boatH, 1.2, 1.75, 0, .13, 0x40f0ff, 1);   /* 主人公の船 (特殊: まわりの光の輪で 生物をよせつけない) */
+      s.boatM = grp(g); bx(s.boatM, 0, .15, 0, 1.9, .3, 1.1, 0xf07a1a); for (const dz of [-.55, .55]) cy(s.boatM, 0, .32, dz, .1, 1.9, 0xf8a040).rotation.z = HP;   /* モヒカン君の 緊急ボート */
+      s.cr = grp(g); ms(s.cr, US, 0, 0, 0, 6, 1.8, 2.4, 0x16332e); co(s.cr, -.6, 1.5, 0, .5, 1.6, 0x10241f); s.crH = grp(s.cr, 2.6, .1, 0);
+      s.jawU = grp(s.crH, 0, .15, 0); bx(s.jawU, 1.2, .3, 0, 2.6, .6, 2, 0x16332e); for (let i = 0; i < 6; i++) for (const dz of [-.8, .8]) co(s.jawU, .3 + i * .4, -.15, dz, .1, .35, 0xf4f4f0).rotation.x = Math.PI; for (const dz of [-.75, .75]) sp(s.jawU, .5, .65, dz, .16, 0xffe14d, 1);
+      s.jawL = grp(s.crH, 0, -.15, 0); bx(s.jawL, 1.1, -.25, 0, 2.4, .5, 1.9, 0x1d4038); for (let i = 0; i < 6; i++) for (const dz of [-.8, .8]) co(s.jawL, .3 + i * .4, .15, dz, .1, .35, 0xf4f4f0);
+      s.spl = []; for (let i = 0; i < 10; i++) s.spl.push(sp(g, 0, 0, 0, .22, 0xf4fbff, 1)); s.rip2 = cy(g, 0, -.22, 0, 1, .02, 0xbfe6ff, .5); s.cookF = cookie(grp(g)); s.fx.push(s.boatH, s.boatM, s.cr, s.rip2, s.cookF, ...s.spl);
+      /* ---- 刑務所の島 (正門の外。まわりは海・右へ 橋が1本・橋の入口で ロボット看守が居眠り・手前の岸に 船) ---- */
+      { const I = s.E.isle = grp(g); bx(I, 0, -.3, -20, 400, .1, 300, 0x1e6a9a); bx(I, -14, -.1, -6, 34, .4, 30, 0x6e6e66); bx(I, -14, 6, -19, 34, 12, 2, 0x4a4c55); bx(I, -14, 12.2, -19, 35, .5, 2.6, 0x2a2c32); bx(I, -16, 4, -17.9, 7, 8, .3, 0x2a2420); bx(I, -16, 4, -17.72, .12, 8, .06, 0x8a7a50); big(I, '正門', -16, 9, -17.8, 2.4, 1, '#ffd24a', '#15151a'); big(I, '刑務所インフィニティ', -9, 10.6, -17.9, 11, 1.2, '#fff', '#15151a');
+        bx(I, 23, .15, -4, 40, .3, 3, 0x8a8478); for (let x = 4; x <= 42; x += 2) for (const dz of [-1.4, 1.4]) bx(I, x, .75, -4 + dz, .12, 1, .12, 0x55575e); for (const dz of [-1.4, 1.4]) bx(I, 23, 1.25, -4 + dz, 40, .1, .1, 0x55575e);
+        bx(I, 1, 1.2, -6.9, 2.2, 2.4, 1.6, 0x3a4a6a); bx(I, 1, 2.46, -6.9, 2.5, .12, 1.9, 0x2a3650); bx(I, 2.4, .22, -4.4, .5, .44, .5, 0x3a3a44); big(I, '橋（出口は ここだけ）', 12, 2.4, -2.5, 5, .6, '#fff', '#1e2a4a');
+        for (const [x, z, r] of [[-5.5, 8.6, 1.3], [-13, 8.9, 1.6], [-15.4, 8.2, 1], [-3.8, 9.3, .8]]) sp(I, x, .2, z, r, 0x55575e); }
+      /* ---- 海 (波の線 s.wav が 左へ流れる = 船が 右へ進んで見える)。遠くに 刑務所の島 s.isl0、場面5の後半だけ 最初の村の島 s.isl1 ---- */
+      { const Se = s.E.sea = grp(g); bx(Se, 0, -.3, 0, 400, .1, 300, 0x1e6a9a); s.wav = []; for (let i = 0; i < 26; i++){ const w = bx(Se, 0, -.24, -14 + rr(i + 9) * 26, 1.6 + rr(i + 4) * 2, .02, .14, 0xbfe6ff, 1); w.userData.x0 = i * 5 + rr(i) * 3; s.wav.push(w); }
+        s.isl0 = grp(Se, -46, 0, -44); bx(s.isl0, 0, 1, 0, 30, 2, 12, 0x6e6e66); bx(s.isl0, 0, 7, 0, 26, 12, 4, 0x4a4c55);
+        s.isl1 = grp(Se, 34, 0, -26); sp(s.isl1, 0, -5, 0, 13, 0x6aa85a); sp(s.isl1, 11, -6, 3, 10, 0x5a9a4a); for (const [x, col] of [[-4, 0xd8c8a0], [1, 0xf4f4f0], [5, 0xc8d8c0]]){ bx(s.isl1, x, 7.6 - Math.abs(x) * .22, 5, 2, 1.6, 2, col); co(s.isl1, x, 9.1 - Math.abs(x) * .22, 5, 1.6, 1.2, 0x8a4a2a); } }
+      /* ---- 最初の村 (金持ちの家 = 白い家に バリア s.dome。暗証番号の機械 s.pad) ---- */
+      { const V = s.E.vil = grp(g); bx(V, 0, -.05, 0, 100, .1, 70, 0x6aa85a); bx(V, 0, -.02, 3, 100, .06, 2.6, 0xc8b890);
+        const house = (x, z, w, col, roof, h = 2.6) => { bx(V, x, h / 2, z, w, h, 3.2, col); co(V, x, h + .8, z, w * .78, 1.6, roof); bx(V, x, .95, z + 1.62, .9, 1.9, .06, 0x5a3a20); };
+        house(-15, -4, 4, 0xd8c8a0, 0x8a4a2a); house(-9, -6.5, 3.6, 0xc8d8c0, 0x4a6a8a); house(-3, -5, 4, 0xe8d0b0, 0x7a3a2a); house(19, -6, 4, 0xd8c8a0, 0x8a4a2a); house(8, -5, 5.4, 0xf4f4f0, 0x1e2a5a, 3.4); bx(V, 8, 3.5, -3.36, 5.6, .14, .1, 0xc8a040);
+        s.dome = ms(V, US, 8, 0, -5, 11.5, 10.5, 9, 0x40d8ff, .28); bx(V, 2.6, .7, .4, .26, 1.4, .26, 0x55575e); s.pad = bx(V, 2.6, 1.25, .54, .22, .3, .02, 0xff3030, 1);
+        s.lap = grp(V, .3, 0, 3.15); bx(s.lap, 0, .03, 0, .56, .04, .38, 0x2a2a30); bx(s.lap, 0, .22, -.2, .56, .38, .03, 0x2a2a30).rotation.x = -.25; bx(s.lap, 0, .22, -.18, .5, .32, .02, 0x40f0b0, 1).rotation.x = -.25; s.fx.push(s.lap);
+        for (const [x, z] of [[-19, 1], [-12, -1.5], [-6, -9.5], [14, -9.5], [23, -1], [-22, -8]]){ cy(V, x, .9, z, .18, 1.8, 0x6a4a2e); sp(V, x, 2.5, z, 1.1, 0x3a8a4a); } }
+      /* ---- ロウタイシイ街 (世界一 詐欺の多い街) ---- */
+      { const Ci = s.E.city = grp(g); bx(Ci, 0, -.08, 0, 110, .1, 60, 0x9a9c9e); bx(Ci, 0, -.04, 5, 110, .1, 5, 0x44474c); for (let i = 0; i < 14; i++) bx(Ci, -45 + i * 7, -.02, 5, 2.6, .1, .18, 0xf0f0f0);
+        for (let i = 0; i < 11; i++){ const x = -42 + i * 8.4, w = 6 + rr(i) * 1.8, h = 6 + rr(i + 3) * 8; bx(Ci, x, h / 2, -7, w, h, 5, [0xb8a890, 0x8a9aa8, 0xc8b8a0, 0x9a8a80, 0xa89ab8][i % 5]); for (let r = 0; r < Math.floor(h / 1.7) - 2; r++) for (const dx of [-1.6, 0, 1.6]) bx(Ci, x + dx, 4.4 + r * 1.7, -4.48, .9, .9, .04, 0x9fd0e8); }
+        for (const sd of [-1, 1]) bx(Ci, sd * 7.5, 3.4, 1.5, .5, 6.8, .5, 0x6a2a4a); bx(Ci, 0, 7, 1.5, 16, 1.7, .4, 0x6a2a4a); big(Ci, 'ロウタイシイ街', 0, 7, 1.72, 10, 1.3, '#fff', '#8a1a5a');
+        big(Ci, 'プロドクター試験　受験料100万円', -8.4, 2.3, -4.45, 6.4, .7, '#15151a', '#ffd24a'); big(Ci, '詐欺に注意', -17, 2.3, -4.45, 3.4, .7, '#fff', '#c02020'); bx(Ci, 8.4, 1.2, -4.46, 1.4, 2.4, .06, 0x3a1a2a); big(Ci, 'バー', 8.4, 3, -4.45, 1.8, .8, '#ffe14d', '#3a1a2a');
+        for (const x of [-13, -4.5, 3.5, 13]){ cy(Ci, x, 1.6, -1.6, .07, 3.2, 0x3a3a42); sp(Ci, x, 3.3, -1.6, .2, 0xffe2a8, 1); } }
+      /* ---- バー (奥に カウンター・右に 丸いテーブル) ---- */
+      { const B = room('bar', 14, 9, 0x4a3426, 0x3a2430, 4.4); bx(B, -2, .55, -3, 8, 1.1, .8, 0x6a4a2e); bx(B, -2, 1.13, -3, 8.2, .06, 1, 0xc8a040); for (let i = 0; i < 5; i++) cy(B, -5 + i * 1.5, .35, -2.2, .2, .7, 0x3a3a44); bx(B, -2, 2.2, -4.3, 8, .08, .3, 0x5a3a20);
+        for (let i = 0; i < 10; i++) cy(B, -5.6 + i * .8, 2.42, -4.3, .09, .34, [0xff6a3a, 0x40c8ff, 0x7dff9a, 0xffe14d, 0xc86aff][i % 5], 1); big(B, 'バー', 4.6, 3.5, -4.35, 1.8, .8, '#ffe14d', '#15151a');
+        cy(B, 3.5, .76, 1, .7, .06, 0x6a4a2e); cy(B, 3.5, .38, 1, .08, .76, 0x3a3a44); for (const x of [2.55, 4.45]) bx(B, x, .23, 1, .5, .46, .5, 0x5a3a20); for (const x of [-4, 0, 4]) sp(B, x, 3.9, -1, .18, 0xffc878, 1);
+        s.bunT = [bun(B), bun(B)]; s.bunT[0].position.set(-3, 1.23, -2.85); s.bunT[1].position.set(-1.4, 1.23, -2.85); }
+      /* ---- プロドクター本施設の中 (試験会場。奥に 台・右のかべに 出口) ---- */
+      { const Hl = room('hall', 22, 13, 0x5a6270, 0xd8dce4, 6.5); big(Hl, 'プロドクター本施設', 0, 5.7, -6.35, 7, .9, '#fff', '#1e3a6a'); big(Hl, 'プロドクター試験　一次試験', 0, 4.5, -6.35, 6, .6, '#15151a', '#ffd24a'); bx(Hl, 0, .4, -4.9, 10, .8, 2.6, 0x3a4458); bx(Hl, 0, 1.3, -4.2, 1, 1, .6, 0x6a4a2e);
+        bx(Hl, 10.85, 1.2, 2, .1, 2.4, 1.7, 0x3a2a1a); big(Hl, '出口', 10.84, 2.75, 2, 1.1, .4, '#fff', '#2a6a3a').rotation.y = -HP; }
+      /* ---- プロドクター本施設の外 ---- */
+      { const P = s.E.plaza = grp(g); bx(P, 0, -.05, 0, 80, .1, 50, 0x9a9c9e); bx(P, 0, 5, -8, 30, 10, 4, 0xc8ccd4); for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) if (!(r === 0 && (i === 3 || i === 4))) bx(P, -12.2 + i * 3.5, 2 + r * 2.6, -5.98, 1.6, 1.4, .04, 0x9fd0e8);
+        bx(P, 0, 1.3, -5.96, 2.2, 2.6, .08, 0x2a3a5a); bx(P, 0, .1, -5.2, 5, .2, 1.6, 0x8a8c90); big(P, 'プロドクター本施設', 0, 9, -5.95, 10, 1.1, '#fff', '#1e3a6a'); for (const x of [-11, 11]){ cy(P, x, 1, -3, .2, 2, 0x6a4a2e); sp(P, x, 2.8, -3, 1.3, 0x3a8a4a); } }
+      return s; },
+    anim(s, U){ const k = Math.min(EX_N - 1, Math.floor(U)), u = sat(U - k), PI = Math.PI, H2 = PI / 2, c = s.c, { H, C, KN, MO, RV, RICH, KID, EX, P0, R0 } = c, N = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(i => c['N' + i]), TR = k < 6 ? [c.Hp, c.Cp, c.A] : [H, C, KN], soft = gore === 0;
+      for (const a of s.all) a.m.group.visible = false; for (const e in s.E) s.E[e].visible = false; for (const m of s.fx) m.visible = false; for (const e of s.rEyes) e.visible = false; for (const b of s.bun) b.visible = false; s.cook.visible = false; s.isl1.visible = false; s.bagH.visible = false;
+      const env = n => { s.E[n].visible = true; }, st = (a, x, z, h = 0, o = {}) => { a.m.group.visible = true; pose(a, x, o.y || 0, z, h, o); }, wk = (a, a0, a1, x0, z0, x1, z1, o) => { a.m.group.visible = true; run(a, u, a0, a1, x0, z0, x1, z1, o); }, pt = (a, p, pts, o) => { a.m.group.visible = true; path(a, p, pts, o); }, to = (a, x, z, tx, tz, o) => st(a, x, z, Math.atan2(tx - x, tz - z), o);
+      const sitp = (a, x, z, h, o = {}) => st(a, x, z, h, { legs: -1.5, armL: -.5, armR: -.5, ...o, y: (o.y || 0) - .38 }), kn = { legs: -1.1, rx: .3, y: -.42 }, show = (...m) => { for (const q of m) q.visible = true; };
+      const at = (m, a, dy = 2.15) => { m.visible = true; const p = a.m.group.position; m.position.set(p.x, p.y + dy * a.m.scale, p.z); };
+      /* 主人公の船 (3人を乗せる)。o[i] = その人の姿勢 (h で 向き) */
+      const boat = (x, z, o = []) => { s.boatH.visible = true; s.boatH.position.set(x, Math.sin(u * 20) * .04, z); s.ring.scale.x = s.ring.scale.z = 6.4 + Math.sin(u * 30) * .5; [1.35, .45, -.25].forEach((dx, i) => { const q = o[i] || {}; st(TR[i], x + dx, z, q.h ?? H2, { ...q, y: .5 }); }); };
+      const waves = v => { for (const w of s.wav) w.position.x = ((w.userData.x0 - u * v + 6500) % 130) - 65; };
+      /* 生物を 道すじ pts の p の所に置く (体は 進む方を向く)。y = 深さ (-1.75 で 背びれだけ 水の上に出る) */
+      const swim = (p, pts, y = -1.75) => { const P = q => { q = sat(q) * (pts.length - 1); const i = Math.min(pts.length - 2, Math.floor(q)), f = q - i; return [LP(pts[i][0], pts[i + 1][0], f), LP(pts[i][1], pts[i + 1][1], f)]; }, a = P(p), b = P(p + .01), d = P(p - .01); s.cr.visible = true; s.cr.position.set(a[0], y, a[1]); s.cr.rotation.set(0, Math.atan2(-(b[1] - d[1]), b[0] - d[0]), 0); s.jawU.rotation.z = s.jawL.rotation.z = 0; };
+      /* 試験会場の 16人 (前の列 N0〜N5 = 出て行く方。まん中の列に 主人公たち。後ろの列に 子供) */
+      const SLOT = (i, r) => [-6.5 + i * 2.6, -.6 + r * 1.7], CAND = [[N[0], 0, 0], [N[1], 1, 0], [N[2], 2, 0], [N[3], 3, 0], [N[4], 4, 0], [N[5], 5, 0], [N[6], 0, 1], [N[7], 1, 1], [H, 2, 1], [C, 3, 1], [KN, 4, 1], [N[8], 5, 1], [KID, 0, 2], [N[9], 1, 2], [N[10], 2, 2], [N[11], 3, 2]];
+      const HOME = [[-9, -1], [-7.6, .2], [-10.4, .6]], guard = () => { sitp(R0, 2.4, -4.4, -H2, { rx: .5, armL: -1.2, armR: -1.2, y: .1 }); s.zz2.visible = true; s.zz2.position.set(2.5, 2.5 + Math.sin(u * 12) * .1, -4.4); };
+      if (k === 0){ env('isle'); guard(); TR.forEach((a, i) => { if (u < .4) pt(a, sg(u, .02 + i * .03, .4), [[-16, -17], [-14, -8], HOME[i]]); else st(a, HOME[i][0], HOME[i][1], H2 + Math.sin(u * 8 + i * 2) * 1.2, u > .52 ? {} : { armL: -2.6, armR: -2.6 }); }); }
+      else if (k === 1){ env('isle'); guard(); const go = ez(sg(u, .62, 1));
+        if (u < .46){ s.boatH.visible = true; s.boatH.position.set(-9, 0, 10.4); TR.forEach((a, i) => pt(a, sg(u, .14 + i * .03, .46), [HOME[i], [-9 + [1.35, .45, -.25][i], 8.7]], i === 0 && u < .14 ? { armR: -2.4 } : {})); }
+        else boat(-9 + go * go * 30, 10.4, [u < .62 ? { armR: -2.4 } : {}]); }
+      else if (k === 2){ env('sea'); waves(18); const back = u > .34, mx = LP(-15, -5.5, ez(sg(u, .1, .72))); boat(3, 0, [{}, back ? { h: -H2, armL: -2.5, armR: -2.5 } : {}, back ? { h: -H2 } : {}]); show(s.boatM); s.boatM.position.set(mx, Math.sin(u * 26) * .06, 1.2); st(MO, mx, 1.2, H2, { y: .3, armR: -1.9 + Math.sin(u * 20) * .2 }); if (back && u < .56) at(s.xEx, TR[1], 2.4); }
+      else if (k === 3){ env('sea'); waves(18); boat(1.5, 0, [{}, { h: -H2 }, { h: u > .4 ? 0 : -H2 }]); if (u > .3 && u < .5) s.ring.scale.x = s.ring.scale.z = 8 + Math.sin(u * 90) * .8; show(s.boatM); s.boatM.position.set(-6.5, Math.sin(u * 26) * .06, 1.4); st(MO, -6.5, 1.4, H2, { y: .3, armR: -1.9 });
+        if (u < .46) swim(sg(u, 0, .46), [[13, 6], [7, 3.2], [4.4, 2.8]]); else swim(sg(u, .46, 1), [[4.4, 2.8], [3.4, 5], [-1, 5.4], [-4.6, 4.4], [-7.6, 3.6]]); }
+      else if (k === 4){ env('sea'); waves(6); boat(7.5, -1, [{ h: -H2 }, { h: -H2, armL: u > .4 ? -2.6 : 0, armR: u > .4 ? -2.6 : 0 }, { h: -H2 }]); const bx0 = -4.5, bz0 = .6, hit = sg(u, .4, .52), gone = u > .58;
+        if (u < .4){ const a = u * 16, r = LP(3.4, 1.9, u / .4); s.cr.visible = true; s.cr.position.set(bx0 + Math.cos(a) * r, -1.75, bz0 + Math.sin(a) * r); s.cr.rotation.set(0, -a - H2, 0); s.jawU.rotation.z = s.jawL.rotation.z = 0; }
+        else if (!soft){ const dn = ez(sg(u, .6, .74)), op = u < .55 ? .75 : .75 * (1 - sg(u, .55, .6)); s.cr.visible = u < .76; s.cr.position.set(bx0 - 1.2, LP(-5.5, -1.3, ez(hit)) - dn * 5, bz0); s.cr.rotation.set(0, 0, 1.2); s.jawU.rotation.z = op; s.jawL.rotation.z = -op; }
+        if (!gone){ const lift = ez(hit); show(s.boatM); s.boatM.position.set(bx0, Math.sin(u * 26) * .06 + lift * (soft ? .3 : 1.5), bz0); s.boatM.rotation.z = lift * (soft ? 1.1 : .35); st(MO, bx0, bz0, H2 + (u > .2 ? Math.sin(u * 30) * 1.2 : 0), { y: .3 + lift * (soft ? .2 : 1.5), armL: u > .22 ? -2.6 : 0, armR: u > .22 ? -2.6 : 0, ph: u * 80, amp: .1 }); } else s.boatM.rotation.z = 0;
+        if (u > .5 && u < .76){ const q = sg(u, .5, .76); s.spl.forEach((m, i) => { const a = i * .628; m.visible = true; m.position.set(bx0 + Math.cos(a) * q * 2.6, Math.sin(q * PI) * (1.6 + (i % 3) * .5), bz0 + Math.sin(a) * q * 1.6); }); }
+        if (gone){ const q = sg(u, .58, 1); show(s.rip2, s.cookF); s.rip2.position.set(bx0, -.22, bz0); s.rip2.scale.set(1 + q * 6, .02, 1 + q * 6); s.cookF.position.set(bx0 + .4, -.2 + Math.sin(u * 22) * .04, bz0 + .5); } }
+      else if (k === 5){ env('sea'); waves(u < .55 ? 12 : 18); if (u < .55) boat(3, 0, [{ h: -H2, armR: u > .25 ? -1.1 : 0 }, { rx: .45, armL: -.3, armR: -.3 }, { h: -H2 }]); else { s.isl1.visible = true; boat(LP(-6, 9, sg(u, .55, 1)), 0, [{ armR: -2.3 }, { rx: .2 }, {}]); } }
+      else if (k === 6){ env('vil'); const see = u > .56, wow = see ? -2.5 : 0; TR.forEach((a, i) => { const e = [-8.2 - i * 1.3, 3 + (i % 2) * .7]; if (u < .4) pt(a, sg(u, 0, .4), [[-21 - i * 1.3, 3 + (i % 2) * .7], e]); else st(a, e[0], e[1], see ? H2 : H2 - .3, i === 0 && !see ? { armR: -2.6 + Math.sin(u * 16) * .3 } : { armL: wow, armR: i === 0 ? wow : 0 }); });
+        to(RV, -5.6, 2.3, -9, 3, u > .16 ? { armR: -2.6 + Math.sin(u * 16) * .3 } : {}); to(RICH, 3.4, -.2, 8, -5, { armL: -2 + Math.sin(u * 22) * .5, armR: -2 - Math.sin(u * 22) * .5 }); }
+      else if (k === 7){ env('vil'); const pad = u > .5; if (!pad) to(RICH, 3.4, -.2, 8, -5, { armL: -2 + Math.sin(u * 22) * .5, armR: -2 - Math.sin(u * 22) * .5 }); else { to(RICH, 2.6, 1.3, 2.6, .4, { armR: u < .8 ? -1.3 + Math.sin(u * 40) * .15 : -2.6, armL: u < .8 ? 0 : -2.6 }); s.pin.visible = true; s.pin.position.set(2.6, 2.75, .5); at(s.xQ[0], RICH, 2.5); }
+        s.pad.visible = !pad || Math.floor(u * 14) % 2 === 0; to(H, -.6, 3, 3, 0); to(C, .5, 3.7, 3, 0); to(KN, -1.7, 3.8, 3, 0); }
+      else if (k === 8){ env('vil'); s.pad.visible = true; show(s.lap); st(H, .3, 2.5, 0, { ...kn, armL: -1.1 + Math.sin(u * 50) * .12, armR: -1.1 - Math.sin(u * 50) * .12 }); to(C, -1, 2.2, .3, 3.2, u > .5 ? { armR: -2.5 } : {}); to(KN, 1.5, 2.1, .3, 3.2); to(RICH, 2.9, 2.9, .3, 3, { armL: -.8, armR: -.8 }); }
+      else if (k === 9){ env('vil'); s.pad.visible = true; const giv = u > .5; to(RICH, 1.5, 2.4, -.1, 2.6, { armL: u > .24 && !giv ? -1.2 : 0, armR: u > .24 && !giv ? -1.2 : 0 }); to(H, -.1, 2.6, 1.5, 2.4, giv ? { armR: -2.7, armL: -.9 } : u < .22 ? { armL: -2.4, armR: -2.4 } : {}); to(C, -1.3, 3.2, 1.5, 2.4, giv ? { armL: -.9 } : {}); to(KN, -1.9, 2, 1.5, 2.4);
+        if (giv) show(s.bunH, s.bunC); else show(s.bunR1, s.bunR2); }
+      else if (k === 10 || k === 11 || k === 12){ env('city'); show(s.bunH, s.bunC);
+        if (k === 10){ [6, 7, 8, 9, 10, 11].forEach((j, i) => { const x0 = -16 + i * 6.5, d = i % 2 ? 1 : -1, z = -1 - (i % 3) * .7; pt(N[j], (u * .8 + i * .19) % 1, [[x0, z], [x0 + d * 7, z - .2]]); }); TR.forEach((a, i) => { const e = [-1.2 + i * 1.2, 3.4 + (i % 2) * .4]; if (u < .5) pt(a, sg(u, 0, .5), [[-14 + i * 1.2, 4], e]); else st(a, e[0], e[1], Math.sin(u * 7 + i * 2) * .9); }); }
+        else if (k === 11){ const out = u > .5; TR.forEach((a, i) => st(a, -1.2 + i * 1.2, 3.4 + (i % 2) * .4, Math.sin(u * 9 + i * 2.2) * 1.3, out ? { ph: u * 70, amp: .06 } : {})); [[-13.6, -1.1], [-8, 2], [-4.9, -1.1], [4, -1.1], [8, 2], [13.4, -1.1]].forEach(([x, z], i) => { to(N[i], x, z, 0, 3.6, { rz: (i % 2 ? -1 : 1) * .16, armL: out ? -1 + Math.sin(u * 24 + i) * .3 : 0, armR: out ? -1 - Math.sin(u * 24 + i) * .3 : 0 }); if (out) at(s.sag[i], N[i], 2.25); }); }
+        else { if (u < .3){ to(KN, 1.2, 3.4, -1, 3.6, { armR: -2.6 + Math.sin(u * 20) * .3 }); to(H, -1.2, 3.4, 1.2, 3.4, { armR: -2.6 + Math.sin(u * 20 + 1) * .3 }); to(C, 0, 3.8, 1.2, 3.4); } else { wk(KN, .3, 1, 1.2, 3.4, -13, 3.8); pt(H, sg(u, .32, .98), [[-1.2, 3.4], [6.6, 1], [8.2, -3.4]]); pt(C, sg(u, .36, 1), [[0, 3.8], [7.2, 1.4], [8.6, -3.2]]); } } }
+      else if (k === 13){ env('bar'); const giv = u > .58, run2 = u > .68; st(N[8], -2, -3.8, 0, { armR: -1 + Math.sin(u * 10) * .3 }); sitp(C, 4.45, 1, -H2, { y: .08 }); show(s.bunC);
+        if (u < .88) sitp(H, 2.55, 1, H2, { y: .08, armL: u > .46 && !giv ? -1.3 : -.5 }); else { st(H, 2.55, 1, -H2 + .4, { armL: -2.6, armR: -2.6 }); at(s.xEx, H, 2.3); }
+        if (!giv) show(s.bunH); else show(s.bunK);
+        if (!run2){ if (u < .34) pt(KID, sg(u, .02, .34), [[-6.4, 1], [1, -.6], [3.5, -.3]]); else to(KID, 3.5, -.3, 3.5, 1, { armR: giv ? -.6 : -1.4 }); if (u > .3 && !giv){ s.kpap.visible = true; s.kpap.position.set(3.5, 2.05, -.3); } } else pt(KID, sg(u, .68, .94), [[3.5, -.3], [0, -1], [-6.9, 1.6]], { armR: -.6 }); }
+      else if (k === 14){ env('city'); const giv = u > .62; to(H, 10, 1.3, 12.8, 1.4, giv && u > .8 ? { armL: -2.6, armR: -2.6 } : { rx: .15 }); to(C, 11.3, 1.9, 12.8, 1.4, { armL: u > .46 && !giv ? -1.3 : 0, rx: .1 }); if (!giv) show(s.bunC); else show(s.bunP);
+        if (u < .34) wk(P0, 0, .34, 19, 2, 12.8, 1.4); else if (u < .7) to(P0, 12.8, 1.4, 11.3, 1.9, { armR: giv ? 0 : -1.3, armL: giv ? -.8 : 0 }); else wk(P0, .7, 1, 12.8, 1.4, 20, 2.4, { armL: -.8 }); if (u > .1 && u < .7) at(s.pol, P0, 2.3); if (u > .8) at(s.xEx, C, 2.3); }
+      else if (k === 15){ env('bar'); const KP = [[6.6, 3.2], [1.2, -1.2], [-2.2, -1.3], [-4.6, -1.2], [-4.4, 2.4], [1.9, 2.3]], got2 = u > .37, got1 = u > .42, back = u > .88, look = u > .62, yay = back ? -2.7 : -.5;
+        st(N[8], 2.6, -3.8, 0); st(KID, -3, -2.05, look ? .3 : PI, look ? { armL: -1, armR: -1 } : { armR: -1.2 + Math.sin(u * 14) * .2 }); st(P0, -1.4, -2.05, look ? -.3 : PI, look ? { armL: -1, armR: -1 } : { armL: -1.2 - Math.sin(u * 14) * .2 }); if (look){ at(s.xQ[0], KID, 2.5); at(s.xQ[1], P0, 2.3); }
+        s.bunT[0].visible = !got1; s.bunT[1].visible = !got2; sitp(H, 2.55, 1, H2, { y: .08, rx: back ? 0 : .4, armL: yay, armR: yay }); sitp(C, 4.45, 1, -H2, { y: .08, rx: back ? 0 : .4, armL: yay, armR: yay });
+        if (u < .8) pt(KN, sg(u, .05, .8), KP, u > .3 && u < .5 ? { rx: .3, armL: -1.1, armR: -1.1 } : {}); else to(KN, 1.9, 2.3, 3.5, 1, back ? {} : { armL: -1.3, armR: -1.3 });
+        if (back) show(s.bunH, s.bunC); else { s.bunA1.visible = got1; s.bunA2.visible = got2; } }
+      else if (k === 16 || k === 17 || k === 18){ env('hall'); const shock = k === 17 && u > .55, leave = k === 18;
+        for (const [a, i, r] of CAND){ const [x, z] = SLOT(i, r), q = r === 0 ? i : -1; if (leave && q >= 0){ const t = sg(u, .06 + q * .05, .5 + q * .05); if (t < 1) pt(a, t, [[x, z], [x, z + 4.6 - q * .1], [10.6, 2.2]]); continue; }
+          st(a, x, z, PI + (leave ? Math.sin(u * 12 + i * 2 + r) * .5 : 0), shock ? { armL: -2.5, armR: -2.5 } : {}); }
+        if (k === 16){ if (u < .5) pt(EX, sg(u, .04, .5), [[-9.6, -5], [0, -5]], { y: .8 }); else st(EX, 0, -5, 0, { y: .8 }); } else st(EX, 0, -5, 0, { y: .8, armR: k === 17 ? (u > .3 ? -2.5 : 0) : u > .5 ? -1.4 : 0, armL: k === 18 && u < .5 ? -.4 : 0 }); }
+      else if (k === 19 || k === 20){ env('plaza'); const come = k === 20, turn = come && u > .45, ok = come && u > .6, yell = !come && u > .45;
+        [[N[6], -6.5, 0, -5.3, .4], [N[7], -5.3, .4, -6.5, 0], [N[9], 5.5, -.5, 6.7, 0], [N[11], 6.7, 0, 5.5, -.5], [N[10], -4, -3, 4, -3], [N[8], 4.2, -3.2, -4, -3]].forEach(([a, x, z, tx, tz], i) => to(a, x, z, tx, tz, { armR: Math.sin(u * 10 + i * 2) > .3 ? -1 : 0 })); st(KID, 8.8, 2.4, 2.4);
+        to(H, -1.3, 2, turn ? 0 : 0, turn ? -4 : 3, yell ? { armL: -2.6, armR: -2.6 } : turn && !ok ? { armL: -2.5, armR: -2.5 } : {}); to(C, 0, 2.7, turn ? 0 : -1, turn ? -4 : 1.4, turn && !ok ? { armL: -2.5, armR: -2.5 } : { armR: Math.sin(u * 12) > 0 ? -1 : 0 }); to(KN, 1.3, 2, turn ? 0 : -1, turn ? -4 : 2.4, turn && !ok ? { armL: -2.5, armR: -2.5 } : {});
+        if (yell && u < .92){ const m = s.say2[soft ? 1 : 0]; m.visible = true; m.position.set(-1.3, 2.75, 2); }
+        if (come){ if (u < .45) pt(EX, sg(u, .05, .45), [[0, -5.7], [0, -.3]]); else st(EX, 0, -.3, 0, ok ? { armL: -1.3, armR: -1.3, out: .9 } : {}); if (turn && !ok) at(s.xEx, H, 2.3); if (ok){ s.pass.visible = true; s.pass.position.set(0, 3.2, -.3); } } }
+      else if (k === 21){ env('plaza'); const kid = u > .5, L = [N[6], N[7], H, C, KN, N[8], N[9], KID, N[10], N[11]]; L.forEach((a, i) => { const x = -6.75 + i * 1.5; if (a === KID) st(a, x, 1.5, kid ? -.2 : 0, kid ? { armR: -2.6 + Math.sin(u * 22) * .35 } : {}); else st(a, x, 1.5, kid && i >= 2 && i <= 4 ? 1.2 : 0, kid && i >= 2 && i <= 4 ? { armL: -2.4, armR: -2.4 } : {}); }); to(EX, -9.2, 2.2, 0, 1.5); if (kid && u < .8) at(s.xEx, C, 2.3); }
+      else { env('plaza'); [N[6], N[7], H, C, KN, N[8], N[9], KID, N[10], N[11]].forEach((a, i) => to(a, -3.6 + (i % 5) * 1.8, .6 + Math.floor(i / 5) * 1.6, 0, -4.6, { ph: u * 60, amp: u > .5 ? .04 : 0 })); st(EX, 0, -4.6, 0, { y: .2, armR: u < .46 ? -1.4 : 0, armL: u > .6 ? -1.4 : 0 }); }
+    } };
   { const tmp = new THREE.Group(); ROSTER.push(roster(VCAST, 5, '映画「毎日一人死ぬ村」　村の人 10人', -LW + .15, 28, Math.PI / 2, v => v.mk(tmp).m)); }   /* cinema_v11: 村の住民一覧 (だれが どうなるかは 書かない)。cinema_v12: 南のかべ (8番スクリーンになった) から 西のかべへ */
   const IDS = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'beast', 'can', 'drone', 'quiz', 'snow', 'survey', 'tower', 'foot', 'shop', 'balance', 'disaster', 'maze', 'city', 'royale', 'rope', 'hotel', 'steel', 'steel1', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio'];
   const DATES = { mansion: '9月26日', stadium: '9月27日', beast: '9月28日', hide: '9月28日', can: '9月29日', quiz: '9月30日', tower: '10月1日', balance: '10月2日', disaster: '10月3日', royale: '10月5日', rope: '10月6日', steel: '10月7日', hall: '10月8日', ship: '10月29日', rail: '11月1日', casino2: '11月3日', tank: '11月5日', quad: '11月9日', sushi: '11月10日', war: '11月15日', metro: '11月18日', trio: '11月29日' };
@@ -1683,25 +1820,7 @@ window.FIG = FIG;
   const card = (d, lines, bg) => ({ d, ov(c){ if (bg){ c.fillStyle = bg; c.fillRect(0, 0, 1024, 576); } const tot = lines.reduce((s, l) => s + l[1] * 1.5, 0); let y = 288 - tot / 2; for (const [t, px, col] of lines){ y += px * .75; TX(c, t, 512, y, px, col || '#fff'); y += px * .75; } } });
   const head = (c, i, n) => { const t = (i + 1) + '／' + IDS.length; c.font = '900 24px ' + FONT; const w = c.measureText(t).width; TX(c, t, 24, 34, 24, '#ffd24a', 'left'); TX(c, n, 24 + w + 18, 34, 26, '#fff', 'left'); };
   const FILMS = [
-    { key: 'memory', live: 1, title: 'さよならの記録', sub: 'やられる瞬間と、あなたが遊んで脱落した人の記録', tune: 'sad', bg: ['#2a2018', '#0c0a08'], fg: '#e8d8b8',
-      build(){ const S = [card(3.2, [['ゲームの街', 34, '#c8b890'], ['さよならの記録', 76, '#f4e8d0']]), card(3, [['これは、ゲームの街で', 34], ['消えていった参加者たちの記録', 34]])];
-        IDS.forEach((id, i) => { const c = CLIPS[id]; S.push({ d: 3.4, clip: id, u0: 0, u1: 1, slow: 1, tint: .26, xf: 1, ov(g){ head(g, i, c.n); band(g, 476, 100, .5); WR(g, c.lose, 512, 526, 30, '#f4e8d0', 960); } }); });
-        /* cinema_v3: 脱落者の記録 (あなたが遊んだゲームで 本当に脱落した人。名前を出すのは この映画だけ) */
-        const log = readLog(); S.push(card(3.6, [['脱落者の記録', 64, '#f4e8d0'], ['ゲームの街で、消えていった人たち', 28, '#c8b890']]));
-        if (!log.length) S.push(card(4.2, [['まだ、記録はない', 46, '#f4e8d0'], ['ゲームで遊ぶと、脱落した人がここに記録される', 26, '#c8b890']]));
-        let pages = 0, all = 0; for (const e of log){ all += e.n + e.c; const m = Math.max(1, Math.ceil(e.d.length / 12)), lim = pages > 90 ? 1 : Math.min(m, e.gen ? 2 : 10);
-          if (!e.d.length){ S.push(card(3.2, [[e.t, 44, '#f4e8d0'], ['名前の分からない脱落者 ' + e.c + '人', 34, '#ffb0a0']])); continue; }
-          for (let k = 0; k < lim; k++){ const list = e.d.slice(k * 12, k * 12 + 12), rest = k === lim - 1 ? (e.gen ? e.n : e.d.length) - Math.min(e.d.length, (k + 1) * 12) : 0; pages++; S.push({ d: list.length > 6 ? 3.8 : 3.2, clip: 'roll', u0: 0, u1: 1, tint: .18, xf: 1, roll: { key: e.f + '/' + k, list }, ov(g){ band(g, 0, 92, .5); TX(g, e.t, 26, 34, 34, '#f4e8d0', 'left'); TX(g, (e.gen ? 'これまでの記録' : '遊んだ回数 ' + e.p + '回') + (lim > 1 ? '　' + (k + 1) + '／' + lim + 'ページ' : ''), 26, 72, 20, '#c8b890', 'left'); TX(g, '脱落 のべ ' + e.n + '人', 998, 34, 32, '#ffb0a0', 'right'); if (e.c) TX(g, 'ほかに 名前の分からない人 ' + e.c + '人', 998, 72, 20, '#c8b890', 'right'); if (rest > 0){ band(g, 520, 56, .5); TX(g, 'ほか ' + rest + '人', 512, 548, 28, '#f4e8d0'); } } }); } }
-        if (log.length) S.push(card(3.6, [['記録された脱落者', 34, '#c8b890'], ['のべ ' + all + '人', 70, '#f4e8d0']]));
-        S.push(card(3.4, [['それでも、次のゲームは始まる', 40, '#f4e8d0']]), card(3.4, [['おわり', 70, '#f4e8d0'], ['ゲームの街 映画館', 26, '#a89878']])); return S; } },
-    { key: 'how', title: '生きのこる方法', sub: '全ゲームの生きのこり方を教える', tune: 'how', bg: ['#1a4a2a', '#0a1c10'], fg: '#c8ffd8',
-      build(){ const S = [card(3.4, [['全39ゲーム', 34, '#7dff9a'], ['生きのこる方法', 76]])];
-        IDS.forEach((id, i) => { const c = CLIPS[id]; S.push({ d: 3.7, clip: id, u0: 0, u1: .52, hold: .42, st: .42, ov(g, k){ head(g, i, c.n); if (!k){ band(g, 500, 76, .45); TX(g, 'あぶない！', 512, 538, 36, '#ff8a70'); } else { g.fillStyle = 'rgba(0,20,8,.5)'; g.fillRect(0, 0, 1024, 576); head(g, i, c.n); TX(g, '生きのこるには', 512, 200, 30, '#7dff9a'); WR(g, c.tip, 512, 300, 42, '#fff', 900); } } }); });
-        S.push(card(3.6, [['知っていれば、生きのこれる', 44, '#7dff9a'], ['おわり', 40]])); return S; } },
-    { key: 'enemy', title: '敵たちの図鑑', sub: '鬼・怪物・わな。39の敵を近くで見る', tune: 'enemy', bg: ['#3a0c10', '#0a0406'], fg: '#ffb0a0',
-      build(){ const S = [card(3.4, [['ゲームの街の', 34, '#ff8a70'], ['敵たちの図鑑', 76]], '#0a0204')];
-        IDS.forEach((id, i) => { const c = CLIPS[id]; S.push({ d: 2.7, clip: id, u0: .43, u1: .53, mode: 'orbit', xf: 1, ov(g){ band(g, 440, 136, .55); TX(g, 'No.' + (i + 1), 40, 474, 26, '#ff8a70', 'left'); TX(g, c.tn, 40, 516, 46, '#fff', 'left'); TX(g, c.n, 984, 552, 22, '#c8c8c8', 'right'); } }); });
-        S.push(card(3.4, [['いちばんこわい敵は、どれだった？', 38], ['おわり', 40, '#ff8a70']], '#0a0204')); return S; } },
+    /* cinema_v14 (2026-12-02 弟君「生き残る方法とさよならの記録と敵たちの図鑑を消して」): 映画 3本 (key memory・how・enemy) を ここから消した。前の形は scratchpad の zz_build/cinema_tpl_v13.html。1ゲーム1場面の CLIPS と 脱落者の記録 (readLog・roll) は、のこりの映画 (予告編・街ができるまで) が使う物も あるので のこしてある */
     { key: 'trailer', title: '予告編　ゲームの街', sub: '39本のゲームを1分で見せる', tune: 'trailer', bg: ['#1a2a5a', '#06081a'], fg: '#ffe14d',
       build(){ const S = [card(2.6, [['この街には', 40], ['39のゲームがある', 64, '#ffe14d']], '#000')]; const words = ['にげろ', '読み合え', 'ふみ外すな', '生きのこれ'];
         IDS.forEach((id, i) => { const c = CLIPS[id]; if (i && i % 9 === 0) S.push(card(1.1, [[words[(i / 9 - 1) % 4], 110, '#ffe14d']], '#000')); S.push({ d: 1.05, clip: id, u0: .38, u1: .8, ov(g){ band(g, 424, 100, .35); TX(g, c.n, 512, 474, c.n.length > 12 ? 44 : 60, '#fff'); } }); });
@@ -1783,7 +1902,7 @@ window.FIG = FIG;
           sc(22, ['3つ目は、看守エリア。看守は、この刑務所に 1名だけだ', 'そこは、看守ロボットが休憩や充電をする場所だ'], .45, { area: '3つ目　看守エリア', tune: 'mystery' }),
           sc(23, 'うわさでは、第四のエリアがあるとか、無いとか…', 0, { area: '第四のエリア？', tune: 'mystery' }),
           card(4.4, [['次回に続く', 80], ['続 毎日一人死ぬ村刑務所インフィニティ', 28, '#c8a880']], '#000')]; } },
-    { key: 'gate', live: 1, title: '続 刑務所インフィニティ１万年の数字', pl: ['続 刑務所インフィニティ', '１万年の数字'], sub: '仮面の集団、第四のエリア。1万年開かなかった正門は、開くのか', tune: 'prison', bg: ['#1a2238', '#05060c'], fg: '#ffd24a', neu: 1,
+    { key: 'gate', live: 1, title: '続 刑務所インフィニティ１万年の数字', pl: ['続 刑務所インフィニティ', '１万年の数字'], sub: '仮面の集団、第四のエリア。1万年開かなかった正門は、開くのか', tune: 'prison', bg: ['#1a2238', '#05060c'], fg: '#ffd24a',
       build(){ const bxo = (g, x, w) => { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x, 14, w, 62); };
         const capDraw = (g, t) => { g.font = '900 30px ' + FONT; if (g.measureText(t).width <= 960){ TX(g, t, 512, 523, 30); return; } let best = -1; for (let i = 0; i < t.length - 1; i++) if ('、。！）'.includes(t[i]) && (best < 0 || Math.abs(i + 1 - t.length / 2) < Math.abs(best + 1 - t.length / 2))) best = i;
           const a = best < 0 ? t : t.slice(0, best + 1).trim(), b = best < 0 ? '' : t.slice(best + 1).trim(); g.font = '900 30px ' + FONT; if (best < 0 || Math.max(g.measureText(a).width, g.measureText(b).width) > 960){ WR(g, t, 512, 523, 30, '#fff', 960); return; } TX(g, a, 512, 503.5, 30); TX(g, b, 512, 542.5, 30); };
@@ -1796,7 +1915,7 @@ window.FIG = FIG;
         /* 案内人が言った「花の絵」(字幕の上に 小さく出す) */
         const flower = g => { g.fillStyle = '#c8a040'; g.fillRect(808, 96, 176, 216); g.fillStyle = '#bfe6ff'; g.fillRect(820, 108, 152, 192); g.fillStyle = '#7ac86a'; g.fillRect(820, 262, 152, 38); g.strokeStyle = '#2e8a3a'; g.lineWidth = 7; g.beginPath(); g.moveTo(896, 190); g.lineTo(896, 292); g.stroke(); g.fillStyle = '#ff6a9a'; for (let i = 0; i < 8; i++){ const a = i * Math.PI / 4; g.beginPath(); g.ellipse(896 + Math.cos(a) * 32, 186 + Math.sin(a) * 32, 22, 14, a, 0, 7); g.fill(); } g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(896, 186, 19, 0, 7); g.fill(); };
         const M = { tune: 'mystery' }, D = '仮面の集団の集会';
-        return [card(3.6, [['新作', 32, '#ffd24a'], ['続 刑務所インフィニティ', 60], ['１万年の数字', 76]], '#000'), card(4.2, [['うわさでは、第四のエリアがあるとか、無いとか', 36], ['3人は、それを確かめることにした', 42, '#ffe14d']], '#000'),
+        return [card(3.6, [['続 刑務所インフィニティ', 60], ['１万年の数字', 76]], '#000'), card(4.2, [['うわさでは、第四のエリアがあるとか、無いとか', 36], ['3人は、それを確かめることにした', 42, '#ffe14d']], '#000'),
           sc(0, ['第四のエリアを確かめようと、食堂に行った', 'するとなんと、なぞの仮面の集団が作られていた！'], .5),
           sc(1, ['仮面の集団なら、何か知っているかもしれない', '主人公の最初の仲間「ソラ」が、確かめることになった'], .5),
           sc(2, ['ソラは、にせ物の仮面を作った', 'これをかぶって、仮面の集団にまぎれこむ'], .58),
@@ -1819,6 +1938,45 @@ window.FIG = FIG;
           sc(19, ['主人公は、案内人に借りた鍵をさした', '1万年に1度きりしか開かなかった正門が、開いていく'], .46, { cnt: ['正門が開いた回数', '1回', '2回'], tune: 'history' }),
           sc(20, ['1万年、0名のままだった数字', 'その数字が、ついに更新される！'], .45, { esc: 1, tune: 'history' }),
           { ...card(4.4, [['脱出した囚人', 40, '#ffb86a'], ['0名 → 3名', 100, '#7dff9a']], '#000'), tune: 'history' }, { ...card(4.4, [['おわり', 80], ['続 刑務所インフィニティ１万年の数字', 28, '#c8a880']], '#000'), tune: 'history' }]; } },
+    { key: 'exam', live: 1, title: '続 １万年の数字プロドクター試験', pl: ['続 １万年の数字', 'プロドクター試験'], sub: '人を食らう海、詐欺の街、そして命がけの試験が始まる', tune: 'prison', bg: ['#14324a', '#04080e'], fg: '#7de0ff', neu: 1,
+      build(){ const soft = gore === 0, bxo = (g, x, w) => { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x, 14, w, 62); };
+        const capDraw = (g, t) => { g.font = '900 30px ' + FONT; if (g.measureText(t).width <= 960){ TX(g, t, 512, 523, 30); return; } let best = -1; for (let i = 0; i < t.length - 1; i++) if ('、。！）'.includes(t[i]) && (best < 0 || Math.abs(i + 1 - t.length / 2) < Math.abs(best + 1 - t.length / 2))) best = i;
+          const a = best < 0 ? t : t.slice(0, best + 1).trim(), b = best < 0 ? '' : t.slice(best + 1).trim(); g.font = '900 30px ' + FONT; if (best < 0 || Math.max(g.measureText(a).width, g.measureText(b).width) > 960){ WR(g, t, 512, 523, 30, '#fff', 960); return; } TX(g, a, 512, 503.5, 30); TX(g, b, 512, 542.5, 30); };
+        /* 左上 = 持っているお金 (money = [前, 後]。ない時は null)。右上 = 数える物 (cnt = [名前, 前, 後])・場所 (area)。まん中 = 紙 (paper)・絵 (d0 = 前半、draw = 後半) */
+        const sc = (k, caps, st, x = {}) => ({ d: EX_D[k], clip: 'exam', u0: k, u1: k + .9995, st, xf: 1, tune: x.tune, tint: x.tint, ov(g, q){ const cap = Array.isArray(caps) ? caps[q] : caps;
+            if (x.money){ const a = x.money[0], b = x.money[1], m = q ? b : a; if (m){ bxo(g, 16, 400); TX(g, '持っているお金', 30, 46, 24, '#ffe0a0', 'left'); TX(g, m, 402, 46, 38, !q || a === b ? '#fff' : !a || parseInt(b) > parseInt(a) ? '#7dff9a' : '#ff6a5a', 'right'); } }
+            if (x.cnt){ const v = x.cnt[q + 1]; if (v){ bxo(g, 618, 390); TX(g, x.cnt[0], 632, 46, 24, '#cfe8ff', 'left'); TX(g, v, 994, 46, 40, '#fff', 'right'); } } else if (x.area){ bxo(g, 648, 360); TX(g, x.area, 828, 46, 26, '#cfe8ff'); }
+            if (x.paper && q >= 1){ const [ttl, col, ...ls] = x.paper; g.fillStyle = col; g.fillRect(212, 104, 600, 262); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 4; g.strokeRect(212, 104, 600, 262); g.fillStyle = '#2a2018'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 22px ' + FONT; g.fillText(ttl, 512, 136); g.font = '900 38px ' + FONT; ls.forEach((l, i) => g.fillText(l, 512, 252 + (i - (ls.length - 1) / 2) * 58, 560)); }
+            if (x.d0 && q === 0) x.d0(g); if (x.draw && q >= 1) x.draw(g);
+            band(g, 470, 106, .55); capDraw(g, cap); } });
+        /* パソコンの画面 (字幕の上に出す) */
+        const pc = (ttl, num, col) => g => { g.fillStyle = '#06120e'; g.fillRect(232, 108, 560, 252); g.strokeStyle = col; g.lineWidth = 4; g.strokeRect(232, 108, 560, 252); g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 24px ' + FONT; g.fillText(ttl, 512, 144, 530); g.font = '900 78px ' + FONT; g.fillText(num, 512, 240); g.font = '900 24px ' + FONT; g.fillText('パスワードを解くのに かかる時間', 512, 322); };
+        const S = { tune: 'escape' }, SAD = { tune: 'sad' }, HI = { tune: 'history' }, CT = { tune: 'how' }, MY = { tune: 'mystery' };
+        return [card(3.6, [['新作', 32, '#7de0ff'], ['続 １万年の数字', 60], ['プロドクター試験', 76]], '#000'), card(4, [['1万年ぶりに、正門が開いた', 40], ['脱出した囚人　3名', 46, '#7dff9a']], '#000'),
+          sc(0, ['正門から脱出した3人。しかし、まわりは海で囲まれていた', '唯一の橋では、見張りのロボット看守が居眠りをしている。バレてはいないが、さすがに渡ったらバレそうだ'], .5),
+          sc(1, ['そこで主人公は、船を用意していた！！！', '3人は、船で逃げる'], .5),
+          sc(2, ['ところが、なんとモヒカン君が、後を追って来ていた', 'モヒカン君の船は、ただの緊急ボートだ'], .5, S),
+          sc(3, ['この海には、ここにしかいない、人を食らう生物がいる', '主人公の船は特殊で、その生物から逃れられる'], .48, S),
+          sc(4, ['その生物が、モヒカン君のボートに近づく', soft ? 'モヒカン君は、あっけなく やられてしまった' : 'モヒカン君は、あっけなく食べられてしまった'], .56, SAD),
+          sc(5, ['ソラは、悲しい思いを抱えていた', 'それでも船は進み、3人は最初の村にもどって来た'], .55, SAD),
+          sc(6, ['最初の村だ。赤ベストの村人が、あいさつしてくれた', 'そこで主人公たちに、金持ちの家が目に入る'], .56, HI),
+          sc(7, ['金持ちは、なんと3億円もしたバリアを起動させた', 'ところが、暗証番号を忘れてしまったのだ'], .5, { cnt: ['バリアの値段', '3億円', '3億円'], ...HI }),
+          sc(8, ['主人公たちが持っているパソコンでは、9000兆年ぐらいかけないと解けないパスワードだ', 'しかしプロドクターになれば、量子コンピューターにいつでもアクセスできる。10秒ぐらいで解読できるのだ'], .5, { d0: pc('主人公たちのパソコン', '9000兆年', '#ff8a70'), draw: pc('量子コンピューター（プロドクターだけが使える）', '10秒', '#40f0b0'), ...MY }),
+          sc(9, ['ところが、プロドクター試験の受験料は、なんと100万円！', '主人公は、必ずプロドクターになってバリアを解除すると約束した。そして、200万円をもらった'], .5, { money: [null, '200万円'], cnt: ['受験料', '100万円', '100万円'], ...HI }),
+          sc(10, ['プロドクター試験が行われる街、「ロウタイシイ街」に来た', '世界一、詐欺の多い街とも言われている'], .5, { money: ['200万円', '200万円'], ...CT }),
+          sc(11, ['毎年、プロドクター試験が開かれる。受験料は100万円', 'その金を目当てに、詐欺師が集まってくる街なのだ'], .5, { money: ['200万円', '200万円'], ...CT }),
+          sc(12, 'カイとは一度はなれて、あとでバーで合流する予定だ', 0, { money: ['200万円', '200万円'], ...CT }),
+          sc(13, ['ところがバーで、さっそく黄色のレインコートを着た子供に、詐欺をされてしまう', '100万円を、だまし取られた'], .6, { money: ['200万円', '100万円'], area: 'バー', ...CT }),
+          sc(14, ['その後、警察にも詐欺をされた', 'のこりの100万円も、取られてしまった'], .62, { money: ['100万円', '0円'], tune: 'sad' }),
+          sc(15, ['しかし、元・盗人のカイにかかれば', 'スリも、余裕のよっちゃんである'], .44, { money: ['0円', '200万円'], area: 'バー', ...CT }),
+          sc(16, ['試験が、さっそく始まる', '試験会場は「プロドクター本施設」だ'], .5),
+          sc(17, ['一次試験の内容が、発表された', soft ? '「政府に逆らった村を、ほろぼせ」' : '「政府に逆らった村を、虐殺せよ」'], .5, { paper: ['一次試験', '#f4ecd8', '政府に逆らった村を、', soft ? 'ほろぼせ。' : '虐殺せよ。'] }),
+          sc(18, ['さすがにひどい。主人公たちは、行かなかった', '試験官「行かない者は、プロドクターになる勇気が無いとみなす」'], .5),
+          sc(19, ['結局、主人公たちは試験会場の外に出た', soft ? '「そんなこと、できるわけがない！」と話していると…' : '「大量虐殺なんて無理だ！」と話していると…'], .45, MY),
+          sc(20, ['なんと、試験官が後ろから登場！', '試験官「君たちが、合格だ」'], .6, MY),
+          sc(21, ['合格者は、10名', 'そのうちの1名は、バーで自分たちをだました、黄色のレインコートを着た子供だった'], .5, { cnt: ['合格者', '10名', '10名'], ...MY }),
+          sc(22, ['試験官「二次試験からは、命にかかわる」', '試験官「命を失いたくないやつは、来るな」'], .5, { tint: .2, tune: 'enemy' }),
+          { ...card(4.4, [['次回に続く', 80], ['続 １万年の数字プロドクター試験', 28, '#9ac8d8']], '#000'), tune: 'enemy' }]; } },
   ];
   for (const f of FILMS){ f.segs = f.build(); f.total = f.segs.reduce((s, q) => s + q.d, 0); }
   /* 映画の t 秒目の絵を作る */
@@ -1836,6 +1994,7 @@ const mins = f => { const m = Math.floor(f.total / 60), s = Math.round(f.total %
 CINE.FILMS.forEach((f, i) => { const p = posters[i], c = p.cv.getContext('2d'), g = c.createLinearGradient(0, 0, 0, 736); g.addColorStop(0, f.bg[0]); g.addColorStop(1, f.bg[1]); c.fillStyle = g; c.fillRect(0, 0, 512, 736); c.strokeStyle = f.fg; c.lineWidth = 6; c.strokeRect(14, 14, 484, 708); c.textAlign = 'center'; c.textBaseline = 'middle'; const F = '"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif';
   c.fillStyle = f.fg; c.font = '900 30px ' + F; c.fillText('ゲームの街 映画館', 256, 70); c.fillStyle = '#fff'; const parts = f.pl || f.title.split('　'); c.font = '900 ' + Math.min(parts.some(s => s.length > 6) ? 62 : 74, Math.floor(450 / Math.max(...parts.map(s => s.length)))) + 'px ' + F; parts.forEach((s, k) => c.fillText(s, 256, 250 + (k - (parts.length - 1) / 2) * 92, 460));
   c.fillStyle = f.fg; c.font = '800 27px ' + F; let line = '', y = 430; for (const ch of f.sub){ if (c.measureText(line + ch).width > 420){ c.fillText(line, 256, y); y += 40; line = ch; } else line += ch; } c.fillText(line, 256, y); c.fillStyle = '#fff'; c.font = '900 34px ' + F; c.fillText('上映時間 ' + mins(f), 256, 600); c.fillStyle = f.fg; c.font = '900 40px ' + F; c.fillText((i + 1) + '番スクリーン　無料', 256, 670); if (f.neu){ c.save(); c.translate(418, 118); c.rotate(.3); c.fillStyle = '#e8302a'; c.fillRect(-78, -30, 156, 60); c.fillStyle = '#fff'; c.font = '900 40px ' + F; c.fillText('新作', 0, 2); c.restore(); } p.t.needsUpdate = true; });
+posters.forEach((p, i) => { if (CINE.FILMS[i]) return; const c = p.cv.getContext('2d'), F = '"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif'; c.fillStyle = '#16060a'; c.fillRect(0, 0, 512, 736); c.strokeStyle = '#8a7a50'; c.lineWidth = 6; c.strokeRect(14, 14, 484, 708); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#c8a040'; c.font = '900 30px ' + F; c.fillText('ゲームの街 映画館', 256, 70); c.fillStyle = '#fff'; c.font = '900 92px ' + F; c.fillText('準備中', 256, 300); c.fillStyle = '#c8a040'; c.font = '800 30px ' + F; c.fillText('次の映画を、おたのしみに', 256, 450); c.font = '900 40px ' + F; c.fillText((i + 1) + '番スクリーン', 256, 670); p.t.needsUpdate = true; });   /* cinema_v14: 映画のない部屋のポスター */
 $('filmList').innerHTML = CINE.FILMS.map((f, i) => `<li><b>${i + 1}番スクリーン「${f.title}」</b>（${mins(f)}）${f.sub}</li>`).join('');
 HALLS.forEach(H => { const f = CINE.FILMS[H.i], c = H.icv.getContext('2d'), g = c.createLinearGradient(0, 0, 0, 576), F = '"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif'; g.addColorStop(0, f ? f.bg[0] : '#16060a'); g.addColorStop(1, f ? f.bg[1] : '#050203'); c.fillStyle = g; c.fillRect(0, 0, 1024, 576); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffd24a'; c.font = '900 46px ' + F; c.fillText((H.i + 1) + '番スクリーン', 512, 112);
   c.fillStyle = '#fff'; if (f && f.pl){ c.font = '900 66px ' + F; f.pl.forEach((t, k) => c.fillText(t, 512, 206 + k * 78, 940)); } else { c.font = '900 86px ' + F; c.fillText(f ? f.title : '準備中', 512, 262, 940); } if (f){ c.fillStyle = f.fg; c.font = '800 30px ' + F; c.fillText(f.sub, 512, 368, 940); c.fillStyle = '#e8e0d0'; c.font = '800 28px ' + F; c.fillText('上映時間 ' + mins(f) + '　無料　／　E（コントローラーは A）で始まる', 512, 470, 940); } H.it.needsUpdate = true; });
@@ -1869,8 +2028,6 @@ function update(dt){ if (msgT > 0 && (msgT -= dt) <= 0) $('msg').style.opacity =
 function startGame(){ if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); audio(); state = 'play'; paused = false; for (const id of ['title', 'pause']) $(id).classList.remove('on'); $('hud').style.display = 'block'; tryLock(); showMsg('スクリーンの入口のポスターの前で、見たい映画をえらぼう', 4); }
 function toTitle(){ if (film) stopFilm(false); state = 'title'; paused = false; $('pause').classList.remove('on'); $('hud').style.display = 'none'; $('title').classList.add('on'); }
 $('startBtn').onclick = startGame;
-function drawRec(){ const L = CINE.readLog(), n = L.reduce((a, e) => a + e.n, 0); $('recInfo').innerHTML = '「さよならの記録」の後半には、ゲームごとに<b>脱落した人</b>が、名前つきで出る（名前を出すのはこの映画だけ）。顔ぶれは<b>ランダムで決めてあって、どれだけ遊んでも変わらない</b>（' + L.length + 'ゲーム・のべ ' + n + '人）。'; }
-drawRec();
 function drawPick(){ $('pickGore').innerHTML = [[1, 'ひかえめ'], [2, 'あり'], [0, 'なし']].map(([k, n]) => `<button data-g="${k}" class="${k === gore ? 'sel' : ''}">${n}</button>`).join(''); $('pickGore').querySelectorAll('button').forEach(b => b.onclick = () => { gore = +b.dataset.g; try { localStorage.setItem('cinema_gore', gore); } catch (e){} drawPick(); }); }
 try { const g0 = localStorage.getItem('cinema_gore'); if (g0 !== null && [0, 1, 2].includes(+g0)) gore = +g0; } catch (e){}
 drawPick();
