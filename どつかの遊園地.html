@@ -21,7 +21,7 @@
 <!-- /quiet -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>どつかの遊園地</title><!-- park_v1 park_v2 park_v3 park_v4 park_v5 park_v6 park_v7 park_v8 park_v9 park_v10 park_v11 park_v12 -->
+<title>どつかの遊園地</title><!-- park_v1 park_v2 park_v3 park_v4 park_v5 park_v6 park_v7 park_v8 park_v9 park_v10 park_v11 park_v12 park_v13 -->
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"BIZ UDPGothic","Yu Gothic UI","Hiragino Kaku Gothic ProN","Meiryo",sans-serif;user-select:none}
@@ -768,7 +768,7 @@ const POSEKEY = [['KeyA', 'L'], ['ArrowLeft', 'L'], ['KeyD', 'R'], ['ArrowRight'
 const HZN = { L: ['とげ鉄球', 'マグマ', 'ギロチンの刃'], R: ['とげ鉄球', 'マグマ', 'ギロチンの刃'], H: ['鉄の棒', 'レーザー', '火炎放射'], G: ['ノコギリ', 'マグマ', 'とげ'] }, HZH = { L: '左から来る → 右へよける（D）', R: '右から来る → 左へよける（A）', H: '頭の高さ → かがむ（S）', G: '足もと → とぶ（W・スペース）' };
 function s1Start(L, me){ sky(0x7ab8e8, 90, 520); const grp = shuffle(L.slice()).slice(0, C1.cars * 2 - (me ? 1 : 0)); S.seats = []; let gi = 0;
   for (let c = 0; c < C1.cars; c++) for (const sd of [-1, 1]){ if (me && c === C1.me[0] && sd === C1.me[1]) S.seats.push({ c, sd, p: player }); else if (gi < grp.length){ const n = grp[gi++]; n.grp = 1; n.show = true; n.full = true; n.off = false; n.c1 = Math.random() < .45 ? 3 + ((Math.random() * 14) | 0) : -1; S.seats.push({ c, sd, p: n }); } }
-  S.s = -6; S.v = 0; S.hz = []; S.done = 0; S.endT = 0; let s = 64; for (let i = 0; i < 17; i++){ S.hz.push({ s, type: pick(['L', 'R', 'H', 'G']), v: (Math.random() * 3) | 0, lead: i < 3 ? 1.6 : LP(1, .6, (i - 3) / 13), on: false, slot: null, t: 0 }); s += i < 3 ? 40 : R(24, 36) - (i > 8 && Math.random() < .45 ? 12 : 0); }
+  S.s = -6; S.v = 0; S.hz = []; S.done = 0; S.endT = 0; let s = 64; for (let i = 0; i < 17; i++){ S.hz.push({ s, type: pick(['L', 'R', 'H', 'G']), v: (Math.random() * 3) | 0, lead: i < 3 ? 1.6 : LP(1, .8, (i - 3) / 13),   /* park_v13: 最後の方 0.6秒 → 0.8秒 (本人「のばす」) */ on: false, slot: null, t: 0 }); s += i < 3 ? 40 : R(24, 36) - (i > 8 && Math.random() < .45 ? 12 : 0); }
   yaw = 0; pitch = 0; for (const g of C1.carM) g.visible = true;
   stageBanner('NO.1　なんでもコースター', 'なんでも使って落とそうとしてくる。来る方向を見て、一瞬でよけろ（A：左へ　D：右へ　S：かがむ　W・スペース：とぶ）'); }
 function seatPos(c, sd, out, dy = .3){ onTrack(_o3, S.s - c * C1.gap, .1); _o3.updateMatrixWorld(); return out.set(-sd * .45, dy, -.25).applyMatrix4(_o3.matrixWorld); }
