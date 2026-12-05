@@ -21,7 +21,7 @@
 <!-- /quiet -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>どつかの遊園地</title><!-- park_v1 park_v2 park_v3 park_v4 park_v5 park_v6 park_v7 park_v8 park_v9 park_v10 park_v11 park_v12 park_v13 -->
+<title>どつかの遊園地</title><!-- park_v1 park_v2 park_v3 park_v4 park_v5 park_v6 park_v7 park_v8 park_v9 park_v10 park_v11 park_v12 park_v13 park_v14 park_v15 park_v16 park_v17 park_v18 -->
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"BIZ UDPGothic","Yu Gothic UI","Hiragino Kaku Gothic ProN","Meiryo",sans-serif;user-select:none}
@@ -281,8 +281,8 @@ const T2 = { x: AX(2), w: 8, len: 816, zS: 96, goal: -800, lane: x => clamp(Math
   /* park_v11: わな 46こ・7種類 (前から順に)。w 足もとの糸 (とびこえる)・h 首の高さの糸 (かがむ)・f 床の火 (ますごとに ふき出す)・n 床を走るノコギリ・p数 落とし穴の床 (緑の点 = 安全。数 = 列の数)・s数 とげの床 (黒い点 = あぶない)・c数 落ちてくる天井 (数 = こ数) */
   const seq = 'w p4 h f w h n s5 w w p5 f h w n w s5 p5 w f n h n p6 w s6 h f w h p6 n w f s6 f w p7 h n w w f s7 w h p7 n h f s6 w n'.split(' ');   /* park_v12: 落ちてくる天井 (c) は なくした (本人「隠す気ないだろ 消して」) */ let z = -26, pi = 0, si = 0;
   seq.forEach((q, i) => { const k = q[0], n = +q.slice(1), N = T2.traps.length; if (k === 'p'){ T2.traps.push({ type: 'pit', z, n, d: 2.4, ms: Math.max(.05, .1 - pi * .008), decoy: pi >= 2 }); pi++; z -= n * 2.4 + 12; } else if (k === 's'){ T2.traps.push({ type: 'spike', z, n, d: 2.4, ms: Math.max(.08, .13 - si * .012) }); si++; z -= n * 2.4 + 12; }
-    else if (k === 'c'){ T2.traps.push({ type: 'crush', z, n, d: 3, per: Math.max(1.9, 2.7 - N * .02) }); z -= n * 4.2 + 11; } else { T2.traps.push({ type: { w: 'wire', h: 'hwire', f: 'flame', n: 'saw' }[k], z, per: k === 'f' ? Math.max(1.7, 2.5 - N * .015) : Math.max(1.6, 2.6 - N * .02) }); z -= k === 'w' && seq[i + 1] === 'w' ? 4 : 11; } });
-  T2.fireOn = (t, l, at) => (((at ?? st) + l * t.per / 4) % t.per) < t.per * .45; T2.sawX = t => x + 3.5 * Math.sin(st * 6.283 / t.per + t.z);
+    else if (k === 'c'){ T2.traps.push({ type: 'crush', z, n, d: 3, per: Math.max(1.9, 2.7 - N * .02) }); z -= n * 4.2 + 11; } else { T2.traps.push({ type: { w: 'wire', h: 'hwire', f: 'flame', n: 'saw' }[k], z, per: k === 'f' ? Math.max(2.1, 3.1 - N * .019) : Math.max(1.6, 2.6 - N * .02) }); z -= k === 'w' && seq[i + 1] === 'w' ? 4 : 11; } });
+  T2.fireOn = (t, l, at) => (((at ?? st) + l * t.per / 4) % t.per) < t.per * .36;   /* park_v14: 火が消えている時間を のばした (1周を長く・出ている割合を 45% → 36%。本人「炎が出るまでの時間を少し長く」) */ T2.sawX = t => x + 3.5 * Math.sin(st * 6.283 / t.per + t.z);
   const mMark = std({ color: 0x5ab87a, roughness: .6, emissive: 0x0c2a16 }), mDecoy = std({ color: 0xb8785a, roughness: .6, emissive: 0x2a140c }), mWire = std({ color: 0x46464e, roughness: .7, emissive: 0x16161c }), mNail = std({ color: 0x7a7a84, roughness: .4, metalness: .6 }), mScr = std({ color: 0x1c1c20, roughness: 1 }), mHole = bas(0x0c0c10), mFire = new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: .88, depthWrite: false }), mGlow = bas(0xffc040);
   for (const t of T2.traps){
     if (t.type === 'pit'){ t.rows = []; for (let r = 0; r < t.n; r++){ const row = { safe: 0, mark: box(0, .003, 0, t.ms, .012, t.ms, mMark), decoys: [] }; for (let l = 0; l < 4; l++) row.decoys.push(box(0, .003, 0, t.ms, .012, t.ms, mDecoy)); t.rows.push(row); } }
@@ -709,6 +709,9 @@ const living = () => people.filter(p => p.alive);
 const who = p => p.isPlayer ? 'あなた' : p.no + '番の人';
 const gw = (a, b) => settings.gore ? a : b;   /* こわい表現: あり / なし で 言葉を変える */
 const inGame = () => player.alive && !ghost;
+/* park_v16: このパソコンの フォルダから開いた時だけ true (ウェブ = https では false)。NO.1・NO.2 のスキップに使う */
+const LOCAL_PC = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+function skipStage(){ if (!LOCAL_PC || state !== 'play' || !inGame() || (stage !== 1 && stage !== 2) || elapsed < COUNTDOWN) return; const k = stage; for (const c in keys) keys[c] = false; endStage(); showMsg('NO.' + k + '「' + NAMES[k] + '」をスキップした（このパソコンだけの機能）', 3.5); }
 function makeRunner(no, isPlayer){ const r = { no, isPlayer, pos: new THREE.Vector3(), vy: 0, radius: .3, alive: true, heading: 0, speedNow: 0, phase: Math.random() * 6, show: false, full: false, hide: false, grp: 0, m: null };
   if (!isPlayer){ const k = no; r.look = { shirt: SHIRTS[(k * 7) % SHIRTS.length], pants: PANTS[(k * 3) % PANTS.length], hair: HAIRS[(k * 5) % HAIRS.length], skin: [0xf1c7a5, 0xe8b894, 0xd9a47f][k % 3], scale: 1 + ((k * 37) % 12) / 100, look: {} }; r.colShirt = new THREE.Color(r.look.shirt); r.colSkin = new THREE.Color(r.look.skin); }
   return r; }
@@ -787,8 +790,8 @@ function stage1(dt){ st += dt; const me = inGame(), sm = S.s - C1.me[0] * C1.gap
     for (let i = 0; i < S.hz.length; i++){ const h = S.hz[i]; if (!h.on) continue; if (pc < h.s && sc >= h.s){ if (p.isPlayer){ if (S.pose !== NEED[h.type]) knock(seat, h); else { S.done++; beep(990, .08, .06); } } else if (p.c1 === i) knock(seat, h); } else if (h.s > sc && h.s - sc < 7 && !p.isPlayer) want = p.c1 === i ? '' : NEED[h.type]; }
     if (p.isPlayer || !p.alive) continue; const m = model(p); seatPos(seat.c, seat.sd, _c, .3 + (want === 'J' ? .55 : 0)); m.group.position.copy(_c); p.pos.copy(_c); m.group.quaternion.copy(_o3.quaternion); if (want === 'L') m.group.rotateZ(-.5); else if (want === 'R') m.group.rotateZ(.5); else if (want === 'D') m.group.rotateX(.9);
     m.legL.rotation.x = m.legR.rotation.x = -1.5; m.armL.rotation.x = m.armR.rotation.x = want ? -.6 : -2.6 + Math.sin(st * 9 + p.no) * .25; }
-  if (me){ onTrack(_o3, sm, .1); _o3.updateMatrixWorld(); const px = .45 + (pose === 'L' ? .5 : pose === 'R' ? -.5 : 0), py = 1.5 + (pose === 'D' ? -.6 : pose === 'J' ? .6 : 0); camera.position.copy(_c.set(px, py, -.15).applyMatrix4(_o3.matrixWorld)); player.pos.copy(camera.position); player.pos.y -= 1.5;
-    yaw = clamp(yaw, -1.3, 1.3); pitch = clamp(pitch, -.9, .9); camera.quaternion.copy(_o3.quaternion); camera.rotateY(Math.PI + yaw); camera.rotateX(pitch); camera.rotateZ(pose === 'L' ? .3 : pose === 'R' ? -.3 : 0); }
+  if (me){ onTrack(_o3, sm, .1); _o3.updateMatrixWorld(); const kk = Math.min(1, dt * 12), tx = pose === 'L' ? .3 : pose === 'R' ? -.3 : 0, ty = pose === 'D' ? -.45 : pose === 'J' ? .5 : 0; S.cx = (S.cx || 0) + (tx - (S.cx || 0)) * kk; S.cy = (S.cy || 0) + (ty - (S.cy || 0)) * kk;   /* park_v16: 目を高く・少し後ろに。よける動きは なめらかに 少しだけ (本人「カメラ直せ」) */ camera.position.copy(_c.set(.45 + S.cx, 2 + S.cy, -.35).applyMatrix4(_o3.matrixWorld)); player.pos.copy(camera.position); player.pos.y -= 2 + S.cy;
+    yaw = clamp(yaw, -1.3, 1.3); pitch = clamp(pitch, -.9, .9); p1(sm + 10, _d); camera.up.set(0, 1, 0); camera.lookAt(_d.x, _d.y + 1.1, _d.z);   /* いつも 10m 先の線路を見る (水平は かたむかない) */ camera.rotateY(yaw); camera.rotateX(pitch); camera.rotateZ(S.cx * .3); }
   else if (ghost){ p1(S.s - 17, _a); p1(S.s - 5, _b); camera.position.set(_a.x + 3.5 + yaw * 3, _a.y + 5, _a.z); camera.lookAt(_b.x, _b.y + 1, _b.z); }
   if (S.s >= C1.len && S.v <= 0){ S.endT += dt; if (S.endT > 1.2) endStage(); } }
 
@@ -811,7 +814,7 @@ function stage2(dt){ st += dt; const me = inGame(), TR = T2.traps;
       else if (k === 'flame'){ if (Math.abs(z - t.z) < .55 && T2.fireOn(t, T2.lane(p.pos.x))){ die('あなたは床の火に' + gw('焼かれた', '当たってアウト')); break; } }
       else if (k === 'saw'){ if (Math.abs(z - t.z) < .3 && Math.abs(p.pos.x - T2.sawX(t)) < .6 && jy < .75){ die('あなたは床のノコギリに' + gw('切られた', '当たってアウト')); break; } }
       else if (k === 'pit'){ if (gr && z <= t.z && z > t.z - t.n * t.d){ const r = Math.floor((t.z - z) / t.d), row = t.rows[r], l = T2.lane(p.pos.x); if (Math.abs(p.pos.x - T2.lx(row.safe)) > 1.3){ T2.hole(t, r, l); die('あなたは落とし穴に' + gw('落ちた', '落ちてアウト'), true, -30); break; } } }
-      else if (k === 'spike'){ if (gr && z <= t.z && z > t.z - t.n * t.d){ const r = Math.floor((t.z - z) / t.d), row = t.rows[r]; if (!row.ok.some((o, l) => o && Math.abs(p.pos.x - T2.lx(l)) <= 1.3)){ T2.spk(t, r, T2.lane(p.pos.x)); die('あなたは床から出たとげに' + gw('さされた', '当たってアウト')); break; } } }
+      else if (k === 'spike'){ if (gr && z <= t.z && z > t.z - t.n * t.d){ const u = (t.z - z) / t.d, r = Math.floor(u), f = (u - r) * t.d, okAt = rr => rr < 0 || rr >= t.n || t.rows[rr].ok.some((o, l) => o && Math.abs(p.pos.x - T2.lx(l)) <= 1.7);   /* park_v15: 当たりを ゆるく (本人「針 シビアすぎ」)。横は 0.7m まで はみ出してよい。列の さかい目から 0.6m は となりの列で 安全なら 助かる */ if (!(okAt(r) || (f < .6 && okAt(r - 1)) || (f > t.d - .6 && okAt(r + 1)))){ T2.spk(t, r, T2.lane(p.pos.x)); die('あなたは床から出たとげに' + gw('さされた', '当たってアウト')); break; } } }
       else for (const b of t.blocks) if (b.o < 1.5 && z < b.z0 && z > b.z0 - t.d){ die('あなたは落ちてきた天井に' + gw('つぶされた', 'はさまれてアウト')); break; } if (!p.alive) break; }
     S.pz = z; if (p.alive && z < T2.goal){ endStage(); return; } }
   let left = 0; for (const n of S.grp){ if (!n.alive || !n.show) continue; left++; const q = n.t2; if (q.wait > 0){ q.wait -= dt; continue; } let sp = q.sp, tx = q.hx, stop = false; const z = n.pos.z;   /* わなの外では 自分の列 hx へ もどる */
@@ -846,9 +849,9 @@ function stage3(dt){ st += dt; const me = inGame(), gx = G3.x;
     m.group.position.copy(n.pos); m.group.rotation.set(-1.2 + u * 1.6, Math.PI, 0); m.armL.rotation.x = m.armR.rotation.x = -2.8; m.legL.rotation.x = m.legR.rotation.x = .2; }
   if (me){ const p = player;
     if (S.ph === 'wait'){ const near = p.pos.z < 16.4 && Math.abs(p.pos.x - gx) < 1.8; setPrompt(near ? 'E：ショットガンの中に入る（コントローラーは A）' : ''); if (near && S.eTap && S.fired[0]){ S.ph = 'in'; S.t0 = st; setPrompt(''); $('fade').style.opacity = 1; } else if (near && S.eTap) showMsg('先の組の発射を待て', 1.5); }
-    else if (S.ph === 'in'){ const c = 3 - Math.floor(st - S.t0); $('hint').textContent = c > 0 ? '発射まで ' + c : ''; camera.position.set(G3.muz[0], G3.muz[1] - 4, G3.muz[2] + 5); camera.rotation.set(G3.el * .8, 0, 0); if (st - S.t0 >= 3){ S.ph = 'fly'; $('fade').style.opacity = 0; p.pos.set(G3.muz[0], G3.muz[1], G3.muz[2]); { const v0 = G3.v * R(.94, 1.06); S.vel = new THREE.Vector3(R(-5, 5), v0 * Math.sin(G3.el), -v0 * Math.cos(G3.el)); S.spin = 1.6; }   /* park_v5: 向きと速さが 毎回 少しずれる。はじめは 体が回る */ yaw = 0; pitch = -.15; fire3(1); } }
-    else if (S.ph === 'fly'){ const ax = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), az = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0); S.vel.x += (S.wind + ax * 2.8) * dt; S.vel.z -= az * 2 * dt; S.vel.y -= G3.g * dt; p.pos.addScaledVector(S.vel, dt);
-      S.spin = Math.max(0, S.spin - dt); camera.position.set(p.pos.x, p.pos.y + 1.2, p.pos.z); camera.rotation.set(pitch + Math.sin(st * 7) * S.spin * .25, yaw, Math.sin(st * 9) * S.spin * .5); const h = G3.h(p.pos.x, p.pos.z); G3.shadow.visible = true; G3.shadow.position.set(p.pos.x, h + .18, p.pos.z); G3.shadow.scale.setScalar(1 + Math.max(0, p.pos.y - h) * .03);
+    else if (S.ph === 'in'){ const c = 3 - Math.floor(st - S.t0); $('hint').textContent = c > 0 ? '発射まで ' + c : ''; camera.position.set(G3.muz[0], G3.muz[1] - 4, G3.muz[2] + 5); camera.rotation.set(G3.el * .8, 0, 0); if (st - S.t0 >= 3){ S.ph = 'fly'; $('fade').style.opacity = 0; p.pos.set(G3.muz[0], G3.muz[1], G3.muz[2]); { const v0 = G3.v * R(.94, 1.06); S.vel = new THREE.Vector3(R(-5, 5), v0 * Math.sin(G3.el), -v0 * Math.cos(G3.el)); S.spin = 1.6; S.hd = clamp(-S.vel.x * .012, -.3, .3); S.bk = 0; S.st3 = 0; S.sz3 = 0; }   /* park_v5: 向きと速さが 毎回 少しずれる。はじめは 体が回る */ yaw = 0; pitch = -.15; fire3(1); } }
+    else if (S.ph === 'fly'){ const ax = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), az = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0); if (ax) S.st3 = 1; if (az) S.sz3 = 1; if (S.st3) S.vel.x += ((ax ? ax * 14 : S.wind * 4) - S.vel.x) * Math.min(1, dt * 6); else S.vel.x += S.wind * dt; if (S.sz3) S.vel.z += ((az > 0 ? -35 : az < 0 ? 10 : 0) - S.vel.z) * Math.min(1, dt * 5);   /* park_v18: 押した向きへ すぐ動く・はなすと止まる (本人「9999999% ぐらい効くと 出来る」)。1回も押していない間は 発射の いきおいのまま */   /* park_v17: 曲がる力を 約3倍に (本人「向き変えられねぇ」) */ S.vel.y -= G3.g * dt; p.pos.addScaledVector(S.vel, dt);
+      S.spin = Math.max(0, S.spin - dt); camera.position.set(p.pos.x, p.pos.y + 1.2, p.pos.z); { const k3 = Math.min(1, dt * 6); S.hd = (S.hd || 0) + (clamp(-S.vel.x * .012, -.3, .3) - (S.hd || 0)) * k3; S.bk = (S.bk || 0) + (-ax * .22 - (S.bk || 0)) * k3; }   /* park_v17: カメラが 飛んでいる向きを向く。曲がる間は かたむく */ camera.rotation.set(pitch + Math.sin(st * 7) * S.spin * .25, yaw + S.hd, Math.sin(st * 9) * S.spin * .5 + S.bk); const h = G3.h(p.pos.x, p.pos.z); G3.shadow.visible = true; G3.shadow.position.set(p.pos.x, h + .18, p.pos.z); G3.shadow.scale.setScalar(1 + Math.max(0, p.pos.y - h) * .03);
       $('hint').textContent = ''; for (const m of G3.mines) if (Math.hypot(p.pos.x - m.x, p.pos.y + .9 - m.y, p.pos.z - m.z) < m.r){ thump(70, .9, .5); die('あなたは機雷に' + gw('ぶつかって、ふき飛んだ', 'ぶつかってアウト'), true, 0); return; }
       if (p.pos.y <= h + .05){ p.pos.y = h; const pd = G3.pads.find(q => Math.hypot(p.pos.x - q.wx, p.pos.z - q.z) < q.r); G3.shadow.visible = false; if (pd){ p.pos.y = pd.y; S.ph = 'land'; S.t0 = st; beep(880, .15, .2); showMsg('ネットに着地した！', 2); } else die('あなたは' + (h > .5 ? '山' : '地面') + 'に' + gw('ぶつかった', 'ぶつかってアウト')); } }
     else if (S.ph === 'land'){ camera.position.set(p.pos.x, p.pos.y + 1.6, p.pos.z); camera.rotation.set(pitch, yaw, 0); if (st - S.t0 > 2.2) endStage(); }
@@ -1082,9 +1085,9 @@ function update(dt){ elapsed += dt;
   updateDolls(); hud(); }
 function hud(){ const L = living().length, me = inGame(); let tm = stage ? 'NO.' + stage : '広場', sub = '';
   if (stage === 0) sub = ghost ? 'まもなく次のアトラクション' : `道は一直線。まっすぐ進んで、光っている門（NO.${S.next}「${NAMES[S.next]}」）の入口で E　｜　M：地図（現在地が分かる）`;
-  else if (stage === 1) sub = me ? `よけた ${S.done}／${S.hz.length}　｜　今のしせい：<b>${POSEN[S.pose || '']}</b><br>A：左へ　D：右へ　S：かがむ　W・スペース：とぶ（コントローラーは 左スティック）` : 'コースターを見ている';
-  else if (stage === 2){ const z = me ? player.pos.z : 0; tm = me ? 'のこり ' + Math.max(0, Math.round(Math.min(800, z - T2.goal))) + 'メートル' : tm; sub = 'わなは6種類。床とかべの、ほんの少しの印を見のがすな<br>スペース：とぶ　C：かがむ（コントローラーは X）　シフト：走る'; }
-  else if (stage === 3) sub = S.ph === 'fly' ? `風：<b>${S.wind > 0 ? '右へ →' : '← 左へ'}</b> 流される　｜　W・A・S・D で向きを変える。黒いかげが、落ちる場所` : `風：<b>${S.wind > 0 ? '右へ →' : '← 左へ'}</b>　｜　ショットガンの後ろの入口へ行って E`;
+  else if (stage === 1) sub = me ? `よけた ${S.done}／${S.hz.length}　｜　今のしせい：<b>${POSEN[S.pose || '']}</b><br>A：左へ　D：右へ　S：かがむ　W・スペース：とぶ（コントローラーは 左スティック）` + (LOCAL_PC ? '<br>R：このアトラクションをスキップ（コントローラーは L。このパソコンだけ）' : '') : 'コースターを見ている';
+  else if (stage === 2){ const z = me ? player.pos.z : 0; tm = me ? 'のこり ' + Math.max(0, Math.round(Math.min(800, z - T2.goal))) + 'メートル' : tm; sub = 'わなは6種類。床とかべの、ほんの少しの印を見のがすな<br>スペース：とぶ　C：かがむ（コントローラーは X）　シフト：走る' + (LOCAL_PC && me ? '<br>R：このアトラクションをスキップ（コントローラーは L。このパソコンだけ）' : ''); }
+  else if (stage === 3) sub = S.ph === 'fly' ? `風：<b>${S.wind > 0 ? '右へ →' : '← 左へ'}</b> 流される　｜　A・D・W・S：押した向きへ動く（はなすと止まる）（コントローラーは 左スティック）。黒いかげが、落ちる場所` : `風：<b>${S.wind > 0 ? '右へ →' : '← 左へ'}</b>　｜　ショットガンの後ろの入口へ行って E`;
   else if (stage === 4){ const left = Math.max(0, H4.T - st); tm = `のこり ${Math.ceil(left)}秒`; sub = '床が光ったら、すぐ外へ出ろ。赤く光ったら デカい雷（真ん中 または はし）'; }
   else if (stage === 5){ tm = `チームの制限時間 ${Math.ceil(Math.max(0, S.T))}秒`; sub = `今の字：<b>「${S.kana}」</b>　次の番：${S.team[S.turn] ? who(S.team[S.turn]) : ''}<br>「ん」で終わる言葉を言ったら負け。100秒だれも負けないと、全員が脱落`; }
   else if (stage === 6){ tm = `${Math.min(3, Math.floor(S.slot / S.ps.length) + 1)}周目／3周`; sub = `今の字：<b>「${S.kana}」</b>　次の番：${who(S.ps[S.turn])}` + (player.a6 && me ? `<br>あなたは <b>${meTxt()}</b>${player.a6.gone ? '（今、消されている）' : ''}` : ''); }
@@ -1111,7 +1114,7 @@ addEventListener('keydown', e => {
   if ((e.code === 'Escape' || e.code === 'KeyP') && state === 'play' && !locked){ if (mapOn){ toggleMap(false); return; } setPaused(!paused); e.preventDefault(); return; }
   if (state === 'play' && !paused && !e.repeat){
     if (cardCb){ const n = cardHand.length; if (/^(Digit|Numpad)[1-4]$/.test(e.code)){ pickCard(+e.code.slice(-1) - 1); return; } if (e.code === 'KeyA' || e.code === 'ArrowLeft'){ cardSel = (cardSel + n - 1) % n; drawCards(); } else if (e.code === 'KeyD' || e.code === 'ArrowRight'){ cardSel = (cardSel + 1) % n; drawCards(); } else if (e.code === 'KeyE' || e.code === 'Enter'){ pickCard(cardSel); return; } }
-    if (e.code === 'KeyQ' && ghost){ finishAll('end'); return; } if (e.code === 'KeyF' && ghost) fastFwd = !fastFwd; if (e.code === 'KeyE') S.eTap = true; }
+    if (e.code === 'KeyR' && LOCAL_PC && (stage === 1 || stage === 2) && inGame()){ skipStage(); return; } if (e.code === 'KeyQ' && ghost){ finishAll('end'); return; } if (e.code === 'KeyF' && ghost) fastFwd = !fastFwd; if (e.code === 'KeyE') S.eTap = true; }
   if (!e.repeat) keyT[e.code] = performance.now(); keys[e.code] = true; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
