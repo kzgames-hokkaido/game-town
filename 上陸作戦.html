@@ -21,7 +21,7 @@
 <!-- /quiet -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>上陸作戦</title><!-- war_v2 war_v3 war_v4 war_v5 war_v6 war_v7 war_v8 war_v9 war_v10 war_v11 war_v12 war_v13 war_v14 war_v15 war_v16 war_v17 war_v18 war_v19 war_v20 war_v21 war_v22 war_v23 war_v24 war_v25 war_v26 war_v27 -->
+<title>上陸作戦</title><!-- war_v28 --><!-- war_v2 war_v3 war_v4 war_v5 war_v6 war_v7 war_v8 war_v9 war_v10 war_v11 war_v12 war_v13 war_v14 war_v15 war_v16 war_v17 war_v18 war_v19 war_v20 war_v21 war_v22 war_v23 war_v24 war_v25 war_v26 war_v27 -->
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"BIZ UDPGothic","Yu Gothic UI","Hiragino Kaku Gothic ProN","Meiryo",sans-serif;user-select:none}
@@ -68,6 +68,7 @@ ul{margin:6px 0 12px;padding-left:1.3em;line-height:1.8;color:#dfe3ee}
 kbd{display:inline-block;border:1px solid #667;border-bottom-width:2px;border-radius:4px;padding:0 6px;font-size:12px;color:#fff;background:#2a2d3a;margin:0 1px}
 #err{position:fixed;left:0;right:0;bottom:0;padding:12px;background:#a02020;color:#fff;text-align:center;display:none;z-index:20}
 a.sub{text-align:center;text-decoration:none}
+#scope{position:fixed;inset:0;display:none;pointer-events:none}#scope svg{position:absolute;left:0;top:0;width:100%;height:100%}   /* war_v28 */
 #panel{position:absolute;left:14px;bottom:14px;background:rgba(10,12,24,.82);border:2px solid #ffd24a;border-radius:12px;padding:10px 14px;color:#fff;min-width:270px}
 #panel .big{font-size:22px;font-weight:800;color:#ffd24a}
 #panel .sub{font-size:15px;color:#cfd6e4;margin-top:4px;line-height:1.6}
@@ -92,6 +93,9 @@ a.sub{text-align:center;text-decoration:none}
 <div id="red"></div>
 <style>#msg{white-space:normal!important;width:max-content;max-width:92vw;text-align:center}#red{transition:opacity .3s;background:radial-gradient(ellipse at center,rgba(200,0,0,.22) 25%,rgba(150,0,0,.95) 100%)}#dmgTxt{position:fixed;left:50%;top:60%;transform:translateX(-50%);font-size:30px;font-weight:900;color:#ff5a5a;text-shadow:0 3px 12px #000,0 0 4px #000;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}#dmgDir{position:fixed;left:50%;top:50%;width:300px;height:300px;transform:translate(-50%,-50%);opacity:0;transition:opacity .25s;pointer-events:none}#dmgDir i{position:absolute;left:50%;top:0;margin-left:-30px;border-left:30px solid transparent;border-right:30px solid transparent;border-bottom:40px solid rgba(255,40,40,.95);filter:drop-shadow(0 0 6px #000)}</style>
 <div id="gogView" style="position:fixed;inset:0;pointer-events:none;display:none;border-radius:42%/48%;box-shadow:0 0 0 200px #151515,inset 0 0 90px 30px rgba(0,0,0,.55);background:rgba(110,160,210,.1)"></div><div id="dmgTxt"></div><div id="dmgDir"><i></i></div>   <!-- war_v18: ダメージの字 と うたれた方向 -->
+<!-- war_v28: 狙撃兵のスコープ (scopeM = 黒いふちとレンズ。息でゆれる・うつと はねる ／ scopeR = 十字の線。動かない) -->
+<div id="scope"><svg id="scopeM" viewBox="-500 -500 1000 1000" preserveAspectRatio="xMidYMid meet"><defs><radialGradient id="scG" cx="0" cy="0" r="450" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#9fd0ff" stop-opacity=".04"/><stop offset=".78" stop-color="#6aa0d8" stop-opacity=".07"/><stop offset=".92" stop-color="#000" stop-opacity=".6"/><stop offset="1" stop-color="#000" stop-opacity="1"/></radialGradient></defs><path d="M-6000 -6000H6000V6000H-6000Z M450 0A450 450 0 1 0 -450 0A450 450 0 1 0 450 0Z" fill="#000" fill-rule="evenodd"/><circle r="451" fill="url(#scG)"/><circle r="449" fill="none" stroke="#16222e" stroke-width="5"/><ellipse cx="-190" cy="-235" rx="160" ry="56" fill="#fff" opacity=".04" transform="rotate(-36 -190 -235)"/></svg>
+<svg id="scopeR" viewBox="-500 -500 1000 1000" preserveAspectRatio="xMidYMid meet"><g stroke="#080808" fill="#080808"><line x1="-452" y1="0" x2="-150" y2="0" stroke-width="9"/><line x1="150" y1="0" x2="452" y2="0" stroke-width="9"/><line x1="0" y1="165" x2="0" y2="452" stroke-width="9"/><line x1="0" y1="-452" x2="0" y2="-150" stroke-width="4"/><line x1="-150" y1="0" x2="-9" y2="0" stroke-width="1.6"/><line x1="9" y1="0" x2="150" y2="0" stroke-width="1.6"/><line x1="0" y1="-150" x2="0" y2="-9" stroke-width="1.6"/><line x1="0" y1="9" x2="0" y2="165" stroke-width="1.6"/><circle cx="-120" cy="0" r="3"/><circle cx="0" cy="-120" r="3"/><circle cx="-90" cy="0" r="3"/><circle cx="0" cy="-90" r="3"/><circle cx="-60" cy="0" r="3"/><circle cx="0" cy="-60" r="3"/><circle cx="-30" cy="0" r="3"/><circle cx="0" cy="-30" r="3"/><circle cx="30" cy="0" r="3"/><circle cx="0" cy="30" r="3"/><circle cx="60" cy="0" r="3"/><circle cx="0" cy="60" r="3"/><circle cx="90" cy="0" r="3"/><circle cx="0" cy="90" r="3"/><circle cx="120" cy="0" r="3"/><circle cx="0" cy="120" r="3"/><line x1="-16" y1="45" x2="16" y2="45" stroke-width="1.6"/><text x="22" y="49" font-size="13" stroke="none" font-family="sans-serif">2</text><line x1="-12" y1="75" x2="12" y2="75" stroke-width="1.6"/><text x="18" y="79" font-size="13" stroke="none" font-family="sans-serif">4</text><line x1="-8" y1="105" x2="8" y2="105" stroke-width="1.6"/><text x="14" y="109" font-size="13" stroke="none" font-family="sans-serif">6</text><line x1="-5" y1="135" x2="5" y2="135" stroke-width="1.6"/><text x="11" y="139" font-size="13" stroke="none" font-family="sans-serif">8</text></g><circle r="2.2" fill="#d02020"/></svg></div>
 <div id="hud">
   <div id="timer">まもなく開始</div>
   <div id="obj"></div>
@@ -857,7 +861,7 @@ wxInit();
 // ===================== 兵士・船・箱 =====================
 let soldiers = [], boats = [], boxes = [], blasts = [], tracers = [], flags = [], bags = [];   /* bags: 回復兵が置く回復バッグ (war_v2) */
 let outT = 0, state = 'title', paused = false, locked = false, elapsed = 0, front = 0, capP = 0, msgT = 0, wave = { us: 0, de: 0 }, tickets = { us: 0, de: 0 }, shellT = 5, mySide = 'us', myCls = 'rifle', spectate = false, winner = '', kills = 0, deaths = 0;
-const keys = {}; let yaw = Math.PI, pitch = 0, camY = 1.6, bob = 0, mouseDown = false, zoom = false; const gpos = new THREE.Vector3();
+const keys = {}; let yaw = Math.PI, pitch = 0, camY = 1.6, bob = 0, mouseDown = false, zoom = false, scopeKick = 0, scopeT = 0, scopeB = 0; const gpos = new THREE.Vector3();
 const helmGeo = new THREE.SphereGeometry(.178, 16, 10, 0, Math.PI * 2, 0, Math.PI * .52), helmRim = new THREE.CylinderGeometry(.215, .215, .02, 18);   /* war_v2: 頭と髪をすっぽりおおう */
 function makeSoldier(side, cls, isPlayer){ const S = SIDE[side], s = { side, cls, C: CLS[cls], isPlayer, pos: new THREE.Vector3(), vy: 0, radius: .32, alive: true, hp: 100, helmet: true, heading: side === 'us' ? Math.PI : 0, speedNow: 0, phase: R(0, 6), cd: R(0, 1), think: R(0, .3), target: null, lane: R(-W + 4, W - 4), spot: null, ammo: CLS[cls].clip, reloadT: 0, boat: null, carrier: false, stuck: 0, side2: 0, gren: GREN, grCd: 0, ammoP: PISTOL.clip, relP: 0, cdP: 0, wpn: 0 };   /* war_v23 */
   if (!isPlayer){ const k = (Math.random() * 1000) | 0; s.m = makePerson({ shirt: S.shirt, pants: S.pants, hair: HAIRS[k % HAIRS.length], skin: [0xf1c7a5, 0xe8b894, 0xd9a47f][k % 3], scale: 1 + (k % 8) / 100, look: { hair: 'short' } });   /* war_v2: みんな短い髪の男の兵士 (女性・帽子の人は出ない) */
@@ -1074,6 +1078,11 @@ function updatePlayer(dt){ const p = player;
   p.crouch = !!keys.KeyC; const sp = (p.crouch ? 1.7 : (keys.ShiftLeft || keys.ShiftRight) ? 5.6 : 3.5) * p.C.speed, ox = p.pos.x, oz = p.pos.z; moveBody(p, dx * sp * dt, dz * sp * dt, dt); const mv = Math.hypot(p.pos.x - ox, p.pos.z - oz); p.speedNow = mv / dt; bob += mv * 2.9;
   camY += ((p.crouch ? 1.0 : 1.6) - camY) * Math.min(1, dt * 10); camera.position.set(p.pos.x, p.pos.y + camY + Math.sin(bob) * (mv > .001 ? .03 : 0), p.pos.z); camera.rotation.set(pitch, yaw, 0);
   const wantFov = zoom && p.C === CLS.sniper ? 22 : 70; if (Math.abs(camera.fov - wantFov) > .5){ camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 12); camera.updateProjectionMatrix(); }
+  /* war_v28: スコープ。k = のぞき具合 (0 = ふつう 〜 1 = のぞききった)。半分をこえたら レンズを出す。出入りの間は 画面を少しぼかす。十字の線 scopeR は動かさない (ねらいは ずれない) */
+  { const sc = $('scope'), k = clamp((70 - camera.fov) / 48, 0, 1), on = wantFov < 70 && p.alive, show = on && k > .5; if (p.cd > (p.cdPrev || 0) + .3 && show) scopeKick = 1; p.cdPrev = p.cd; scopeKick = Math.max(0, scopeKick - dt * 4.5); scopeT += dt;
+    if (show){ sc.style.display = 'block'; sc.style.opacity = clamp((k - .5) / .3, 0, 1); $('cross').style.display = 'none'; const sx = Math.sin(scopeT * .9) * 5 + Math.sin(scopeT * 2.3) * 2, sy = Math.cos(scopeT * 1.2) * 4 - scopeKick * 46; $('scopeM').style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) scale(${(1 + scopeKick * .07).toFixed(3)})`; $('scopeR').style.filter = scopeKick > .25 ? 'blur(2px)' : ''; }
+    else if (sc.style.display !== 'none'){ sc.style.display = 'none'; $('cross').style.display = ''; }
+    const bl = k > .06 && k < .94 ? Math.sin(k * Math.PI) * 5 : scopeKick > .5 && show ? 2 : 0; if (bl !== scopeB){ scopeB = bl; canvas.style.filter = bl > .3 ? `blur(${bl.toFixed(1)}px)` : ''; } }
   if (mouseDown && (p.C === CLS.mg || p.C === CLS.assault || p.C === CLS.para || !p.shotHeld)){ p.shotHeld = true; playerShoot(); } if (!mouseDown) p.shotHeld = false;
   if (p.onShip){ const b = boats.filter(q => q.st === 'load' && q.riders.length < 8).sort((a, c) => Math.abs(a.sx - p.pos.x) - Math.abs(c.sx - p.pos.x))[0]; if (!b) prompt = '小さな船がもどってくるのを待とう'; else if (p.pos.z < SHIP.dz + 2.2 && Math.abs(b.sx - p.pos.x) < 2.6){ prompt = 'E：小さな船に乗る（座る）'; if (keys.KeyE){ keys.KeyE = false; boardBoat(p, b); beep(660, .1, .15); } } else prompt = p.pos.z > 300.5 ? '前のとびらを出ると小さな船。後ろのとびらから食堂・寝室、横のとびらから武器庫・医務室に入れる' : '前にとまっている小さな船まで歩いて、乗ろう'; }   /* war_v11 */
   if (!p.helmet){ const b = boxes.find(q => q.side === p.side && q.n > 0 && Math.hypot(q.x - p.pos.x, q.z - p.pos.z) < 2); if (b){ prompt = 'E：ヘルメット箱からヘルメットをかぶる（のこり ' + b.n + '）'; if (keys.KeyE){ keys.KeyE = false; if (takeHelmet(p, b)){ showMsg('ヘルメットをかぶった', 1.5); beep(700, .08, .1); } } } }
@@ -1191,7 +1200,7 @@ loop();
     { id: '10', name: 'やらかしくん', how: 'L字マンション鬼ごっこで、3回エレベーターを落とす' },
     { id: '11', name: '連帯責任', how: 'L字マンション鬼ごっこで、自分でグループを作り、仲間が1人以上欠けた状態で死亡する' }
   ];
-  var GAMES = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'hunter', 'kankeri', 'drone', 'quiz', 'snow', 'survey', 'tower', 'footprint', 'shopping', 'balance', 'disaster', 'labyrinth', 'survival', 'royale', 'rope', 'hotel', 'steel', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio'];
+  var GAMES = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'hunter', 'kankeri', 'drone', 'quiz', 'snow', 'survey', 'tower', 'footprint', 'shopping', 'balance', 'disaster', 'labyrinth', 'survival', 'royale', 'rope', 'hotel', 'steel', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio', 'park'];
   function fresh(){ return { unlocked: {}, clears: {}, stats: {} }; }
   function load(){ try { var d = JSON.parse(localStorage.getItem(KEY)); if (d && d.unlocked) return d; } catch (e){} return fresh(); }
   function save(){ try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e){} }
