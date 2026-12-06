@@ -21,7 +21,7 @@
 <!-- /quiet -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>どつかの遊園地</title><!-- park_v1 park_v2 park_v3 park_v4 park_v5 park_v6 park_v7 park_v8 park_v9 park_v10 park_v11 park_v12 park_v13 park_v14 park_v15 park_v16 park_v17 park_v18 -->
+<title>どつかの遊園地</title><!-- park_v1 park_v2 park_v3 park_v4 park_v5 park_v6 park_v7 park_v8 park_v9 park_v10 park_v11 park_v12 park_v13 park_v14 park_v15 park_v16 park_v17 park_v18 park_v19 -->
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"BIZ UDPGothic","Yu Gothic UI","Hiragino Kaku Gothic ProN","Meiryo",sans-serif;user-select:none}
@@ -710,8 +710,8 @@ const who = p => p.isPlayer ? 'あなた' : p.no + '番の人';
 const gw = (a, b) => settings.gore ? a : b;   /* こわい表現: あり / なし で 言葉を変える */
 const inGame = () => player.alive && !ghost;
 /* park_v16: このパソコンの フォルダから開いた時だけ true (ウェブ = https では false)。NO.1・NO.2 のスキップに使う */
-const LOCAL_PC = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-function skipStage(){ if (!LOCAL_PC || state !== 'play' || !inGame() || (stage !== 1 && stage !== 2) || elapsed < COUNTDOWN) return; const k = stage; for (const c in keys) keys[c] = false; endStage(); showMsg('NO.' + k + '「' + NAMES[k] + '」をスキップした（このパソコンだけの機能）', 3.5); }
+const LOCAL_PC = true;   /* park_v19: ウェブでも スキップできるように (本人「スキップ機能も公開して」)。前は file: と 確かめ用サーバーの時だけ true */
+function skipStage(){ if (!LOCAL_PC || state !== 'play' || !inGame() || (stage !== 1 && stage !== 2) || elapsed < COUNTDOWN) return; const k = stage; for (const c in keys) keys[c] = false; endStage(); showMsg('NO.' + k + '「' + NAMES[k] + '」をスキップした', 3.5); }
 function makeRunner(no, isPlayer){ const r = { no, isPlayer, pos: new THREE.Vector3(), vy: 0, radius: .3, alive: true, heading: 0, speedNow: 0, phase: Math.random() * 6, show: false, full: false, hide: false, grp: 0, m: null };
   if (!isPlayer){ const k = no; r.look = { shirt: SHIRTS[(k * 7) % SHIRTS.length], pants: PANTS[(k * 3) % PANTS.length], hair: HAIRS[(k * 5) % HAIRS.length], skin: [0xf1c7a5, 0xe8b894, 0xd9a47f][k % 3], scale: 1 + ((k * 37) % 12) / 100, look: {} }; r.colShirt = new THREE.Color(r.look.shirt); r.colSkin = new THREE.Color(r.look.skin); }
   return r; }
@@ -1085,8 +1085,8 @@ function update(dt){ elapsed += dt;
   updateDolls(); hud(); }
 function hud(){ const L = living().length, me = inGame(); let tm = stage ? 'NO.' + stage : '広場', sub = '';
   if (stage === 0) sub = ghost ? 'まもなく次のアトラクション' : `道は一直線。まっすぐ進んで、光っている門（NO.${S.next}「${NAMES[S.next]}」）の入口で E　｜　M：地図（現在地が分かる）`;
-  else if (stage === 1) sub = me ? `よけた ${S.done}／${S.hz.length}　｜　今のしせい：<b>${POSEN[S.pose || '']}</b><br>A：左へ　D：右へ　S：かがむ　W・スペース：とぶ（コントローラーは 左スティック）` + (LOCAL_PC ? '<br>R：このアトラクションをスキップ（コントローラーは L。このパソコンだけ）' : '') : 'コースターを見ている';
-  else if (stage === 2){ const z = me ? player.pos.z : 0; tm = me ? 'のこり ' + Math.max(0, Math.round(Math.min(800, z - T2.goal))) + 'メートル' : tm; sub = 'わなは6種類。床とかべの、ほんの少しの印を見のがすな<br>スペース：とぶ　C：かがむ（コントローラーは X）　シフト：走る' + (LOCAL_PC && me ? '<br>R：このアトラクションをスキップ（コントローラーは L。このパソコンだけ）' : ''); }
+  else if (stage === 1) sub = me ? `よけた ${S.done}／${S.hz.length}　｜　今のしせい：<b>${POSEN[S.pose || '']}</b><br>A：左へ　D：右へ　S：かがむ　W・スペース：とぶ（コントローラーは 左スティック）` + (LOCAL_PC ? '<br>R：このアトラクションをスキップ（コントローラーは L）' : '') : 'コースターを見ている';
+  else if (stage === 2){ const z = me ? player.pos.z : 0; tm = me ? 'のこり ' + Math.max(0, Math.round(Math.min(800, z - T2.goal))) + 'メートル' : tm; sub = 'わなは6種類。床とかべの、ほんの少しの印を見のがすな<br>スペース：とぶ　C：かがむ（コントローラーは X）　シフト：走る' + (LOCAL_PC && me ? '<br>R：このアトラクションをスキップ（コントローラーは L）' : ''); }
   else if (stage === 3) sub = S.ph === 'fly' ? `風：<b>${S.wind > 0 ? '右へ →' : '← 左へ'}</b> 流される　｜　A・D・W・S：押した向きへ動く（はなすと止まる）（コントローラーは 左スティック）。黒いかげが、落ちる場所` : `風：<b>${S.wind > 0 ? '右へ →' : '← 左へ'}</b>　｜　ショットガンの後ろの入口へ行って E`;
   else if (stage === 4){ const left = Math.max(0, H4.T - st); tm = `のこり ${Math.ceil(left)}秒`; sub = '床が光ったら、すぐ外へ出ろ。赤く光ったら デカい雷（真ん中 または はし）'; }
   else if (stage === 5){ tm = `チームの制限時間 ${Math.ceil(Math.max(0, S.T))}秒`; sub = `今の字：<b>「${S.kana}」</b>　次の番：${S.team[S.turn] ? who(S.team[S.turn]) : ''}<br>「ん」で終わる言葉を言ったら負け。100秒だれも負けないと、全員が脱落`; }
