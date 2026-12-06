@@ -105,7 +105,7 @@ a.sub{text-align:center;text-decoration:none}
   <p>街の裏路地の奥。看板のない店。暗くて、けむくて、客はだまって台をにらんでいる。中には<b>ぜんぶちがうパチンコ台が20台</b>と、<b>「沼」</b>とよばれる恐怖の台、それに<b>スロット</b>。お金は、ゲームをクリアしてもらった<b>所持金（円）</b>を使う。</p>
   <ul>
     <li><b>パチンコ台</b>（20台、ぜんぶ別の台）：1回<b>400円</b>で玉20発。<kbd>スペース</kbd>でハンドルを回すと<b>玉は自動でどんどん発射</b>される（もう一度おすと止まる）。<kbd>↑</kbd><kbd>↓</kbd>でハンドルの強さ。<b>30発に1発</b>くらいが当たり穴に入る（1発入ると<b>5万円</b>）</li>
-    <li><b>沼</b>（いちばん奥）：玉は<b>1発1,000円</b>。3万円ポッキー（30発）・5万円ポッキー（50発）・10万円ポッキー（100発）で買う。関門が3つ：<b>①釘の森</b>（30発に1発しか通れない）→<b>②門番</b>（ドアが気まぐれに開いたり閉じたり。3発に1発）→<b>③恐怖の3段クルーン</b>（皿が縦に3段。穴は3つ・4つ・5つで、正解は1つだけ）。門番を通ると1万円、1段目・2段目の正解で3万円・10万円、ぜんぶ通ると<b>大当たり 300万円</b></li>
+    <li><b>沼</b>（いちばん奥）：玉は<b>1発1,000円</b>。3万円ポッキー（30発）・5万円ポッキー（50発）・10万円ポッキー（100発）・100万円ポッキー（1000発）で買う。関門が3つ：<b>①釘の森</b>（30発に1発しか通れない）→<b>②門番</b>（ドアが気まぐれに開いたり閉じたり。2発に1発）→<b>③恐怖の3段クルーン</b>（皿が縦に3段。穴は3つ・4つ・5つで、正解は1つだけ）。門番を通ると1万円、1段目・2段目の正解で3万円・10万円、ぜんぶ通ると<b>大当たり 300万円</b></li>
     <li><b>スロット</b>：1回<b>200円</b>。3つそろえると大当たり（７＝50倍・💎＝20倍・⭐＝10倍・🔔＝6倍・🍒＝4倍。2つそろいは 200円もどる）</li>
   </ul>
   <div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>：歩く　<kbd>E</kbd>：台にすわる／立つ　<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>：玉を買う　<kbd>スペース</kbd>：ハンドル（自動発射）／スロットを回す　<kbd>↑</kbd><kbd>↓</kbd>：強さ　<kbd>Q</kbd>：店を出る　マウス：見回す</div>
@@ -725,7 +725,7 @@ function stepMachine(M, dt){
   M.t += dt; M.rot += dt * 1.6;
   if (M.auto){ M.fireT -= dt; if (M.fireT <= 0){ M.fireT = .4; fire(M, M.power + (M.npc ? R(-.03, .03) : 0)); } }
   if (M.npc){ M.npc.t -= dt; if (M.npc.t <= 0){ M.npc.t = R(4, 12); M.power = clamp(M.power + R(-.12, .12), .3, 1); if (M.left < 5) M.left += 100; M.auto = Math.random() < .85; } }
-  if (M.kind === 'numa'){ const gt = M.gate; gt.t -= dt; if (gt.t <= 0){ gt.open = !gt.open; gt.t = gt.open ? R(.5, 1.0) : R(1.0, 2.0); } }
+  if (M.kind === 'numa'){ const gt = M.gate; gt.t -= dt; if (gt.t <= 0){ gt.open = !gt.open; gt.t = R(.5, 1.0);   /* casino_v18: 開いている時間と 閉じている時間を 同じ長さに (2発に1発 通る。前は 3発に1発) */ } }
   if (M.proto){ if (M.tulipT > 0) M.tulipT -= dt; stepDyn(M, dt); }
   for (const b of M.balls){ b.life += dt; if (b.st === 'free'){ b.vy += G * dt; const ns = Math.max(1, Math.min(6, Math.ceil(Math.hypot(b.vx, b.vy) * dt / 4))), sdt = dt / ns; /* casino_v8: すりぬけ防止 */
       for (let si = 0; si < ns; si++){ b.x += b.vx * sdt; b.y += b.vy * sdt; if (b.x < 14){ b.x = 14; b.vx = Math.abs(b.vx) * .5; } if (b.x > PW - 14){ b.x = PW - 14; b.vx = -Math.abs(b.vx) * .5; } if (b.y < 14){ b.y = 14; b.vy = Math.abs(b.vy) * .3; }
@@ -843,14 +843,14 @@ const slog = [];
 function logS(t){ slog.unshift(t); slog.length = Math.min(slog.length, 6); drawSeat(); }
 function newGame(){ player = { pos: new THREE.Vector3(0, 0, 2), vy: 0, radius: .3, alive: true }; yaw = Math.PI; pitch = .05; seated = null; $('seat').style.display = 'none'; makePeople(); startYen = yenOf(); $('feed').innerHTML = ''; slog.length = 0; drawHud(); }
 function nearMach(){ let best = null, bd = 1.7; for (const M of MACH){ if (M.npc || M.reserved) continue; const d = Math.hypot(M.seat.x - player.pos.x, M.seat.z - player.pos.z); if (d < bd){ bd = d; best = M; } } return best; }
-function sitDown(M){ seated = M; lookX = 0; lookY = 0; player.pos.set(M.seat.x, 0, M.seat.z); if (M.kind !== 'slot') M.auto = false; slog.length = 0; $('seat').style.display = 'block'; logS(M.kind === 'numa' ? '沼にすわった。1・2・3 で玉を買う' : M.kind === 'slot' ? 'スペースで回す' : M.theme[0] + '。1・2・3 で玉を買う'); beep(440, .06, .05); }
+function sitDown(M){ seated = M; lookX = 0; lookY = 0; player.pos.set(M.seat.x, 0, M.seat.z); if (M.kind !== 'slot') M.auto = false; slog.length = 0; $('seat').style.display = 'block'; logS(M.kind === 'numa' ? '沼にすわった。1・2・3・4 で玉を買う' : M.kind === 'slot' ? 'スペースで回す' : M.theme[0] + '。1・2・3 で玉を買う'); beep(440, .06, .05); }
 function standUp(){ if (!seated) return; if (seated.kind !== 'slot') seated.auto = false; seated = null; $('seat').style.display = 'none'; }
-function buy(M, k){ const packs = M.kind === 'numa' ? [[30, 30000, '3万円ポッキー'], [50, 50000, '5万円ポッキー'], [100, 100000, '10万円ポッキー']] : [[20, 400, '400円'], [100, 2000, '2,000円'], [250, 5000, '5,000円']]; const p = packs[k]; if (!p) return; if (!payYen(p[1], M.kind === 'numa' ? '裏カジノ 沼' : '裏カジノ パチンコ')){ logS('お金が足りない'); beep(200, .1, .06); return; } M.left += p[0]; logS(p[2] + ' → 玉 ' + p[0] + '発'); beep(700, .08, .08); drawHud(); }
+function buy(M, k){ const packs = M.kind === 'numa' ? [[30, 30000, '3万円ポッキー'], [50, 50000, '5万円ポッキー'], [100, 100000, '10万円ポッキー'], [1000, 1000000, '100万円ポッキー']] : [[20, 400, '400円'], [100, 2000, '2,000円'], [250, 5000, '5,000円']]; const p = packs[k]; if (!p) return; if (!payYen(p[1], M.kind === 'numa' ? '裏カジノ 沼' : '裏カジノ パチンコ')){ logS('お金が足りない'); beep(200, .1, .06); return; } M.left += p[0]; logS(p[2] + ' → 玉 ' + p[0] + '発'); beep(700, .08, .08); drawHud(); }
 function drawSeat(){ const M = seated; if (!M) return; const numa = M.kind === 'numa';
   if (M.kind === 'slot'){ $('seat').innerHTML = '<h2>スロット</h2><div>所持金 <b class="k">' + yen(yenOf()) + '</b></div><div>1回 200円　<span class="k">スペース</span>：回す</div><div class="log">' + slog.map(l => '<div>' + l + '</div>').join('') + '</div><div style="font-size:12px;color:#9ab;margin-top:4px">E：立つ</div>'; return; }
   $('seat').innerHTML = '<h2>' + (numa ? '沼' : M.no + '番　' + M.theme[0]) + '</h2><div>所持金 <b class="k">' + yen(yenOf()) + '</b></div><div>玉 のこり <b style="color:#7dff9a">' + M.left + '</b> 発　発射 ' + M.fired + '　当たり ' + M.hits + '</div>'
     + '<div>ハンドル <span class="auto' + (M.auto ? ' on' : '') + '">' + (M.auto ? '回している（自動発射）' : '止まっている') + '</span>　<span class="k">スペース</span></div><div>強さ <span class="k">↑↓</span></div><div class="gauge"><span style="width:' + Math.round(M.power * 100) + '%"></span></div>'
-    + (numa ? '<div style="font-size:12px;color:#9ab"><span class="k">1</span> 3万円ポッキー（30発）<br><span class="k">2</span> 5万円ポッキー（50発）<br><span class="k">3</span> 10万円ポッキー（100発）<br>門番 1万円・1段目 3万円・2段目 10万円・制覇 ' + yen(NUMA_PRIZE) + '</div>'
+    + (numa ? '<div style="font-size:12px;color:#9ab"><span class="k">1</span> 3万円ポッキー（30発）<br><span class="k">2</span> 5万円ポッキー（50発）<br><span class="k">3</span> 10万円ポッキー（100発）<br><span class="k">4</span> 100万円ポッキー（1000発）（コントローラーは 十字キーの下）<br>門番 1万円・1段目 3万円・2段目 10万円・制覇 ' + yen(NUMA_PRIZE) + '</div>'
       : '<div style="font-size:12px;color:#9ab"><span class="k">1</span> 400円（20発）　<span class="k">2</span> 2,000円（100発）<br><span class="k">3</span> 5,000円（250発）　当たり 1発 ' + yen(NORMAL_WIN) + '</div>')
     + '<div class="log">' + slog.map(l => '<div>' + l + '</div>').join('') + '</div><div style="font-size:12px;color:#9ab;margin-top:4px">E：立つ</div>'; }
 function updatePlayer(dt){
@@ -903,7 +903,7 @@ addEventListener('keydown', e => {
   if (state === 'play' && !paused && !e.repeat){
     if (e.code === 'KeyE') eTap = true; if (e.code === 'KeyQ') endGame();
     if (seated){ const M = seated; if (e.code === 'Space'){ if (M.kind === 'slot') spin(M); else { M.auto = !M.auto; M.fireT = 0; if (M.auto && M.left <= 0){ M.auto = false; logS('玉がない。1・2・3 で両がえ'); beep(200, .1, .06); } drawSeat(); } }
-      if (M.kind !== 'slot' && /^(Digit|Numpad)[123]$/.test(e.code)) buy(M, +e.code.slice(-1) - 1); }
+      if (M.kind !== 'slot' && /^(Digit|Numpad)[1234]$/.test(e.code)) buy(M, +e.code.slice(-1) - 1); if (M.kind === 'numa' && e.code === 'Enter') buy(M, 3);   /* casino_v18: 4 (コントローラーは 十字キーの下) = 100万円ポッキー */ }
   }
   keys[e.code] = true; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
