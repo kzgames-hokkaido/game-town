@@ -111,7 +111,7 @@ a.sub{text-align:center;text-decoration:none}
     <li>いつ鉄骨に乗るかは、<b>自分たちで好きなタイミング</b>で決める。あなたの番が来たら「<b>行く？</b>」と聞かれる</li>
     <li>向こうのビルまで渡りきればクリア。クリアした人は屋上の階段から<b>一つ下の階のコンクリートの部屋</b>に入る（ほかの生き残った人もいっしょ）。部屋からは<b>出られない</b>が、モニターで<b>ほかのレースが観られる</b></li>
     <li><kbd>E</kbd> で、すぐ前の人を<b>押せる</b>（近くにいないと届かない。押さないこともできる）</li>
-    <li>鉄骨からはみ出したら、<b>脱落</b>（第一ゾーンは、落ちても下の緑のマットで助かる）。<b>まっすぐ</b>歩け</li>
+    <li>鉄骨からはみ出したら、<b>脱落</b>（第一ゾーンは、落ちても下の緑のマットで命は助かる。でも無傷ではない。10階の高さから落ちるので、必ず骨が折れる）。<b>まっすぐ</b>歩け</li>
     <li>落ちた人は<b>地下で働かされる</b>（3Dの地下を歩ける）。1日2分15秒（朝5秒は班の部屋で今日の仕事の発表・労働30秒・食事10秒・自由行動60秒・シャワー15秒・睡眠15秒。仕事の場所には黄色い矢印が立つ）。3日に1回 給料日。仕事は日がわり（石くだき・荷物運び・穴ほり・支柱直し）。ノルマが終わったら、好きなところを掘って化石さがし（アンモナイトの化石などが出ることがある）。班は8人（あなたと7人、必ず1班）。朝に仕事を聞いたら、部屋を出て廊下を通って労働所まで自分で歩く。外出券の行き先は A公園・B公園・C商店街・みらいモール から選ぶ。地下のお金<b>イソ</b>で、個室券や外出券が買える。日数とイソは<b>保存される</b></li>
     <li>ときどき<b>強い風</b>がふく。風がふいたら、<b>5秒以内に E を7回</b>おして、ふんばれ！</li>
     <li><kbd>C</kbd> で<b>しゃがめる</b>（鉄骨に手をつく）が、<b>失格</b>あつかいになり、<b>賞金を受け取る権利を失う</b>（渡りきれば、VIPのかけ金だけはもらえる）</li>
@@ -163,6 +163,43 @@ document.getElementById('finalBtn').onclick = function(){ location.href = '鉄�
 <div id="err">ゲームの部品を読みこめませんでした。インターネットにつないでから、もう一度ひらいてください。</div>
 <script>setTimeout(function(){if(!window.__ready)document.getElementById('err').style.display='block';},8000);</script>
 
+<!-- ===== みらい金道の 返す日を見張る部品 (kindo_due_snip.html) ===== -->
+<script>
+/* 2026-12-17 弟君「日数以内に借りた額と同じ額を返せないと その借金返済まで地下労働行き」。街・みらい金道・鉄骨渡り第一ゾーン (地下労働) の3つに 同じ物を入れる (KINDO_PAGE だけ ちがう)。
+   返す日を過ぎた借金 (w.loans) は おさいふから消して、localStorage の kindo_ug = { left, add, paid } へ移す (全部 イソ。10イソ = 1円)。
+     left = 返し終わるまでの のこり / add = まだ地下の借金 (S.debt) に 足していない分 / paid = 地下の外で 所持金で返した分 (次に地下へ入った時に S.debt から引く)
+   left が 0 になるまで 街と みらい金道には 入れない。地下では S.debt がへった分だけ left もへる (sync)。 */
+(function(){
+  var KEY = 'kindo_ug', PAGE = 'ug', box = null, going = false, last = null;
+  function raw(){ try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e){ return null; } }
+  function put(k){ try { if (!k || (k.left <= 0 && !k.paid)) localStorage.removeItem(KEY); else localStorage.setItem(KEY, JSON.stringify(k)); } catch (e){} }
+  function lock(){ var k = raw(); return k && k.left > 0 ? k : null; }
+  function day0(){ var d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function loans(){ return (window.WALLET && WALLET.get().loans) || []; }
+  function check(){ var t = day0(), late = loans().filter(function(l){ return l.due < t; }); if (!late.length) return; var w = WALLET.get(), yen = 0; late.forEach(function(l){ yen += l.left; }); w.loans = w.loans.filter(function(l){ return l.due >= t; }); WALLET.save(w);
+    var k = raw() || { left: 0, add: 0, paid: 0 }; k.left += yen * 10; k.add = (k.add || 0) + yen * 10; put(k); }
+  var E = window.KINDO = { raw: raw, lock: lock, check: check,
+    /* 街の左上の 所持金の下に出す字 */
+    hud: function(){ var L = loans(); if (!L.length) return ''; var s = 0, n = L[0]; L.forEach(function(l){ s += l.left; if (l.due < n.due) n = l; }); var d = Math.round((n.due - day0()) / 864e5), e = new Date(n.due); return '<div style="color:#ffb0a0;font-size:13px;line-height:1.5">借金 ' + s.toLocaleString() + '円<br>返す日 ' + (e.getMonth() + 1) + '月' + e.getDate() + '日<br>' + (d > 0 ? 'あと' + d + '日' : '今日まで') + '</div>'; },
+    /* 地下に入る時: 記録 S に 借金を足す。had = 前からの地下の記録があったか。足したら true */
+    enter: function(S, had){ check(); var k = raw(); last = null; if (!k) return false; var add = k.add || 0; if (!had && add){ S.debt = 0; S.debtNew = 0; } S.debt = Math.max(0, (S.debt || 0) - (k.paid || 0)) + add; k.paid = 0; k.add = 0; if (S.debt < k.left) S.debt = k.left; put(k); last = S.debt; return add > 0; },
+    /* 地下の借金がへった分を 引く。返し終わった時に true */
+    sync: function(S){ if (last === null){ last = S.debt || 0; return false; } var p = last - (S.debt || 0); last = S.debt || 0; if (p <= 0) return false; var k = lock(); if (!k) return false; k.left -= p; if (k.left < 0) k.left = 0; put(k); return k.left <= 0; },
+    /* 所持金で返す (地下の外で) */
+    payYen: function(){ var k = lock(); if (!k) return 0; var w = WALLET.get(), n = Math.min(Math.floor(w.yen / 10) * 10, k.left / 10); n = Math.floor(n); if (n <= 0) return 0; w.yen -= n; w.log.unshift({ t: Date.now(), n: -n, why: 'みらい金道に返した（期限切れ）' }); w.log = w.log.slice(0, 60); WALLET.save(w); k.left -= n * 10; var a = Math.min(k.add || 0, n * 10); k.add = (k.add || 0) - a; k.paid = (k.paid || 0) + (n * 10 - a); put(k); return n; } };
+  function cover(html){ if (!box){ box = document.createElement('div'); box.id = 'kindoLate'; box.className = 'screen on'; box.style.cssText = 'position:fixed;inset:0;z-index:9600;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-family:"BIZ UDPGothic","Hiragino Sans",sans-serif;padding:20px'; document.body.appendChild(box); } box.innerHTML = '<div style="max-width:680px;line-height:1.9;font-size:18px">' + html + '</div>'; if (document.pointerLockElement) document.exitPointerLock(); }
+  function uncover(){ if (box){ box.remove(); box = null; } }
+  function amt(k){ return '<b style="color:#ffd23a;font-size:26px">' + k.left.toLocaleString() + 'イソ</b>（' + Math.ceil(k.left / 10).toLocaleString() + '円）'; }
+  var H = '<h2 style="font-size:32px;margin:0 0 12px;color:#ff8a7a">みらい金道の返す日を過ぎた…</h2>';
+  function ugCover(){ var k = lock(); if (!k) return; var y = WALLET.get().yen, can = y >= 10; cover(H + '<p>のこりの借金 ' + amt(k) + '<br>返し終わるまで、地下で働く。街へは、もどれない。</p><p><button class="big" id="klGo">地下で働く</button></p><p><button class="sub" id="klPay"' + (can ? '' : ' disabled style="opacity:.4"') + '>所持金で返す（持っているお金 ' + y.toLocaleString() + '円）</button></p>');
+    document.getElementById('klGo').onclick = function(){ uncover(); document.getElementById('ugBtn').click(); };
+    document.getElementById('klPay').onclick = function(){ var n = E.payYen(); if (lock()) ugCover(); else { cover('<h2 style="font-size:32px;color:#8affb0">借金を返し終わった！</h2><p>' + n.toLocaleString() + '円を返した。地上へもどれる。</p><p><a class="big" style="color:#ffd23a;font-size:22px" href="街.html">街へもどる</a></p>'); going = true; } }; }
+  function tick(){ if (going || !window.WALLET || !document.body) return; check(); var k = lock();
+    if (PAGE === 'ug'){ if (k && !(window.__UG && window.__UG.on)){ if (!box && window.__UG && document.getElementById('title').classList.contains('on')) ugCover(); } else if (box) uncover(); return; }
+    if (k){ going = true; cover(H + '<p>みらい金道の人が、あなたをむかえに来た。<br>のこりの借金 ' + amt(k) + '<br>返し終わるまで、<b>地下労働</b>だ。</p>'); setTimeout(function(){ location.href = '鉄骨渡り第一ゾーン.html'; }, 4500); } }
+  setInterval(tick, 1000); addEventListener('load', tick); setTimeout(tick, 300);
+})();
+</script>
 <script type="module">
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -193,7 +230,7 @@ const FALLS = { 2: { 2: 18, 6: 25, 7: 12, 9: 40, 11: 30, 12: 50 }, 3: { 1: 20, 3
   4: { 2: 14, 3: 30, 4: 22, 6: 50, 7: 40, 9: 18, 10: 26, 11: 44 }, 5: { 1: 16, 2: 28, 3: 42, 4: 12, 5: 33, 6: 52, 8: 24, 9: 46, 10: 20, 11: 36, 12: 55 } };
 const FALL_WHY = ['バランスをくずして落ちた', '足をすべらせて落ちた', '風にあおられて落ちた', '足がすくんで、ふみはずして落ちた'];
 const MALE_HAIR = ['short', 'short', 'spiky', 'buzz', 'slick'];
-const DEP1 = [[11, 0], [MY_BIB, 2], [7, 4], [4, 6], [6, 8], [1, 10], [2, 12], [3, 14], [8, 16], [9, 18], [12, 20]];
+const DEP1 = [[11, 0], [MY_BIB, 2], [7, 4], [4, 6], [6, 8], [3, 10], [2, 12], [1, 14], [8, 16], [9, 18], [12, 20]];
 const GUST_DUR = 5, GUST_NEED = 7;  // 風: 5秒以内に E を7回 (ファイナルステージと同じ)
 /* 第1レース: ファイナルステージのメンバー (あなたをふくめて10人) と、決まった男の人2人 */
 const FINAL = ['けんた', '金髪の男', 'いぶき', 'そうた', 'まさと', 'かいと', 'ゆうき', 'けい', 'ひろと'];
@@ -813,14 +850,25 @@ function startFall(p, why, dir){
   else { feed(`${p.name}が${why}（脱落）`); if (p.tag) p.tag.visible = false; }
   if (p.isPlayer || race === player.race || player.goal) noiseHit(.4, .5, 1200);
 }
-/* 落ちても、いちばん下の緑のマットで受け止められる (第一ゾーン) */
+/* 落ちても、いちばん下の緑のマットで受け止められる (第一ゾーン)。ただし 無傷ではない (steel1_v19) */
+const HURTS = [['足の骨が折れた', 'l'], ['足の骨が折れた', 'l'], ['うでの骨が折れた', 'a'], ['うでの骨が折れた', 'a'], ['両足の骨が折れた', 'll'], ['足とうでの骨が折れた', 'la'], ['両うでの骨が折れた', 'aa']];   /* 本人「毎回折れるに決まってんだろ」→ 全員 必ず 骨折 (こわい表現の切りかえに関係なく)。2つ目は 折れる所 (l = 足, a = うで) */
+/* 本人「右上に書いて だれが読むんだよ。見た目でも 折れてるようにしろ」: うで・足を ひざ (ひじ) の所で 2つに分けて、先の半分を 横へ ありえない向きに 曲げる */
+function breakLimb(l, joint, side){ if (!l || l.userData.broken) return; l.userData.broken = true; const low = new THREE.Group(); low.position.set(0, joint, 0);
+  for (const c of [...l.children]){ if (!c.isMesh) continue; c.geometry.computeBoundingBox(); const bb = c.geometry.boundingBox, mid = (bb.max.y + bb.min.y) / 2, top = c.position.y + bb.max.y, bot = c.position.y + bb.min.y;
+    if (top <= joint + .03){ l.remove(c); c.position.y -= joint; low.add(c); }
+    else if (bot < joint - .03){ const up = (top - joint) / (top - bot), c2 = c.clone(); c.scale.y = up; c.position.y = (top + joint) / 2 - mid * up; c2.scale.y = 1 - up; c2.position.y = (bot - joint) / 2 - mid * (1 - up); low.add(c2); } }
+  l.add(low); low.rotation.set(R(.3, .7), 0, side * R(1.0, 1.35)); }
+function hurtOnMat(p){ const hh = HURTS[(Math.random() * HURTS.length) | 0]; p.hurt = hh[0];
+  if (p.m){ let sd = Math.random() < .5 ? 'L' : 'R'; for (const ch of hh[1]){ breakLimb(p.m[(ch === 'l' ? 'leg' : 'arm') + sd], ch === 'l' ? -.36 : -.28, sd === 'L' ? -1 : 1); if (hh[1][0] === hh[1][1]) sd = sd === 'L' ? 'R' : 'L'; } }
+  if (p.isPlayer){ feed('あなたはマットに落ちた。命は助かったが、' + p.hurt); showMsg('マットに落ちた。命は助かったが、' + p.hurt, 3); }
+  else if (p.race === race) feed(p.name + 'はマットに落ちた。命は助かったが、' + p.hurt); }
 function updateFall(p, dt){
   p.fallT += dt;
-  if (!p.onNet){ if (p.fallT < .35) p.pos.x += p.fallDir * 2.2 * dt; p.vy -= 22 * dt; p.pos.y += p.vy * dt; if (p.pos.y <= NET_Y){ p.pos.y = NET_Y; p.onNet = true; p.netT = 0; p.vy = 0; } }
+  if (!p.onNet){ if (p.fallT < .35) p.pos.x += p.fallDir * 2.2 * dt; p.vy -= 22 * dt; p.pos.y += p.vy * dt; if (p.pos.y <= NET_Y){ p.pos.y = NET_Y; p.onNet = true; p.netT = 0; p.vy = 0; hurtOnMat(p); } }
   else p.netT += dt;
   if (!p.m) return;
   if (!p.onNet){ p.m.group.position.set(p.pos.x, p.pos.y, p.pos.z); p.m.group.rotation.set(-p.fallT * p.spin * .5, p.heading, p.fallDir * p.fallT * 1.5, 'YXZ'); }
-  else { const b = Math.max(0, .5 - p.netT) * Math.sin(p.netT * 18) * .3; p.m.group.position.set(p.pos.x, NET_Y + .14 + b, p.pos.z); p.m.group.rotation.set(-Math.PI / 2, p.heading, 0, 'YXZ'); }   /* 落ちた人は、そのレースのあいだマットの上に残る */
+  else { const b = Math.max(0, .5 - p.netT) * Math.sin(p.netT * 18) * .3; p.m.group.position.set(p.pos.x, NET_Y + .14 + b, p.pos.z); p.m.group.rotation.set(-Math.PI / 2, p.heading, Math.sin(p.netT * 2.4 + p.pos.z) * .09, 'YXZ'); }   /* 落ちた人は、そのレースのあいだマットの上に残る (けがで 少し 体をよじる) */
 }
 /* 賞金をもらえるのは、各レースの1着と2着だけ (手をついた人はだめ) */
 const prize = p => p.goal && !p.dq && p.rank <= 2;
@@ -870,7 +918,7 @@ function updateNPC(n, dt){
     if (n.crouchAt !== undefined && onBeam(n) && n.pos.z >= n.crouchAt){ setCrouch(n, true); n.crouchAt = undefined; }   /* 鉄骨に手をつく (失格) */
     if (n.fallAt !== undefined && onBeam(n) && n.pos.z >= n.fallAt){ n.wobT = .9; n.wobWhy = n.fallWhy2; n.fallAt = undefined; return; }   /* 決まった場所で落ちる (第2〜第5レース) */
   }
-  n.pos.x += (L - n.pos.x) * Math.min(1, dt * 4); const oz = n.pos.z; n.pos.z += sp * dt; n.pos.y = H; n.speedNow = (n.pos.z - oz) / dt; n.heading = 0;
+  n.pos.x += (L - n.pos.x) * Math.min(1, dt * 4); const oz = n.pos.z; n.pos.z += sp * dt; n.pos.y = H; n.speedNow = dt > 0 ? (n.pos.z - oz) / dt : 0; n.heading = 0; if (n.phase !== n.phase) n.phase = 0;   /* steel1_v19: 0 ÷ 0 で 体が消えるのを ふせぐ */
   if (n.pos.z > LEN + .8){ n.pos.y = H; reachGoal(n); }
   animModel(n, dt);
   if ((gust && onBeam(n)) || n.clashT){ n.m.armL.rotation.set(0, 0, -1.25); n.m.armR.rotation.set(0, 0, 1.25); } else { n.m.armL.rotation.z = -.16; n.m.armR.rotation.z = .16; }
@@ -895,7 +943,7 @@ function updateScript1(dt){
   if (S1.branch === 'no' && !player.went){ const p12 = B1(12); if ((p12.went && p12.pos.z > 2.5) || gone(p12)) markWent(player); }   /* 12番の人が先に乗ってから */
   const b = B1, step = n => { S1.step = n; S1.st = 0; };
   // 7番と4番は、前の人たちが落ちるまで、ゴールの手前で待つ。11番は鉄骨のまん中で止まる
-  if (S1.step === 0 && !S1.init){ S1.init = true; b(7).gateZ = LEN - 5; b(4).gateZ = LEN - 5; b(11).gateZ = 45; b(11).pace = .55; b(2).gapMin = 1.0; b(3).gapMin = .95; b(1).gateZ = 22; b(8).gateZ = 30; b(9).gapMin = .9; b(6).gapMin = 1.0; }   /* 6番は4番のすぐ後ろについて歩く */
+  if (S1.step === 0 && !S1.init){ S1.init = true; b(7).gateZ = LEN - 5; b(4).gateZ = LEN - 5; b(11).gateZ = 45; b(11).pace = .55; b(2).gapMin = 1.0; b(1).gapMin = .95; b(3).pace = .8; b(2).pace = 1.3; b(1).pace = 1.5; b(9).pace = 1.9; b(7).pace = 1.05; b(4).pace = 1.1; b(6).pace = 1.15;   /* steel1_v19: 前から 3・2・1。3番は 22m で止まらない (歩いたまま押される)。7番 (.72)・4番 (.62) を ふつうの速さにして、だれも落ちない長い時間を なくした (本人「タイミングとかも最悪。全部直せ」) */ b(8).pace = 1.75; b(8).gapMin = 1.5;   /* 本人「8番・9番は 7番の すぐ後ろの方にいる」: 8番は 速足で 7番に追いついて、すぐ後ろを歩く */ b(9).gapMin = .9; b(6).gapMin = 1.0; }   /* 6番は4番のすぐ後ろについて歩く */
   S1.init = S1.step !== 0 || S1.init;
   // あなたが 11番の人を押したら、12番の人がかけよって、あなたを押す
   if (S1.pushed && !player.falling){ const p12 = b(12); if (!gone(p12)){ if (!p12.went){ p12.depT = 0; markWent(p12); } p12.hurry = true; p12.hurryV = 4.8; p12.gapMin = .9; if (onBeam(p12) && onBeam(player) && player.pos.z - p12.pos.z < 1.25 && player.pos.z > p12.pos.z){ p12.hurry = false; p12.gateZ = p12.pos.z + .2; doPush(p12, player, '後ろの12番の人に押されて落ちた'); }   /* 押したあとは、その場で止まる (あとで落ちる) */ } }
@@ -903,8 +951,12 @@ function updateScript1(dt){
   switch (S1.step){
     case 0: if (onBeam(b(5)) && b(5).pos.z > 14){ wob(b(5), '足をすべらせて落ちた', .8); step(1); } break;
     case 1: { const p1 = b(1), p2 = b(2), p3 = b(3); if (gone(p1) || gone(p2) || gone(p3)){ step(2); break; }
-      if (p1.pos.z >= 21.5 && p1.pos.z - p2.pos.z < 1.3 && p2.pos.z - p3.pos.z < 1.25 && onBeam(p3)){ doPush(p3, p2, '後ろの人に押されて落ちた'); startFall(p1, '押されてきた人にぶつかって落ちた', -1); wob(p3, '押したはずみでバランスをくずして落ちた', 1.6); step(2); } } break;
-    case 2: if (gone(b(3)) && onBeam(b(9)) && onBeam(b(8)) && b(8).pos.z - b(9).pos.z < 1.3){ doPush(b(9), b(8), '後ろの9番の人に押されて落ちた'); b(9).gapMin = 1.0; step(3); } break;   /* 8番は、うしろの9番に押されて落ちる。そのあと9番は7番のすぐ後ろへ */
+      /* steel1_v19: 2番が 前の3番を押す。そのあと 2番と1番は 歩き続ける */
+      if (p3.pos.z >= 22 && p3.pos.z - p2.pos.z < 1.3 && p2.pos.z - p1.pos.z < 1.25 && onBeam(p1)){ doPush(p2, p3, '後ろの2番の人に押されて落ちた'); p2.pace = 1.0; p1.pace = 1.15; step(11); } } break;
+    case 11: { const p1 = b(1), p2 = b(2); if (gone(p1) || gone(p2)){ step(2); break; }
+      /* steel1_v19: 約7秒後に、1番が 前の2番を押す。1番は ゴールの手前まで歩いて待つ (最後の方で落ちる) */
+      if (S1.st >= 7 && onBeam(p1) && onBeam(p2) && p2.pos.z - p1.pos.z < 1.3){ doPush(p1, p2, '後ろの1番の人に押されて落ちた'); p1.gateZ = LEN - 7; p1.pace = 1.4; step(2); } } break;
+    case 2: if (gone(b(2)) && S1.st > 6 && b(7).pos.z >= LEN - 10 && b(4).pos.z >= LEN - 10 && onBeam(b(9)) && onBeam(b(8)) && b(8).pos.z - b(9).pos.z < 1.3){ doPush(b(9), b(8), '後ろの9番の人に押されて落ちた'); b(9).gapMin = 1.0; b(9).pace = 1.6;   /* steel1_v19: 押すのが おそくなった分、9番は 少し急ぐ */ step(3); } break;   /* 8番は、うしろの9番に押されて落ちる。そのあと9番は7番のすぐ後ろへ */
     case 3: { /* あなたのチーム (10・11・12番) の決着を、7番と4番がクリアする前につける */
       if (!(b(8).falling && onBeam(b(7)) && b(7).pos.z >= LEN - 6.5)) break;   /* 8番が落ちて、7番がゴールの直前まで来てから */
       const p11 = b(11), p12 = b(12);
@@ -915,12 +967,13 @@ function updateScript1(dt){
     case 4: if (S1.st > 1.6 && !gone(b(12))){ b(12).gateZ = null; wob(b(12), 'バランスをくずして落ちた', .9); step(6); } else if (S1.st > 1.6) step(6); break;
     case 5: S1.clash += dt; if (S1.clash > 2.6){ /* 3人とも鉄骨にしがみついて、全員失格 */ for (const p of [player, b(11), b(12)]){ if (gone(p)) continue; p.dq = true; p.crouch = true; p.clashT = false; } player.forceCrouch = true; player.frozen = false; b(11).gateZ = null; b(11).pace = 1.1; b(12).pace = 1.1;
       big('3人とも鉄骨にしがみついた… 全員失格', 3); showMsg('3人とも失格（賞金を受け取る権利なし）。でも、このまま渡りきれば、ファイナルステージへ行ける', 4.5); step(6); } break;
-    /* そのあと、ゴールの手前: 6番が落ちる → 7番 (金髪) がクリア → すぐ9番が落ちる → すぐ4番 (眼鏡) がクリア */
-    case 6: if (S1.st > 1.5 && b(8).falling && (gone(b(9)) || (onBeam(b(9)) && b(9).pos.z >= LEN - 7)) && (gone(b(6)) || (onBeam(b(6)) && b(6).pos.z >= LEN - 8))){ b(9).gateZ = b(9).pos.z; wob(b(6), 'ゴールの直前で、バランスをくずして落ちた', .8); step(7); } break;
-    case 7: if (gone(b(6)) && S1.st > 1.2){ b(7).gateZ = null; b(7).pace = 1.1; step(8); } break;
-    case 8: if (S1.st > 1.3 && b(4).gateZ !== null){ b(4).gateZ = null; b(4).pace = 1.1; }   /* 4番は7番の少しあとに歩きだす (7番と4番はほとんど続けてゴール) */
-      if (b(7).goal && !S1.f8){ S1.f8 = true; wob(b(9), 'ゴールの直前で、バランスをくずして落ちた', .5); }   /* 7番がゴールした直後に、9番が落ちる */
-      if (S1.f8 && b(4).goal) step(9); break;
+    /* steel1_v19: そのあと、ゴールの手前: 7番 (金髪) がクリア → 6番が落ちる → 1番が落ちる → 9番が落ちる → 4番 (眼鏡) がクリア */
+    case 6: if (S1.st > 1.5 && b(8).falling && (gone(b(9)) || (onBeam(b(9)) && b(9).pos.z >= LEN - 22)) && (gone(b(6)) || (onBeam(b(6)) && b(6).pos.z >= LEN - 8)) && (gone(b(1)) || (onBeam(b(1)) && b(1).pos.z >= LEN - 20) || S1.st > 40)){ b(9).gateZ = LEN - 6; b(7).gateZ = null; b(7).pace = 1.1; step(7); } break;
+    case 7: if (b(7).goal && S1.st > .6){ wob(b(6), 'ゴールの直前で、バランスをくずして落ちた', .8); step(8); } break;
+    case 8: if (gone(b(6)) && S1.st > 2.2 && (gone(b(1)) || b(1).pos.z >= LEN - 9 || S1.st > 10)){ wob(b(1), 'ゴールの直前で、バランスをくずして落ちた', .8); step(12); } break;
+    case 12: if (gone(b(1)) && S1.st > 2.2 && (gone(b(9)) || b(9).pos.z >= LEN - 8 || S1.st > 9)){ S1.f8 = true; wob(b(9), 'ゴールの直前で、バランスをくずして落ちた', .6); step(13); } break;
+    case 13: if (gone(b(9)) && S1.st > 1.6 && b(4).gateZ !== null){ b(4).gateZ = null; b(4).pace = 1.1; }   /* 9番が落ちてから、4番が歩きだす */
+      if (b(4).goal) step(9); break;
   }
 }
 // ---------- あなた ----------
@@ -1019,7 +1072,7 @@ function endGame(quit = false){
   const surv = people.filter(p => p.goal).length, dq = people.filter(p => p.goal && p.dq).length;
   $('resTitle').textContent = player.goal ? (player.dq ? '第一ゾーン クリア（失格）' : '第一ゾーン クリア！') : '脱落';
   const lines = raceLog.map(l => `<li>第${l.race}レース：ゴール ${l.goal}人（うち失格 ${l.dq}人）／ 脱落 ${l.out}人　賞金：${l.prize.length ? l.prize.map(b => b + '番').join('・') : 'なし'}</li>`).join('');
-  $('resText').innerHTML = `<p>${player.goal ? (prize(player) ? `渡りきった！ ${player.rank}着なので<b>賞金を受け取れる</b>。` : player.dq ? '渡りきったが、鉄骨に手をついたので<b>賞金を受け取る権利はない</b>。' : `渡りきった！ でも${player.rank}着なので<b>賞金はない</b>（賞金は1着と2着だけ）。`) + 'つぎは<b>ファイナルステージ</b>（落ちたら死ぬ）。' : deathBy + '（下の緑のマットで助かった）'}</p>`
+  $('resText').innerHTML = `<p>${player.goal ? (prize(player) ? `渡りきった！ ${player.rank}着なので<b>賞金を受け取れる</b>。` : player.dq ? '渡りきったが、鉄骨に手をついたので<b>賞金を受け取る権利はない</b>。' : `渡りきった！ でも${player.rank}着なので<b>賞金はない</b>（賞金は1着と2着だけ）。`) + 'つぎは<b>ファイナルステージ</b>（落ちたら死ぬ）。' : deathBy + '（下の緑のマットで命は助かったが、' + (player.hurt || '骨が折れた') + '）'}</p>`
     + (player.goal && player.betPaid ? `<p>VIPたちがあなたにかけていた <b>${betOf(player).toLocaleString()}円</b>をもらった（ファイナルステージの前に、もう受け取りずみ）</p>` : '') + (lines ? `<ul style="text-align:left">${lines}</ul>` : '') + `<p>生き残った人：${surv}人（うち失格 ${dq}人）／ 60人${raceLog.length < RACES ? '（とちゅうまで）' : ''}</p>`;
   $('finalBtn').style.display = player.goal ? 'inline-block' : 'none'; try { sessionStorage.setItem('steel_prize', String(prize(player) ? (player.rank === 1 ? 10000 : 5000) : 0)); } catch (e){}
   $('hud').style.display = 'none'; $('result').classList.add('on');
@@ -1069,16 +1122,15 @@ function renderMonitor(){
 function tick(){
   lastTick = performance.now();
   const real = Math.min(.25, clock.getDelta()) * (state === 'play' && !paused ? speedUp : 1), steps = Math.max(1, Math.ceil(real / .04)), dt = real / steps;
-  for (let i = 0; i < steps; i++){ if (state === 'play' && !paused && !asking) update(dt); else if (state === 'caught') updateCaught(dt); }
+  for (let i = 0; i < steps && dt > 0; i++){ if (state === 'play' && !paused && !asking) update(dt); else if (state === 'caught') updateCaught(dt); }   /* steel1_v19: 0秒の こま では 進めない */
   if (state === 'title'){ titleT += real * .05; camera.position.set(Math.sin(titleT) * 32, H + 14, -24 + Math.cos(titleT) * 10); camera.lookAt(0, H - 4, LEN / 2); }
   if (state !== 'title' && player && player.inside && !free) renderMonitor();
   renderer.render(scene, camera);
 }
-/* VIPたち (黒いスーツに金の仮面。だれかが落ちると、手をあげてよろこぶ) */
+/* VIPたち (黒いスーツ。仮面は 2026-12-07 に 本人が消した。だれかが落ちると、手をあげてよろこぶ) */
 const VIPS = [];
-{ const mask = std({ color: 0xd8b040, metalness: .9, roughness: .25 });
+{
   for (let i = 0; i < 10; i++){ const m = makePerson({ shirt: 0x15151a, pants: 0x15151a, hair: [0x111111, 0x8a8a8a, 0x2a1a10][i % 3], skin: [0xf1c7a5, 0xe8b894, 0xd9a47f][i % 3], scale: 1.04 + (i % 4) / 50, look: { hair: i % 3 ? 'slick' : 'short' } });
-    const mk2 = new THREE.Mesh(new THREE.BoxGeometry(.22, .09, .04), mask); mk2.position.set(0, 1.76, .115); m.group.add(mk2);
     const sd = i % 2 ? 1 : -1, v = { m, pos: new THREE.Vector3(sd * (17.3 + R(0, .9)), 0, 17 + ((i / 2) | 0) * 7 + R(-1, 1)), heading: sd < 0 ? Math.PI / 2 : -Math.PI / 2, speedNow: 0, phase: R(0, 6), cheerT: 0, eatT: R(1, 6), eating: 0 }; VIPS.push(v); animModel(v, 0); } }
 let vipFalls = 0;
 /* VIPのかけ金: 1人ずつ、VIPたちが「この人がクリアする」とかけた合計 (400〜700円・一の位は0)。ゴール側のビルの屋上の看板に貼り出す */
@@ -1171,7 +1223,8 @@ const MEAL_TK = { 'フルコースディナー券': ['🍽 フルコースディ
   let arrived = false, lastPX = 0, lastPZ = 0, mealAt = 'seat', tvEl = null; let S = null, on = false, built = false, hudEl, menuEl, mornEl, curTg = null, actT = 0, funEl, fun = null, holes = [], digSpot = null, helpEl, darkEl, karaEl, msgEl, t = 0, menu = null, ate = false, kara = null, tvCh = 0, bath = 0, airc = 22, intro = 0, slept = false, boss = 0, shopAt = -1, swingCd = 0, rockHp = 3, digHp = 3, carrying = false, lampBad = [], propBad = [], nearIdx = -1, extTo = 300, talkT = 0, msgT = 0, lastArea = '', near = null, digBad = [], zone = 'none', buzz = null, otherAt = -1;
   const O = { rocks: [], squad: [], mealN: [], roomN: [], walk: [], lights: [], tvScreen: null, bathWater: null, airFan: null, karaScreen: null, shopSigns: [], pick: null, intro3d: null, mark: null, digs: [], machines: [], otherN: [], ducks: [], lamps: [], props: [], face: null, faceW: null, pile: null, sack: null, jobSign: null, extLights: 0 };
   const load = () => { const rd = k => { try { const o = JSON.parse(localStorage.getItem(k)); return o && typeof o.day === 'number' ? o : null; } catch (e){ return null; } }; return rd(KEY) || rd(KEY + '_bak'); };   /* 本体がこわれていたら、ひかえ (bak) から読む */
-  const save = () => { try { const j = JSON.stringify(S); localStorage.setItem(KEY, j); localStorage.setItem(KEY + '_bak', j); } catch (e){} };
+  const kindoSync = () => { if (window.KINDO && S && KINDO.sync(S) && S.debt > 0) setTimeout(() => say('みらい金道の借金は、返し終わった。のこりは 地下の借金だけ（' + yen(S.debt) + '）', 6), 200); };   /* kindo_ug_fix: みらい金道の借金 */
+  const save = () => { kindoSync(); try { const j = JSON.stringify(S); localStorage.setItem(KEY, j); localStorage.setItem(KEY + '_bak', j); } catch (e){} };
   const rnd10 = (a, b) => Math.round((a + Math.random() * (b - a)) / 10) * 10; const pendUG = () => { try { return JSON.parse(localStorage.getItem('ug_pending') || 'null'); } catch (e){ return null; } };
 const fresh = () => ({ day: 1, t: 0, iso: 0, debt: 400000, debtReset: 1, debtNew: 1, work: 0, weekWork: 0, tickets: { room: 0, out: 0 }, items: [], squad: 1, roomDay: 0, outDay: 0, genki: 70, wear: [], payLog: [], total: 0, dug: 0 });
   const $u = id => document.getElementById(id), snd = (f, d, v) => { try { beep(f, d, v); } catch (e){} }, yen = n => n.toLocaleString() + 'イソ';
@@ -1454,9 +1507,10 @@ const doorOf = place => place === 'shower' ? [[321, 70], [324.4, 70], [325.6, 70
   const show = v => { for (const el of [hudEl, helpEl, $u('ugBtns')]) el.style.display = v ? (el.id === 'ugBtns' ? 'flex' : 'block') : 'none'; };
   let payAsk = 0, freed = false, genkiT = 0, lightT = 9;
 function debtClear(){ S.debt = 0; say('🎉 借金を完済した！ 自由だ… 地上へもどる', 5); snd(1318, .4, .12); setTimeout(() => { freed = true; try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '_bak'); } catch (e){} leave(); refreshTitle(); }, 5200); }
-function enter(){ ui(); build(); S = load() || fresh(); freed = false; try { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); } catch (e){}   /* 軽く (弟君「重すぎ」) */ if (S.t === undefined) S.t = 0;
+function enter(){ ui(); build(); const hadUG = !!load(); S = load() || fresh(); freed = false; try { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); } catch (e){}   /* 軽く (弟君「重すぎ」) */ if (S.t === undefined) S.t = 0;
   { if (!S.debtReset){ S.debtReset = 1; S.debt = 0; }   /* 2026-11-03: いまある記録の借金は 1回だけ 0 に (弟君の注文) */
-    const pend = pendUG(); if (pend && pend.debt){ S.debt = (S.debt || 0) + 400000; try { localStorage.removeItem('ug_pending'); } catch (e){} setTimeout(() => say('豪華客船で失格… 借金 40万イソ を背負って、地下へほうりこまれた（借金 合計 ' + yen(S.debt) + '）', 6), 600); }
+    const kAdd = window.KINDO && KINDO.enter(S, hadUG); if (kAdd) setTimeout(() => say('みらい金道に返せなかった… 借金 ' + yen(S.debt) + ' を返し終わるまで、地下で働く', 6), 600);
+    const pend = kAdd ? null : pendUG(); if (pend && pend.debt){ S.debt = (S.debt || 0) + 400000; try { localStorage.removeItem('ug_pending'); } catch (e){} setTimeout(() => say('豪華客船で失格… 借金 40万イソ を背負って、地下へほうりこまれた（借金 合計 ' + yen(S.debt) + '）', 6), 600); }
     else if (S.debtNew){ setTimeout(() => say('鉄骨渡りで落ちた… 借金 ' + yen(S.debt) + ' を背負って、地下で働かされる', 6), 600); } S.debtNew = 0; }   /* 借金は 必ず 40万イソ */   /* 借金 (弟君の注文): 鉄骨渡り 30万〜40万・豪華客船 100万〜120万。一の位は 0 */ rollAway(); S.dug = S.dug || 0; S.squad = 1;   /* 必ず1班 (弟君の注文) */ if (!S.pay50){ S.pay50 = 1; S.iso = 0; }   /* 2026-10-25 給料を最大5万イソにしたとき、持っているイソを1回だけ 0 にもどす (弟君の注文) */ rollJob(); jobDay(); intro = S.seenIntro ? 0 : 1; on = true; state = 'play'; paused = false; free = false; gust = null;
     Object.assign(player, { falling: false, onNet: false, goal: false, sit: false, vy: 0, crouch: false, frozen: false }); if (player.m) player.m.group.visible = false;
     $('hud').style.display = 'none'; $('ghostTint').style.display = 'none'; $('gust').style.display = 'none'; for (const id of ['title', 'result', 'pause']) $(id).classList.remove('on'); show(true); menu = null; menuEl.style.display = 'none'; lastArea = ''; place(); zone = zoneAt(); arrived = zone === 'mine'; save(); refreshTitle();
@@ -1688,7 +1742,7 @@ loop();
     { id: '10', name: 'やらかしくん', how: 'L字マンション鬼ごっこで、3回エレベーターを落とす' },
     { id: '11', name: '連帯責任', how: 'L字マンション鬼ごっこで、自分でグループを作り、仲間が1人以上欠けた状態で死亡する' }
   ];
-  var GAMES = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'hunter', 'kankeri', 'drone', 'quiz', 'snow', 'survey', 'tower', 'footprint', 'shopping', 'balance', 'disaster', 'labyrinth', 'survival', 'royale', 'rope', 'hotel', 'steel', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio', 'park'];
+  var GAMES = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'hunter', 'kankeri', 'drone', 'quiz', 'snow', 'survey', 'tower', 'footprint', 'shopping', 'balance', 'disaster', 'labyrinth', 'survival', 'royale', 'rope', 'hotel', 'steel', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio', 'park', 'wash'];
   function fresh(){ return { unlocked: {}, clears: {}, stats: {} }; }
   function load(){ try { var d = JSON.parse(localStorage.getItem(KEY)); if (d && d.unlocked) return d; } catch (e){} return fresh(); }
   function save(){ try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e){} }

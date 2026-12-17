@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<!-- ===== うしろでは静かに (全ページ共通。2026-12-01 弟君「なんかずっと音楽流れてんだけど」「知らねぇ奴の声も聞こえんだけど」) -->
+<script>
+/* エクスプローラーから ゲームを開くと、前のゲームのタブが うしろに残る。ゲームは うしろでも動きつづけるので、音楽や 読み上げの声が ずっと鳴っていた。
+   → このページが 見えなくなったら (ほかのタブを開いた・Chrome を小さくした・ほかのウィンドウの下になった)、音 (AudioContext) を止めて、声 (speechSynthesis) を出さない。
+     見えるようになったら 元にもどす。ゲームが自分で 音を止めている時 (ポーズ中) は、もどさない。ゲームの進み方は 変えない (音だけ) */
+(function(){ if (window.__QUIET) return; var list = [], hid = function(){ return document.hidden; }; window.__QUIET = { list: list };
+  function wrap(name){ var O = window[name]; if (!O || O.__quiet) return; var W = function(opt){ var c = opt === undefined ? new O() : new O(opt), rs = c.resume.bind(c), sp = c.suspend.bind(c); c.__gameOff = false;
+      c.resume = function(){ c.__gameOff = false; if (hid()) return Promise.resolve(); return rs(); };      /* うしろにいる間は 鳴らし始めない */
+      c.suspend = function(){ c.__gameOff = true; return sp(); };                                          /* ゲームが 自分で止めた (ポーズ) */
+      c.__rs = rs; c.__sp = sp; list.push(c); if (hid()){ try { sp(); } catch (e){} } return c; };
+    W.prototype = O.prototype; W.__quiet = true; try { Object.setPrototypeOf(W, O); } catch (e){} window[name] = W; }
+  var same = window.webkitAudioContext && window.webkitAudioContext === window.AudioContext; wrap('AudioContext'); if (same) window.webkitAudioContext = window.AudioContext; else wrap('webkitAudioContext');
+  var SS = window.speechSynthesis; if (SS && SS.speak){ var say = SS.speak.bind(SS); try { SS.speak = function(u){ if (hid()) return; say(u); }; } catch (e){} }   /* うしろにいる間は しゃべらない */
+  function apply(){ var h = hid(); for (var i = 0; i < list.length; i++){ var c = list[i]; try { if (c.state === 'closed') continue; if (h) c.__sp(); else if (!c.__gameOff) c.__rs(); } catch (e){} } if (h && SS){ try { SS.cancel(); } catch (e){} } }
+  document.addEventListener('visibilitychange', apply); addEventListener('pagehide', function(){ if (SS){ try { SS.cancel(); } catch (e){} } });
+})();
+</script>
+<!-- /quiet -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>巨大洗濯機</title><!-- wash_v1 -->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"BIZ UDPGothic","Yu Gothic UI","Hiragino Kaku Gothic ProN","Meiryo",sans-serif;user-select:none}
+#c{display:block;width:100vw;height:100vh}
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+#timer{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-size:34px;font-weight:700;text-shadow:0 2px 6px #000;letter-spacing:2px;white-space:nowrap}
+#obj{position:absolute;top:58px;left:50%;transform:translateX(-50%);font-size:17px;font-weight:700;color:#ffe9a8;text-shadow:0 2px 6px #000;white-space:nowrap}
+#alive{position:absolute;top:16px;right:18px;font-size:22px;font-weight:700;text-shadow:0 2px 6px #000;text-align:right}
+#mmwrap{position:absolute;top:12px;left:12px}
+#mm{display:block;border-radius:8px;border:2px solid rgba(255,255,255,.25)}
+#floor{position:absolute;top:6px;right:10px;font-size:24px;font-weight:800;text-shadow:0 1px 4px #000}
+#place{margin-top:6px;display:none;text-align:center;font-size:17px;font-weight:800;background:#1f3b63;border:2px solid #e8eef6;border-radius:6px;padding:3px 0;text-shadow:none}
+#stam{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);width:240px;height:12px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden}
+#stamfill{height:100%;width:100%;background:#7fd6ff}
+#cross{position:absolute;top:50%;left:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.7)}
+#acount{position:absolute;top:86px;left:50%;transform:translateX(-50%);font-size:26px;font-weight:800;color:#ffb347;text-shadow:0 0 8px #000;white-space:nowrap}
+#warn{position:absolute;top:max(22%,124px);left:50%;transform:translateX(-50%);font-size:30px;font-weight:800;color:#ff5a4a;text-shadow:0 0 10px #000;opacity:0;transition:opacity .2s;white-space:nowrap}
+#msg{position:absolute;top:36%;left:50%;transform:translateX(-50%);font-size:40px;font-weight:800;text-shadow:0 2px 10px #000;opacity:0;transition:opacity .4s;white-space:nowrap}
+#feed{position:absolute;right:18px;top:84px;text-align:right;font-size:18px}
+#feed div{background:rgba(0,0,0,.5);padding:4px 10px;border-radius:6px;margin-bottom:6px;transition:opacity 1s}
+#prompt{position:absolute;bottom:52px;left:50%;transform:translateX(-50%);font-size:20px;font-weight:700;background:rgba(0,0,0,.55);padding:6px 16px;border-radius:10px;display:none;white-space:nowrap}
+#inv{position:absolute;bottom:44px;left:18px;font-size:17px;font-weight:700;color:#ffe9a8;background:rgba(0,0,0,.5);padding:6px 12px;border-radius:10px;display:none;white-space:nowrap}
+#locker{position:fixed;inset:0;pointer-events:none;display:none;
+  background:linear-gradient(to bottom,#050506 0 28%,transparent 28% 66%,#050506 66%),
+             linear-gradient(to right,#050506 0 8%,transparent 8% 92%,#050506 92%),
+             repeating-linear-gradient(to bottom,rgba(5,5,6,.96) 0 14px,rgba(5,5,6,.12) 14px 30px)}
+#vign{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
+#red{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(160,0,0,.15) 30%,rgba(110,0,0,.9) 100%);opacity:0}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,6,12,.6);z-index:10;padding:16px}
+.screen.on{display:flex}
+.panel{max-width:660px;width:100%;background:rgba(18,20,30,.93);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.6);max-height:100%;overflow:auto}
+h1{margin:0 0 10px;font-size:34px;letter-spacing:2px;line-height:1.2}
+h1 small{display:block;font-size:14px;color:#f3a37b;letter-spacing:4px;margin-bottom:6px}
+h2{margin:0 0 10px;font-size:32px}
+p{line-height:1.7;margin:8px 0;color:#dfe3ee}
+ul{margin:6px 0 12px;padding-left:1.3em;line-height:1.8;color:#dfe3ee}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.row .lab{width:120px;color:#aab;font-size:15px}
+.opt{pointer-events:auto;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;padding:8px 14px;border-radius:999px;font-size:15px;cursor:pointer;font-family:inherit}
+.opt.sel{background:#f3a37b;border-color:#f3a37b;color:#1a1010;font-weight:700}
+.big{pointer-events:auto;display:block;width:100%;margin-top:16px;padding:14px;border:none;border-radius:12px;background:linear-gradient(180deg,#ff7a55,#d9432b);color:#fff;font-size:22px;font-weight:800;letter-spacing:4px;cursor:pointer;font-family:inherit}
+.sub{pointer-events:auto;display:block;width:100%;margin-top:10px;padding:10px;border:1px solid rgba(255,255,255,.25);border-radius:12px;background:transparent;color:#fff;font-size:16px;cursor:pointer;font-family:inherit}
+.keys{font-size:14px;color:#aab;line-height:1.8}
+kbd{display:inline-block;border:1px solid #667;border-bottom-width:2px;border-radius:4px;padding:0 6px;font-size:12px;color:#fff;background:#2a2d3a;margin:0 1px}
+#err{position:fixed;left:0;right:0;bottom:0;padding:12px;background:#a02020;color:#fff;text-align:center;display:none;z-index:20}
+a.sub{text-align:center;text-decoration:none}
+#panel{position:absolute;left:14px;bottom:14px;background:rgba(10,12,24,.82);border:2px solid #7fd6ff;border-radius:12px;padding:10px 14px;color:#fff;min-width:260px;max-width:min(560px,62vw)}
+#panel .big{font-size:24px;font-weight:800;color:#7fd6ff}
+#panel .sub{font-size:15px;color:#cfd6e4;margin-top:4px;line-height:1.5}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .4s;z-index:5}
+#stageMsg{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:42px;font-weight:900;color:#7fd6ff;text-shadow:0 4px 18px #000;opacity:0;transition:opacity .5s;pointer-events:none;text-align:center;white-space:nowrap}
+#stageMsg small{display:block;font-size:19px;color:#fff;margin-top:6px;white-space:normal;max-width:90vw}
+#gauge{position:absolute;left:50%;top:92px;transform:translateX(-50%);width:340px;display:none;text-align:center;font-size:16px;font-weight:800;text-shadow:0 2px 6px #000}
+#gauge div{height:14px;border-radius:7px;background:rgba(0,0,0,.55);border:2px solid #fff;overflow:hidden;margin-top:3px}
+#gauge i{display:block;height:100%;width:0;background:#ff7a3a}
+#bag{position:absolute;right:18px;bottom:14px;font-size:17px;font-weight:800;color:#ffe9a8;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:10px;white-space:nowrap}
+#heat{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(255,120,20,.0) 30%,rgba(255,90,10,.75) 100%);opacity:0}
+.pick{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.pick button{font-family:inherit;font-size:15px;font-weight:800;padding:8px 14px;border-radius:10px;border:2px solid rgba(255,255,255,.3);background:#262a38;color:#fff;cursor:pointer}
+.pick button.sel{border-color:#7fd6ff;background:#104a5a}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vign"></div>
+<div id="heat"></div>
+<div id="red"></div>
+<div id="fade"></div>
+<div id="hud">
+  <div id="timer">まもなく開始</div>
+  <div id="obj"></div>
+  <div id="alive"></div>
+  <div id="gauge"><span id="gaugeT"></span><div><i id="gaugeF"></i></div></div>
+  <div id="panel"><div class="big" id="pBig">巨大洗濯機</div><div class="sub" id="pSub"></div></div>
+  <div id="bag"></div>
+  <div id="feed"></div>
+  <div id="msg"></div>
+  <div id="stageMsg"></div>
+  <div id="cross"></div>
+  <div id="prompt"></div>
+</div>
+
+<div class="screen on" id="title"><div class="panel">
+  <h1><small>巨大洗濯機</small>ドラム式洗濯機から脱出しろ</h1>
+  <p>気がつくと、<b>10人</b>（あなたをふくむ）は、<b>巨大なドラム式洗濯機</b>の中に閉じこめられていた。外には<b>巨人</b>がいて、洗濯物を次々に入れてくる。脱出できるのは、<b>たった1人</b>。</p>
+  <ul>
+    <li><b>洗濯機の中</b>：巨人が服を投げ入れてくる。服が落ちる所には、先に<b>黒いかげ</b>が出る。<b>かげの外へ逃げろ</b>。服をやぶって<b>糸</b>と<b>棒</b>を集める（服の近くで <kbd>E</kbd> を押し続ける）</li>
+    <li><b>洗濯が始まったら</b>：水が入って、洗濯機が回る。鍵がかべにぶつかって飛び出す<b>鉄を3つ</b>、時間内に拾え（さわるだけで拾える）。拾えないと、洗濯機が故障してやられる</li>
+    <li><b>ツルハシを作る</b>：積み上がった服を登って、上の<b>作業台</b>へ。棒と鉄で<b>ツルハシ</b>を作る。乾燥が始まるので、熱くなる前に<b>排水溝</b>をほって下水道へ</li>
+    <li><b>下水道</b>：細い管が曲がりながら続く。とちゅうに、落ちたら即死の<b>縦穴</b>。かべの<b>苔をつかんで</b>渡る。その先には<b>敵</b>がいる。敵は<b>まっすぐしか走れない</b></li>
+    <li><b>お風呂</b>：お湯が上がってくる。<b>チェーン</b>を登って、浴そうのふちを走り、<b>シャワーのホース</b>を登って<b>窓</b>から脱出しろ</li>
+    <li><b>やられたら</b>：<b>幽霊モード</b>になって、のこりを自由に飛び回って見られる（<kbd>F</kbd> で早送り・<kbd>Q</kbd> でやめる）</li>
+    <li>脱出できると、みらいモールで使える<b>5000円チケット</b>がもらえる</li>
+  </ul>
+  <p style="margin:8px 0 0;font-weight:800;font-size:14px">遊び方</p>
+  <div class="pick" id="pickMode"></div>
+  <p style="margin:8px 0 0;font-weight:800;font-size:14px">こわい表現（やられた時の言葉と見た目）</p>
+  <div class="pick" id="pickGore"></div>
+  <div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>：移動　<kbd>シフト</kbd>：走る　<kbd>スペース</kbd>：ジャンプ　<kbd>E</kbd>：やぶる・作る・ほる・つかまる　マウス：見回す　<kbd>エスケープ</kbd>／<kbd>P</kbd>：一時停止<br>コントローラー：左スティック＝移動　右スティック＝見回す　B＝ジャンプ　A＝やぶる・作る・ほる・つかまる　ZL＝走る　R＝早送り　Y＝やめる　＋＝一時停止</div>
+  <button class="big" id="startBtn">スタート</button>
+  <a class="sub" href="街.html">街へもどる</a>
+</div></div>
+
+<div class="screen" id="pause"><div class="panel">
+  <h2>一時停止</h2>
+  <p>画面をクリックすると再開します。</p>
+  <button class="big" id="resumeBtn">再開する</button>
+  <button class="sub" id="toTitle1">タイトルへもどる</button>
+</div></div>
+
+<div class="screen" id="result"><div class="panel">
+  <h2 id="resTitle">脱出成功！</h2>
+  <div id="resText"></div>
+  <button class="big" id="retryBtn">もう一回</button>
+  <button class="sub" id="toTitle2">タイトルへもどる</button>
+</div></div>
+
+<div id="err">ゲームの部品を読みこめませんでした。インターネットにつないでから、もう一度ひらいてください。</div>
+<script>setTimeout(function(){if(!window.__ready)document.getElementById('err').style.display='block';},8000);</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ===== 巨大洗濯機 (wash_v1。2026-12-12 弟君の注文) =====
+   10人 (あなたをふくむ) が 巨大なドラム式洗濯機に閉じこめられる。場面は 3つ: zone 0 洗濯機の中 / 1 下水道 / 2 お風呂。場所は x を 1000 ずつ ずらして置く (ZX)。
+   やられる人・やられる場所・やられる時は 全部 固定 (本人「やられる場所、やられる時は固定」)。参加者は 全員 男性 (本人)。
+   時間の予約は at(ゲームの時間, 関数) / later(秒, 関数)。あなたが やられたら 幽霊モード。あなたの役目 (鉄を拾う・ツルハシ・ほる・脱出) は 代わりの人 (hero()) が 自動でやる。
+   当たり判定は このゲームだけの物 (plats = 乗れる箱。topAt で 足もとの高さ)。共通の moveBody は 使っていない。 */
+const $ = id => document.getElementById(id);
+const R = (a, b) => a + (b - a) * Math.random();
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const LP = (a, b, t) => a + (b - a) * t;
+const ez = t => t * t * (3 - 2 * t);
+const TOTAL = 10, COUNTDOWN = 3, ZX = [0, 1000, 2000], ZN = ['洗濯機の中', '下水道', 'お風呂'];
+const settings = { gore: 1, mode: 'play' }; try { const g = localStorage.getItem('wash_gore'); if (g !== null) settings.gore = +g; } catch (e){}
+let player = null;
+
+// ===================== 描画の準備 =====================
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xd8d2c4);
+scene.fog = new THREE.Fog(0xd8d2c4, 200, 800);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 900);
+camera.rotation.order = 'YXZ'; scene.add(camera);
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+const std = p => new THREE.MeshStandardMaterial(p);
+const bas = c => new THREE.MeshBasicMaterial({ color: c });
+function mk(w, h){ const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+function tx(c, rep = true){
+  const t = new THREE.CanvasTexture(c);
+  if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+function speck(g, w, h, n, cols, s0, s1, al){
+  for (let i = 0; i < n; i++){ g.globalAlpha = al * Math.random(); g.fillStyle = cols[(Math.random()*cols.length)|0];
+    const s = s0 + Math.random()*(s1-s0); g.fillRect(Math.random()*w, Math.random()*h, s, s); }
+  g.globalAlpha = 1;
+}
+function blotch(g, w, h, n, col, r0, r1, al){
+  for (let i = 0; i < n; i++){ g.globalAlpha = al; g.fillStyle = col; g.beginPath();
+    g.arc(Math.random()*w, Math.random()*h, r0 + Math.random()*(r1-r0), 0, Math.PI*2); g.fill(); }
+  g.globalAlpha = 1;
+}
+const BLOOD_TEX = (() => { const [c, g] = mk(256, 256);
+  for (let i = 0; i < 46; i++){ const a = Math.random() * Math.PI * 2, r = Math.pow(Math.random(), 1.4) * 78, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r * .85, rr = 14 + Math.random() * 34 * (1 - r / 100);
+    g.fillStyle = `rgb(${70 + Math.random() * 25 | 0},${2 + Math.random() * 4 | 0},${4 + Math.random() * 4 | 0})`; g.beginPath(); g.arc(x, y, Math.max(4, rr), 0, 7); g.fill(); }
+  return tx(c, false); })();
+
+const PLAYER_LOOK = Object.assign({ shirt: 0x3a7bd5, pants: 0x2c3e50, hair: 0x1a1210, skin: 0xf1c7a5, scale: 1.05, look: {} }, window.WALLET && WALLET.skinLook ? WALLET.skinLook() : {});
+const walls = [], surfaces = [];   /* 共通の当たり判定の部品が 読むだけ (このゲームでは 空のまま) */
+let zone = 0, gt = 0, zt0 = 0, S = {};
+
+// ===================== 物の作り方 =====================
+const plats = [];   /* 乗れる箱 { x0, x1, z0, z1, y0, y1, on, ledge } */
+function mesh(geo, mat, x, y, z, par){ const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); (par || scene).add(m); return m; }
+function box(x0, y0, z0, x1, y1, z1, mat){ return mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); }
+function plat(x0, y0, z0, x1, y1, z1, mat, extra){ const p = Object.assign({ x0, x1, z0, z1, y0, y1, on: true }, extra); plats.push(p); if (mat) p.mesh = box(x0, y0, z0, x1, y1, z1, mat); return p; }
+function label(text, w, h, x, y, z, ry = 0, bg = '#1a1a20', fg = '#ffd24a'){ const [c, g] = mk(512, Math.max(48, Math.round(512 * h / w))); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); g.fillStyle = fg; g.font = `900 ${Math.round(c.height * .62)}px "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, c.height / 2); const m = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx(c, false) }), x, y, z); m.rotation.y = ry; return m; }
+function canvasTex(w, h, f, rx = 1, ry = 1){ const [c, g] = mk(w, h); f(g, w, h); const t = tx(c); t.repeat.set(rx, ry); return t; }
+const dots = (g, w, h, n, cols, r0, r1) => { for (let i = 0; i < n; i++){ g.fillStyle = cols[i % cols.length]; g.beginPath(); g.arc(R(0, w), R(0, h), R(r0, r1), 0, 7); g.fill(); } };
+
+// ===================== zone 0: ドラム式洗濯機の中 =====================
+const RD = 20, drumY = x => RD - Math.sqrt(Math.max(4, RD * RD - x * x));   /* ドラムは 横向きの筒 (じくは z)。床は 丸い */
+const steelDraw = (g, w, h) => { g.fillStyle = '#b4bcc6'; g.fillRect(0, 0, w, h); for (let i = 0; i < 50; i++){ g.fillStyle = `rgba(255,255,255,${R(.03, .1)})`; g.fillRect(0, R(0, h), w, R(1, 4)); } g.fillStyle = '#2c3138'; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++){ g.beginPath(); g.arc(32 + x * 64 + (y % 2) * 32 - (y % 2 && x === 3 ? 256 : 0), 32 + y * 64, 9, 0, 7); g.fill(); } };
+const M = {
+  drum: std({ map: canvasTex(256, 256, steelDraw, 40, 9), roughness: .35, metalness: .6, side: THREE.BackSide }),
+  back: std({ map: canvasTex(256, 256, steelDraw, 12, 12), roughness: .4, metalness: .55 }),
+  steel: std({ color: 0xaab2bc, roughness: .35, metalness: .7 }), dark: std({ color: 0x2a2e36, roughness: .6, metalness: .5 }), white: std({ color: 0xf2f4f6, roughness: .3 }), rubber: std({ color: 0x3a3d44, roughness: .9 }),
+  glass: std({ color: 0xbfe4ff, transparent: true, opacity: .22, roughness: .1, side: THREE.DoubleSide, depthWrite: false }), wood: std({ color: 0x9a6a3a, roughness: .8 }), woodD: std({ color: 0x6a4424, roughness: .85 }),
+  iron: std({ color: 0x70767e, roughness: .4, metalness: .85 }), chip: std({ color: 0x4a4e56, roughness: .45, metalness: .9, emissive: 0xff8a2a, emissiveIntensity: .5 }),
+  water: std({ color: 0x4aa8e0, transparent: true, opacity: .55, roughness: .15, depthWrite: false }), black: bas(0x020203),
+  skin: std({ color: 0xe8b894, roughness: .8 }), gHair: std({ color: 0x2a1a10, roughness: .9 }), gShirt: std({ color: 0x5a8ab8, roughness: .85 }),
+};
+const drumG = new THREE.Group(); drumG.position.set(0, RD, 0); scene.add(drumG);
+{ const c = new THREE.CylinderGeometry(RD + .05, RD + .05, 30.6, 72, 1, true); c.rotateX(Math.PI / 2); drumG.add(new THREE.Mesh(c, M.drum));
+  for (const a of [90, 210, 330]){ const g = new THREE.CapsuleGeometry(1.25, 21, 6, 14); g.rotateX(Math.PI / 2); const b = new THREE.Mesh(g, M.steel); const r = a * Math.PI / 180; b.position.set(Math.cos(r) * 19.95, Math.sin(r) * 19.95, 1.5); b.scale.set(1, .5, 1);   /* 羽根: 床から 0.67 (ジャンプで こえられる) */ b.rotation.z = r + Math.PI / 2; drumG.add(b); }
+  const bk = mesh(new THREE.CircleGeometry(RD + .3, 56), M.back, 0, RD, -15.2); mesh(new THREE.CylinderGeometry(3.4, 4.2, 1.2, 28), M.steel, 0, RD, -14.8).rotation.x = Math.PI / 2;
+  const fr = mesh(new THREE.RingGeometry(11, RD + .3, 56), std({ color: 0xe8ecf0, roughness: .35, metalness: .2, side: THREE.DoubleSide }), 0, RD, 15.2); fr.rotation.y = Math.PI;
+  mesh(new THREE.TorusGeometry(11, .9, 10, 48), M.rubber, 0, RD, 15.1); }
+const door = new THREE.Group(); door.position.set(-11, RD, 15.9); scene.add(door);
+mesh(new THREE.CircleGeometry(10.8, 48), M.glass, 11, 0, 0, door); mesh(new THREE.TorusGeometry(10.8, .75, 10, 48), M.white, 11, 0, 0, door); mesh(new THREE.CapsuleGeometry(.5, 3, 4, 10), M.steel, 20.6, 0, .9, door);
+/* 上の たな と 作業台 */
+const LEDGE = plat(-13.4, 6.15, -15, -6, 6.5, -11.5, M.steel, { ledge: true });
+for (const x of [-12.4, -7]) { const s = box(x - .15, 3.2, -15, x + .15, 6.15, -14.6, M.dark); }
+{ const g = new THREE.Group(); g.position.set(-9.4, 6.5, -14); scene.add(g); mesh(new THREE.BoxGeometry(3.4, .22, 1.3), M.wood, 0, 1.0, 0, g); for (const [a, b] of [[-1.5, -.5], [1.5, -.5], [-1.5, .5], [1.5, .5]]) mesh(new THREE.CylinderGeometry(.09, .09, .9, 8), M.woodD, a, .45, b, g);
+  mesh(new THREE.BoxGeometry(.5, .32, .32), M.iron, -.9, 1.27, 0, g); mesh(new THREE.CylinderGeometry(.045, .045, .9, 8), M.woodD, -.9, 1.27, .45, g).rotation.x = Math.PI / 2; mesh(new THREE.CylinderGeometry(.3, .38, .36, 12), M.dark, .8, 1.29, -.1, g); mesh(new THREE.BoxGeometry(.7, .16, .4), M.iron, .8, 1.55, -.1, g);
+  label('作業台', 2.6, .8, -9.4, 9.3, -14.9); }
+/* ツルハシ (作ると 作業台の上に出る) */
+const PICKAXE = new THREE.Group(); PICKAXE.position.set(-9.2, 7.75, -13.9); PICKAXE.rotation.set(Math.PI / 2, 0, .5); scene.add(PICKAXE); mesh(new THREE.CylinderGeometry(.05, .05, 1.2, 8), M.woodD, 0, 0, 0, PICKAXE); { const h = mesh(new THREE.TorusGeometry(.5, .07, 6, 14, 1.5), M.iron, 0, .12, 0, PICKAXE); h.rotation.z = Math.PI / 2 - .75; } PICKAXE.visible = false;
+/* 排水溝 (ふた と 穴) */
+const DRAIN = { x: 0, z: -12 };
+const drainLid = mesh(new THREE.CylinderGeometry(1.7, 1.7, .14, 28), std({ map: canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#5a6068'; g.fillRect(0, 0, w, h); g.fillStyle = '#15171a'; for (let i = 0; i < 6; i++) g.fillRect(18, 14 + i * 18, 92, 8); }), roughness: .4, metalness: .8 }), 0, .08, -12);
+const drainHole = mesh(new THREE.CircleGeometry(1.5, 28), M.black, 0, .06, -12); drainHole.rotation.x = -Math.PI / 2; drainHole.visible = false;
+/* 水 */
+const waterM = mesh(new THREE.PlaneGeometry(1, 30.4), M.water, 0, 0, 0); waterM.rotation.x = -Math.PI / 2; waterM.visible = false;
+/* 鍵 と 鉄 */
+const KEYM = new THREE.Group(); scene.add(KEYM); { const r = mesh(new THREE.TorusGeometry(.95, .24, 10, 24), M.iron, 0, 0, 1.7, KEYM); r.rotation.x = Math.PI / 2; const s = mesh(new THREE.CylinderGeometry(.2, .2, 3.2, 12), M.iron, 0, 0, -.6, KEYM); s.rotation.x = Math.PI / 2; mesh(new THREE.BoxGeometry(.75, .16, .34), M.iron, .45, 0, -1.9, KEYM); mesh(new THREE.BoxGeometry(.55, .16, .3), M.iron, .35, 0, -1.3, KEYM); } KEYM.visible = false;
+const CHIPS = []; for (let i = 0; i < 3; i++){ const g = new THREE.Group(); const c = mesh(new THREE.IcosahedronGeometry(.36, 0), M.chip, 0, 0, 0, g); c.scale.set(1.2, .7, .9); const r = mesh(new THREE.TorusGeometry(.75, .04, 6, 24), bas(0xffc040), 0, 0, 0, g); r.rotation.x = Math.PI / 2; g.visible = false; scene.add(g); CHIPS.push({ g, ring: r, st: 0 }); }
+/* 洗濯物 */
+const SHAPES = { tee: [[-.3, -.5], [.3, -.5], [.3, .14], [.4, .02], [.5, .2], [.3, .5], [.11, .5], [0, .4], [-.11, .5], [-.3, .5], [-.5, .2], [-.4, .02], [-.3, .14]], pants: [[-.5, .5], [.5, .5], [.5, -.5], [.07, -.5], [0, .12], [-.07, -.5], [-.5, -.5]], sock: [[-.3, .5], [.1, .5], [.12, -.08], [.5, -.16], [.5, -.5], [-.16, -.5], [-.3, -.3]] };
+const BUMP = new THREE.SphereGeometry(1, 14, 10); const GGEO = {}; function garGeo(kind){ if (GGEO[kind]) return GGEO[kind]; const sh = new THREE.Shape(), P = SHAPES[kind];
+  if (P){ sh.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) sh.lineTo(P[i][0], P[i][1]); sh.closePath(); }
+  else { const r = .08; sh.moveTo(-.5 + r, -.5); sh.lineTo(.5 - r, -.5); sh.quadraticCurveTo(.5, -.5, .5, -.5 + r); sh.lineTo(.5, .5 - r); sh.quadraticCurveTo(.5, .5, .5 - r, .5); sh.lineTo(-.5 + r, .5); sh.quadraticCurveTo(-.5, .5, -.5, .5 - r); sh.lineTo(-.5, -.5 + r); sh.quadraticCurveTo(-.5, -.5, -.5 + r, -.5); }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: .36, bevelEnabled: true, bevelThickness: .32, bevelSize: .09, bevelOffset: -.09, bevelSegments: 7, curveSegments: 8 }); g.rotateX(-Math.PI / 2); g.translate(0, .32, 0); return GGEO[kind] = g; }
+function fabric(kind, c1, c2){ return canvasTex(256, 256, (g, w, h) => { g.fillStyle = c1; g.fillRect(0, 0, w, h);
+  if (kind === 'stripe'){ g.fillStyle = c2; for (let y = 0; y < h; y += 64) g.fillRect(0, y, w, 26); }
+  else if (kind === 'check'){ g.fillStyle = c2; g.globalAlpha = .55; for (let i = 0; i < w; i += 64){ g.fillRect(i, 0, 24, h); g.fillRect(0, i, w, 24); } g.globalAlpha = 1; }
+  else if (kind === 'towel'){ g.fillStyle = c2; g.fillRect(0, 24, w, 16); g.fillRect(0, 216, w, 16); dots(g, w, h, 900, ['rgba(255,255,255,.16)', 'rgba(0,0,0,.07)'], 1, 2.4); }
+  dots(g, w, h, 1500, ['rgba(255,255,255,.07)', 'rgba(0,0,0,.08)'], .6, 1.5); g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = 4; for (let i = 0; i < 5; i++){ g.beginPath(); const y = R(20, h - 20); g.moveTo(0, y); g.bezierCurveTo(w * .3, y + R(-30, 30), w * .7, y + R(-30, 30), w, y + R(-12, 12)); g.stroke(); } }); }
+/* 入れる順番。cx・cz・w・d・top = 落ちる場所と 大きさと 上の高さ。vic = その服で やられる人の番号。aim = あなたの いる所を ねらう くつ下 (本人が いなければ cx・cz) */
+const GAR = [
+  { nm: 'Tシャツ', kind: 'tee', tex: ['stripe', '#ececec', '#2a6ad8'], cx: 2, cz: 2, w: 5, d: 4.4, top: 1.2, vic: [1] },
+  { nm: 'ズボン', kind: 'pants', tex: ['plain', '#34507a'], cx: -6, cz: 6.5, w: 5, d: 6, top: 2.0 },
+  { nm: 'くつ下', kind: 'sock', tex: ['stripe', '#f4f4f4', '#d04040'], cx: 5, cz: 9, w: 2.6, d: 3, aim: 1 },
+  { nm: 'バスタオル', kind: 'rect', tex: ['towel', '#f2d8a0', '#e08a3a'], cx: -7, cz: .5, w: 8, d: 5.4, top: 2.6, vic: [2] },
+  { nm: 'シャツ', kind: 'tee', tex: ['check', '#f0f0e8', '#3a8a5a'], cx: -8, cz: -4.6, w: 6, d: 4, top: 3.6 },
+  { nm: 'くつ下', kind: 'sock', tex: ['stripe', '#f4f4f4', '#3a9a4a'], cx: 7, cz: 0, w: 2.6, d: 3, aim: 1 },
+  { nm: 'パーカー', kind: 'tee', tex: ['plain', '#8a8f98'], cx: -9.4, cz: -9, w: 6, d: 4.4, top: 4.6 },
+  { nm: 'タオル', kind: 'rect', tex: ['towel', '#bfe0f0', '#3a7ab0'], cx: 3, cz: -8, w: 5, d: 4, top: 1.3, vic: [3] },
+  { nm: 'くつ下', kind: 'sock', tex: ['stripe', '#2a2a30', '#e8e8e8'], cx: -2, cz: 8, w: 2.6, d: 3, aim: 1 },
+  { nm: 'シャツ', kind: 'tee', tex: ['plain', '#e8c040'], cx: 9, cz: 8, w: 5, d: 4.4, top: 3.2 },
+  { nm: 'くつ下', kind: 'sock', tex: ['stripe', '#f4f4f4', '#8a4ad0'], cx: 0, cz: -3, w: 2.6, d: 3, aim: 1 },
+  { nm: 'セーター', kind: 'tee', tex: ['stripe', '#f4f0e0', '#c89a60'], cx: -9.4, cz: -10.3, w: 4.4, d: 2.2, top: 5.6, bot: 4.5 },
+  { nm: 'コート', kind: 'tee', tex: ['check', '#3a4468', '#5a688a'], cx: 5.5, cz: 2.5, w: 9, d: 8, top: 2.2, vic: [4, 5] },
+];
+GAR.forEach((g, i) => { g.si = i % 2; g.cx0 = g.cx; g.cz0 = g.cz; }); for (const g of GAR){ g.mat = std({ map: fabric(g.tex[0], g.tex[1], g.tex[2] || g.tex[1]), roughness: .95 }); g.m = mesh(garGeo(g.kind), g.mat, 0, 0, 0); g.m.visible = false; const B = g.kind === 'sock' ? [[-.1, .2, .5], [.2, -.3, .45]] : g.kind === 'pants' ? [[-.27, .1, .7], [.27, -.05, .75], [0, .36, .5], [-.27, -.3, .5], [.27, .28, .5]] : [[-.12, -.2, .8], [.14, .12, .9], [-.05, .34, .6], [.2, -.3, .55], [-.24, .1, .6], [.02, -.02, .7]]; for (const [bx, bz, k] of B){ const b = mesh(BUMP, g.mat, bx, .8, -bz, g.m); b.scale.set(.3 * k, .34 * k, .3 * k); b.rotation.y = bx * 9; } }
+const HANGER = new THREE.Group(); scene.add(HANGER); { const b = mesh(new THREE.CylinderGeometry(.09, .09, 2.6, 8), M.wood, 0, 0, 0, HANGER); b.rotation.z = Math.PI / 2; const h = mesh(new THREE.TorusGeometry(.3, .05, 6, 14, 4.2), M.steel, 0, 0, -.42, HANGER); h.rotation.x = Math.PI / 2; } HANGER.visible = false;
+/* 落ちる所の かげ */
+const SHAD = []; for (let i = 0; i < 3; i++){ const g = new THREE.PlaneGeometry(1, 1, 10, 10); g.rotateX(-Math.PI / 2); const m = mesh(g, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .4, depthWrite: false }), 0, 0, 0); m.visible = false; m.base = Float32Array.from(g.attributes.position.array); m.renderOrder = 2; SHAD.push(m); }
+function setShadow(i, x0, z0, x1, z1){ const m = SHAD[i], a = m.geometry.attributes.position; for (let k = 0; k < a.count; k++){ const x = LP(x0, x1, m.base[k * 3] + .5), z = LP(z0, z1, m.base[k * 3 + 2] + .5); a.setXYZ(k, x, topAt(x, z, 99, true) + .09, z); } a.needsUpdate = true; m.geometry.computeBoundingSphere(); m.visible = true; }
+/* 巨人 (とびらの外。顔・うで・手) */
+const giant = new THREE.Group(); giant.position.set(0, 17, -24); scene.add(giant); giant.visible = false;   /* 顔は とびらの すぐ外の 上 (床にいる人が 見上げると、とびらの丸の中に 見える) */
+{ const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = mesh(geo, mat, x, y, z, giant); m.scale.set(sx, sy, sz); return m; };
+  add(new THREE.SphereGeometry(13, 36, 26), M.skin, 0, 27, 70, 1, 1.1, 1); const hr = add(new THREE.SphereGeometry(13.5, 36, 18, 0, Math.PI * 2, 0, Math.PI * .5), M.gHair, 0, 28.5, 71, 1, 1.05, 1); hr.rotation.x = -.3;
+  for (const s of [-1, 1]){ add(new THREE.SphereGeometry(2.3, 20, 14), M.white, s * 4.7, 29, 58.3, 1, .8, .5); add(new THREE.SphereGeometry(1.15, 16, 12), std({ color: 0x1a120c, roughness: .3 }), s * 4.7, 28.9, 57.4, 1, 1, .5); const b = add(new THREE.CapsuleGeometry(.4, 3.4, 4, 8), M.gHair, s * 4.8, 32.6, 58.2); b.rotation.z = Math.PI / 2 + s * .12; add(new THREE.SphereGeometry(2.6, 14, 10), M.skin, s * 13.2, 26.5, 70, .5, 1, .8); }
+  add(new THREE.SphereGeometry(1.9, 16, 12), M.skin, 0, 25, 56.8, 1, 1.1, 1); const mo = add(new THREE.TorusGeometry(2.6, .4, 8, 20, Math.PI), std({ color: 0x8a3a3a, roughness: .6 }), 0, 20.6, 58.3); mo.rotation.z = Math.PI;
+  add(new THREE.CylinderGeometry(6, 7, 10, 20), M.skin, 0, 10, 72); const sh = add(new THREE.CapsuleGeometry(10, 34, 8, 20), M.gShirt, 0, -4, 76); sh.rotation.z = Math.PI / 2; }
+const hand = new THREE.Group(); scene.add(hand); hand.visible = false;
+{ const a = mesh(new THREE.CapsuleGeometry(3.1, 46, 8, 16), M.gShirt, 0, 3.5, 31, hand); a.rotation.x = Math.PI / 2 - .12; const w = mesh(new THREE.CapsuleGeometry(2.7, 5, 8, 14), M.skin, 0, .9, 7, hand); w.rotation.x = Math.PI / 2 - .1;
+  const p = mesh(new THREE.SphereGeometry(1, 20, 14), M.skin, 0, 0, 1, hand); p.scale.set(5, 1.9, 5.4);
+  for (let i = 0; i < 4; i++){ const f = mesh(new THREE.CapsuleGeometry(.95, 4.6, 6, 10), M.skin, -3.3 + i * 2.2, -1.5, -5.2, hand); f.rotation.x = Math.PI / 2 + .55; } const t = mesh(new THREE.CapsuleGeometry(1.05, 3.4, 6, 10), M.skin, 5.2, -.9, -1.2, hand); t.rotation.set(Math.PI / 2 + .4, 0, -.7); }
+
+// ===================== zone 1: 下水道 (細い管が 曲がりながら続く。とちゅうに 縦穴。2026-12-12 弟君「道 一直線の訳ねェだろ」「排水溝 広すぎ」「垂直の穴が空いてて 苔を掴んでいく」) =====================
+const X1 = ZX[1];
+const PR = 2.4, PCY = 1.5, PW = 1.5, YB = -3.5;   /* 管の半径・管の中心の高さ (床から)・歩ける はば (半分)・縦穴の 先の管の 床の高さ */
+const SH = { x: X1 - 2, z: -44, r: 6, lip: 5.3 };   /* 縦穴 (まっすぐ下へ のびる穴。落ちたら即死)。管の口は 穴の中へ 少し つき出ている (lip) */
+const AB = -172 * Math.PI / 180;                    /* 先の管の口の 向き (縦穴の中心から見た角度。来た管は 0) */
+const shP = (a, r) => [SH.x - X1 + Math.sin(a) * r, SH.z + Math.cos(a) * r];
+/* 道すじ: 曲線を 1.2メートルごとの 点の列にする。当たり判定も 見た目も この点の列から作る */
+function mkRoute(ctrl, y){ const cv = new THREE.CatmullRomCurve3(ctrl.map(p => new THREE.Vector3(X1 + p[0], 0, p[1])), false, 'centripetal'), L = cv.getLength(), n = Math.ceil(L / 1.2); return { y, L, step: L / n, pts: cv.getSpacedPoints(n).map(v => ({ x: v.x, z: v.z })) }; }
+const RA = mkRoute([[0, 5], [0, 0], [0, -6], [6, -14], [6, -22], [-2, -30], [-2, -34], shP(0, SH.lip)], 0);   /* 入口 → 縦穴 */
+const RB = mkRoute([shP(AB, SH.lip), shP(AB, 10), [-3, -59], [-12, -67], [-24, -67], [-32, -75], [-32, -87], [-22, -97], [-8, -97], [2, -105], [2, -112], [2, -119]], YB);   /* 縦穴 → 出口 */
+/* 道すじの 一番近い所 { d: はなれ, s: 入口からの長さ, x, z, end: 道すじの はしの外 } */
+function nearR(Rt, x, z){ const P = Rt.pts; let bd = 1e9, bs = 0, bx = 0, bz = 0, end = false; for (let i = 0; i < P.length - 1; i++){ const a = P[i], b = P[i + 1], ex = b.x - a.x, ez_ = b.z - a.z, t0 = ((x - a.x) * ex + (z - a.z) * ez_) / (ex * ex + ez_ * ez_), t = clamp(t0, 0, 1), qx = a.x + ex * t, qz = a.z + ez_ * t, d = Math.hypot(x - qx, z - qz); if (d < bd){ bd = d; bs = (i + t) * Rt.step; bx = qx; bz = qz; end = (i === 0 && t0 < 0) || (i === P.length - 2 && t0 > 1); } } return { d: bd, s: bs, x: bx, z: bz, end }; }
+/* 道すじの s の所 (lat = 進む向きの 左右の ずれ) */
+function atR(Rt, s, lat = 0){ const P = Rt.pts, f = clamp(s / Rt.step, 0, P.length - 1.001), i = Math.floor(f), t = f - i, a = P[i], b = P[i + 1], ex = b.x - a.x, ez_ = b.z - a.z, l = Math.hypot(ex, ez_) || 1; return { x: a.x + ex * t - ez_ / l * lat, z: a.z + ez_ * t + ex / l * lat, dx: ex / l, dz: ez_ / l }; }
+const wallT = (rx, ry) => canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#3a4238'; g.fillRect(0, 0, w, h); g.strokeStyle = '#22281f'; g.lineWidth = 3; for (let y = 0; y < h; y += 32){ g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); for (let x = (y / 32 % 2) * 32; x < w; x += 64){ g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); } } dots(g, w, h, 500, ['rgba(60,90,40,.35)', 'rgba(0,0,0,.2)'], 2, 9); }, rx, ry);
+const M1 = { floor: std({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#4a4e48'; g.fillRect(0, 0, w, h); dots(g, w, h, 700, ['rgba(0,0,0,.18)', 'rgba(90,110,60,.25)', 'rgba(255,255,255,.05)'], 1, 7); }, 1, 1), roughness: .9, side: THREE.DoubleSide }),
+  stone: std({ color: 0x34383a, roughness: 1 }), dark: std({ color: 0x1c211c, roughness: 1, side: THREE.DoubleSide }), moss: std({ color: 0x4f9a3a, roughness: 1, emissive: 0x1c4a12, emissiveIntensity: .6 }), mossB: std({ color: 0x7ac24a, roughness: 1, emissive: 0x2a5a18, emissiveIntensity: .6 }), mossD: std({ color: 0x2c6a26, roughness: 1 }),
+  twig: std({ color: 0x8a6a40, roughness: .9 }), fur: std({ color: 0x5a5048, roughness: 1 }), pink: std({ color: 0xd8a0a0, roughness: .8 }), eye: std({ color: 0x100808, roughness: .2, emissive: 0xff2020, emissiveIntensity: 0 }) };
+function buildPipe(Rt){ const P = Rt.pts, n = P.length, cv = new THREE.CatmullRomCurve3(P.map(p => new THREE.Vector3(p.x, Rt.y + PCY, p.z)), false, 'centripetal');
+  mesh(new THREE.TubeGeometry(cv, n * 2, PR, 20), std({ map: wallT(Math.round(Rt.L / 3), 5), roughness: .95, side: THREE.BackSide }), 0, 0, 0);
+  const hw = Math.sqrt(PR * PR - PCY * PCY) + .06, pos = [], uv = [], idx = [];
+  for (let i = 0; i < n; i++){ const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l; pos.push(P[i].x - nx * hw, Rt.y, P[i].z - nz * hw, P[i].x + nx * hw, Rt.y, P[i].z + nz * hw); uv.push(0, i * Rt.step / 3.6, 1, i * Rt.step / 3.6); if (i < n - 1){ const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); mesh(g, M1.floor, 0, 0, 0); }
+buildPipe(RA); buildPipe(RB);
+mesh(new THREE.CircleGeometry(PR + .15, 28), M1.dark, X1, PCY, 5.02);   /* 入口がわの 行き止まり */
+{ const e = RB.pts[RB.pts.length - 1]; mesh(new THREE.CircleGeometry(PR + .15, 28), M1.dark, e.x, YB + PCY, e.z - .02); mesh(new THREE.TorusGeometry(1.25, .22, 10, 28), M.dark, e.x, YB + 1.3, e.z + .12); mesh(new THREE.CircleGeometry(1.25, 28), M.black, e.x, YB + 1.3, e.z + .06); label('出口', 2, .75, e.x, YB + 3.25, e.z + .14, 0, '#10301a', '#9af0a0'); }
+/* 縦穴の かべ (管の口の所だけ 穴をあける) */
+{ const NA = 96, NY = 75, y0 = -16, y1 = 14, pos = [], uv = [], idx = [], holes = [[0, PCY], [AB, YB + PCY]];
+  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NA; i++){ const a = i / NA * 6.28319, y = y0 + (y1 - y0) * j / NY; pos.push(SH.x + Math.sin(a) * SH.r, y, SH.z + Math.cos(a) * SH.r); uv.push(i / NA, j / NY); }
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NA; i++){ const a = (i + .5) / NA * 6.28319, y = y0 + (y1 - y0) * (j + .5) / NY; let hole = false; for (const [ha, hy] of holes){ let d = a - ha; while (d > Math.PI) d -= 6.28319; while (d < -Math.PI) d += 6.28319; if (Math.hypot(d * SH.r, y - hy) < PR + .1) hole = true; } if (hole) continue; const k = j * (NA + 1) + i; idx.push(k, k + 1, k + NA + 1, k + 1, k + NA + 2, k + NA + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); mesh(g, std({ map: wallT(12, 10), roughness: .95, side: THREE.DoubleSide }), 0, 0, 0);
+  mesh(new THREE.CylinderGeometry(SH.r, SH.r, 30, 48, 1, true), std({ map: wallT(12, 10), roughness: .95, side: THREE.BackSide }), SH.x, 29, SH.z); mesh(new THREE.CylinderGeometry(SH.r, SH.r, 46, 48, 1, true), std({ map: wallT(12, 15), roughness: .95, side: THREE.BackSide }), SH.x, -39, SH.z);
+  mesh(new THREE.CircleGeometry(SH.r, 32), M.black, SH.x, -61.9, SH.z).rotation.x = -Math.PI / 2; mesh(new THREE.CircleGeometry(SH.r, 32), M.black, SH.x, 43.9, SH.z).rotation.x = Math.PI / 2;
+  for (const [a, fy] of [[0, 0], [AB, YB]]){ const c = new THREE.CylinderGeometry(PR + .07, PR + .07, 1.6, 28, 1, true); c.rotateX(Math.PI / 2); mesh(c, M1.dark, SH.x + Math.sin(a) * 5.95, fy + PCY, SH.z + Math.cos(a) * 5.95).rotation.y = a; mesh(new THREE.TorusGeometry(PR + .16, .22, 10, 32), M1.stone, SH.x + Math.sin(a) * 5.2, fy + PCY, SH.z + Math.cos(a) * 5.2).rotation.y = a; } }
+/* かべの苔 (つかむ所)。a = 縦穴の中心から見た角度、y = 手の高さ。hx・hz = ぶら下がる所 */
+const GRIPS = [-36, -62, -88, -114, -140].map((d, i) => { const a = d * Math.PI / 180; return { i, a, y: [2.3, 1.9, 1.3, .6, -.1][i], hx: SH.x + Math.sin(a) * 5.35, hz: SH.z + Math.cos(a) * 5.35 }; });
+for (const g of GRIPS){ const G = new THREE.Group(); G.position.set(SH.x + Math.sin(g.a) * 5.92, g.y, SH.z + Math.cos(g.a) * 5.92); G.rotation.y = g.a; scene.add(G);
+  mesh(new THREE.SphereGeometry(.8, 14, 10), M1.moss, 0, 0, 0, G).scale.set(1.35, .7, .5); for (let k = 0; k < 7; k++){ const b = mesh(new THREE.SphereGeometry(.3, 8, 6), k % 2 ? M1.mossB : M1.mossD, Math.cos(k * .9) * .85, Math.sin(k * 1.7) * .4, -.25 - (k % 3) * .08, G); b.scale.set(1.2, .9, .7); }
+  for (let k = 0; k < 5; k++) mesh(new THREE.CapsuleGeometry(.06, .5 + (k % 3) * .25, 3, 6), k % 2 ? M1.mossB : M1.moss, -.7 + k * .35, -.75 - (k % 3) * .1, -.2, G); }
+/* あかり */
+for (const [Rt, s] of [[RA, 6], [RA, 28], [RB, 10], [RB, 34], [RB, 58], [RB, 82], [RB, 106]]){ const q = atR(Rt, s), l = new THREE.PointLight(0xd8f0c0, 70, 40, 1.5); l.position.set(q.x, Rt.y + 3.2, q.z); scene.add(l); mesh(new THREE.SphereGeometry(.16, 8, 6), bas(0xe8ffd0), q.x, Rt.y + 3.72, q.z); }
+{ const l = new THREE.PointLight(0xd8f0c0, 200, 46, 1.5); l.position.set(SH.x, 6, SH.z); scene.add(l); }
+/* 道に たおれている 木のえだ (ジャンプで こえる。敵は ぶつかると 目を回す)。TW = えだの所の s */
+const TW = [];
+for (const [lx, lz, ax] of [[-19, -67, 'z'], [-15, -97, 'z'], [2, -111, 'x']]){ const q = nearR(RB, X1 + lx, lz); TW.push(q.s); const m = mesh(new THREE.CapsuleGeometry(.45, 3.1, 6, 12), M1.twig, q.x, YB + .45, q.z);
+  if (ax === 'z'){ plat(q.x - .45, YB, q.z - 1.95, q.x + .45, YB + .9, q.z + 1.95); m.rotation.x = Math.PI / 2; } else { plat(q.x - 1.95, YB, q.z - .45, q.x + 1.95, YB + .9, q.z + .45); m.rotation.z = Math.PI / 2; } }
+/* 敵が出てくる 横の管 (西がわの かべ)。SR = その所の s */
+const SRQ = nearR(RB, X1 - 32, -81), SR = SRQ.s;
+{ const t = mesh(new THREE.TorusGeometry(1.45, .2, 10, 28), M.dark, SRQ.x - 2.16, YB + 1.45, SRQ.z); t.rotation.y = Math.PI / 2; mesh(new THREE.CircleGeometry(1.45, 28), M.black, SRQ.x - 2.2, YB + 1.45, SRQ.z).rotation.y = Math.PI / 2; }
+/* 敵 = 巨大なネズミ */
+const RAT = { g: new THREE.Group(), legs: [], st: 'hide', t: 0, x: 0, z: 0, hd: 0 }; scene.add(RAT.g); RAT.g.visible = false;
+{ const g = RAT.g, add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = mesh(geo, mat, x, y, z, g); m.scale.set(sx, sy, sz); return m; };
+  add(new THREE.SphereGeometry(1, 22, 16), M1.fur, 0, 1.75, -.6, 1.55, 1.4, 3.1); add(new THREE.SphereGeometry(1, 20, 14), M1.fur, 0, 1.7, 2.9, 1.05, 1.0, 1.6); add(new THREE.SphereGeometry(.26, 10, 8), M1.pink, 0, 1.55, 4.5);
+  for (const s of [-1, 1]){ add(new THREE.SphereGeometry(.55, 12, 10), M1.pink, s * .95, 2.65, 2.3, 1, 1, .3); add(new THREE.SphereGeometry(.2, 10, 8), M1.eye, s * .6, 2.05, 3.7); add(new THREE.ConeGeometry(.09, .5, 6), M.white, s * .16, 1.2, 4.2).rotation.x = Math.PI;
+    for (const fz of [1.6, -2.2]){ const l = add(new THREE.CapsuleGeometry(.26, .8, 4, 8), M1.pink, s * 1.25, .55, fz); RAT.legs.push(l); } }
+  for (let i = 0; i < 9; i++) add(new THREE.SphereGeometry(.26 - i * .02, 8, 6), M1.pink, Math.sin(i * .5) * .5, .7 + i * .05, -3.7 - i * .62, 1, 1, 1.6); }
+RAT.g.scale.setScalar(.8);   /* 細い管に 合わせて 少し小さく */
+
+// ===================== zone 2: お風呂 =====================
+const X2 = ZX[2];
+const tileT = (c1, c2, rx, ry) => canvasTex(128, 128, (g, w, h) => { g.fillStyle = c2; g.fillRect(0, 0, w, h); g.fillStyle = c1; for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) g.fillRect(x * 64 + 3, y * 64 + 3, 58, 58); }, rx, ry);
+const M2 = { tub: std({ color: 0xf6f8fa, roughness: .18 }), chrome: std({ color: 0xd0d6dc, roughness: .25, metalness: .35 }), wall: std({ map: tileT('#cfe4ea', '#9ab0b8', 10, 9), roughness: .3 }), floor: std({ map: tileT('#b8c8cc', '#8a9aa0', 14, 14), roughness: .5 }),
+  hot: std({ color: 0xbfe8f4, transparent: true, opacity: .62, roughness: .1, depthWrite: false, emissive: 0x406070, emissiveIntensity: .25 }), soap: std({ color: 0xf0a8c0, roughness: .5 }), bottle: std({ color: 0x3a9ad8, roughness: .35 }), hose: std({ color: 0xc4cad2, roughness: .35, metalness: .3 }), drop: bas(0xffe0b0) };
+plat(X2 - 16.8, -1, -26.8, X2 - 14, 16, 26.8, M2.tub); plat(X2 + 14, -1, -26.8, X2 + 16.8, 16, 26.8, M2.tub); plat(X2 - 14, -1, -26.8, X2 + 14, 16, -24, M2.tub); plat(X2 - 14, -1, 24, X2 + 14, 16, 26.8, M2.tub);
+box(X2 - 14, -1, -24, X2 + 14, 0, 24, M2.tub); mesh(new THREE.CylinderGeometry(1.5, 1.5, .08, 24), M.iron, X2, .04, 18); mesh(new THREE.CylinderGeometry(1.2, 1.2, .1, 24), M.black, X2, .05, 18);
+box(X2 - 21.5, -6, -60, X2 - 20.5, 40.4, 60, M2.wall); box(X2 - 21.5, 40.4, -60, X2 - 20.5, 51, 16, M2.wall); box(X2 - 21.5, 40.4, 22, X2 - 20.5, 51, 60, M2.wall); box(X2 - 21.5, 51, -60, X2 - 20.5, 75, 60, M2.wall); box(X2 - 21.5, -6, -60.5, X2 + 60, 75, -60, M2.wall); box(X2 - 21, -6.5, -60, X2 + 60, -6, 60, M2.floor);
+{ const s = mesh(new THREE.PlaneGeometry(6, 10.6), bas(0xbfe4ff), X2 - 21.6, 45.7, 19); s.rotation.y = Math.PI / 2; for (const z of [16, 22]) box(X2 - 21.7, 40.4, z - .15, X2 - 20.3, 51, z + .15, M.white); box(X2 - 21.7, 50.85, 16, X2 - 20.3, 51.15, 22, M.white); label('窓', 2, 1, X2 - 20.4, 52.4, 19, Math.PI / 2, '#0e2a3a', '#aee8ff'); const l = new THREE.PointLight(0xfff4d0, 500, 60, 1.5); l.position.set(X2 - 19, 46, 19); scene.add(l); }
+const SILL = plat(X2 - 20.5, 39.6, 13.8, X2 - 17, 40.4, 24.5, M.white), HOLD = plat(X2 - 19.6, 39.4, 8.6, X2 - 15.4, 40, 11.4, M2.chrome);
+{ const h = mesh(new THREE.CylinderGeometry(2.1, 1.2, 1.1, 24), M2.chrome, X2 - 13.6, 38.6, 10); h.rotation.z = -.5; mesh(new THREE.CapsuleGeometry(.5, 2.6, 6, 10), M2.chrome, X2 - 15, 39, 10).rotation.z = 1.1;
+  const pts = [[-15.9, 39.4, 10], [-15.9, 30, 10], [-15.9, 20, 10], [-15.9, 16.6, 10], [-15.6, 16.35, 8.6], [-15.3, 16.35, 6.4], [-15.6, 16.35, 4.2], [-16, 16.35, 2.4]].map(p => new THREE.Vector3(X2 + p[0], p[1], p[2])); mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, .42, 10), M2.hose, 0, 0, 0);
+  const ch = new THREE.InstancedMesh(new THREE.SphereGeometry(.24, 8, 6), M2.chrome, 40), m4 = new THREE.Matrix4(); for (let i = 0; i < 40; i++){ const y = .3 + i * .42; m4.setPosition(X2 + 13.72, Math.min(y, 16.2), y > 16.2 ? 14 + (y - 16.2) * .9 : 14); ch.setMatrixAt(i, m4); } scene.add(ch);
+  mesh(new THREE.CylinderGeometry(2.0, 1.6, .9, 24), M.rubber, X2 + 10.6, .45, 15.5); plat(X2 + 8.8, 0, 13.7, X2 + 12.4, .9, 17.3);
+  const sp = mesh(new THREE.CylinderGeometry(1.5, 1.5, 7, 16), M2.chrome, X2, 22.5, -26); sp.rotation.x = Math.PI / 2 - .5; mesh(new THREE.BoxGeometry(6, 5, 2), M2.chrome, X2, 20.5, -28.2);
+  const so = mesh(new THREE.SphereGeometry(1, 18, 12), M2.soap, X2 + 4, 16.45, 25.4); so.scale.set(1.9, .5, 1.15); plat(X2 + 2.2, 16, 24.3, X2 + 5.8, 16.9, 26.5);
+  mesh(new THREE.CylinderGeometry(.85, .95, 7, 18), M2.bottle, X2 - 16, 19.5, 18); mesh(new THREE.CylinderGeometry(.4, .5, 1.4, 12), M.white, X2 - 16, 23.7, 18); plat(X2 - 16.8, 16, 17.1, X2 - 15.15, 23, 18.9); }
+const hotM = mesh(new THREE.BoxGeometry(28, 1, 48), M2.hot, X2, -.5, 0); hotM.visible = false; const hotOver = mesh(new THREE.BoxGeometry(33.4, .5, 53.4), M2.hot, X2, 16.25, 0); hotOver.visible = false;
+const pour = mesh(new THREE.CylinderGeometry(1.1, 1.4, 1, 14), M2.hot, X2, 10, -22.6); pour.visible = false;
+const DROPS = []; for (let i = 0; i < 5; i++){ const d = mesh(new THREE.SphereGeometry(.3, 10, 8), M2.drop, 0, 0, 0); d.scale.set(1, 1.5, 1); d.visible = false; DROPS.push({ m: d, on: false, y: 0, side: 1 }); }
+const CL1 = { x: X2 + 13.2, z: 14, y0: 0, y1: 16, exit: [X2 + 15.4, 16, 14], nm: 'チェーン' }, CL2 = { x: X2 - 15.3, z: 10, y0: 16, y1: 39.6, exit: [X2 - 17.4, 40, 10], nm: 'シャワーのホース', drops: true };
+
+// ===================== 足もとの高さ・当たり判定 (このゲームだけの物) =====================
+function baseY(x, z){ if (x < 500){ if (S.hole && Math.hypot(x - DRAIN.x, z - DRAIN.z) < 1.25) return -30; return drumY(clamp(x, -19.9, 19.9)); }
+  if (x < 1500){ const a = nearR(RA, x, z); if (a.d < PW + .3 && !(a.end && a.s > 1)) return 0; const b = nearR(RB, x, z); if (b.d < PW + .3 && !(b.end && b.s < 1)) return YB; return Math.hypot(x - SH.x, z - SH.z) < SH.r + .6 ? -60 : a.d < b.d ? 0 : YB; }   /* 管の床 / 縦穴 (底なし) */
+  return Math.abs(x - X2) < 14 && Math.abs(z) < 24 ? 0 : -6; }
+function topAt(x, z, ymax, noLedge){ let h = baseY(x, z); for (const p of plats){ if (!p.on || x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1 || p.y1 > ymax || p.y1 <= h || (noLedge && p.ledge)) continue; h = p.y1; } return h; }
+function collide(b){ const p = b.pos, r = .3; for (const w of plats){ if (!w.on || w.y1 <= p.y + .4 || w.y0 >= p.y + 1.7) continue; const cx = clamp(p.x, w.x0, w.x1), cz = clamp(p.z, w.z0, w.z1), dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) continue;
+    if (d2 > 1e-8){ const d = Math.sqrt(d2); p.x += dx / d * (r - d); p.z += dz / d * (r - d); } else { const l = p.x - w.x0, rr = w.x1 - p.x, t = p.z - w.z0, bb = w.z1 - p.z, m = Math.min(l, rr, t, bb); if (m === l) p.x = w.x0 - r; else if (m === rr) p.x = w.x1 + r; else if (m === t) p.z = w.z0 - r; else p.z = w.z1 + r; } } }
+/* 下水道: 入れる所 (管の中・縦穴の中) の 一番近い所へ もどす。管は 床より下からは 入れない */
+function bound1(p){ const ds = Math.hypot(p.x - SH.x, p.z - SH.z), rr = SH.r - .4; if (ds <= rr) return; let bx = SH.x + (p.x - SH.x) * rr / ds, bz = SH.z + (p.z - SH.z) * rr / ds, bd = ds - rr;
+  for (const [Rt, fy] of [[RA, 0], [RB, YB]]){ if (p.y < fy - .45) continue; const q = nearR(Rt, p.x, p.z); if (q.d <= PW) return; if (q.d - PW < bd){ bd = q.d - PW; bx = q.x + (p.x - q.x) / q.d * PW; bz = q.z + (p.z - q.z) / q.d * PW; } }
+  p.x = bx; p.z = bz; }
+function bound(b){ const p = b.pos; if (zone === 0){ p.x = clamp(p.x, -12.5, 12.5); p.z = clamp(p.z, -14.4, 14.4); }
+  else if (zone === 1) bound1(p);
+  else { const lx = p.x - X2; if (p.y > 30){ const win = p.z > 16.3 && p.z < 21.7; p.x = X2 + clamp(lx, win ? -22 : -20.1, -15); p.z = clamp(p.z, 8.7, 24.3); } else { p.x = X2 + clamp(lx, -16.5, 16.5); p.z = clamp(p.z, -26.5, 26.5); } } }
+function moveP(b, dx, dz, dt){ const p = b.pos, n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .2)); for (let i = 0; i < n; i++){ p.x += dx / n; p.z += dz / n; collide(b); bound(b); }
+  const h = topAt(p.x, p.z, p.y + .4);
+  if (b.vy <= 0 && p.y <= h + (b.ground ? .3 : .001)){ p.y = h; b.vy = 0; b.ground = true; }
+  else { b.ground = false; b.vy -= 22 * dt; p.y += b.vy * dt; const h2 = topAt(p.x, p.z, p.y + .4); if (b.vy <= 0 && p.y <= h2){ p.y = h2; b.vy = 0; b.ground = true; } }
+  if (b.ground){ if ((b.apex || 0) - p.y > 9) b.fellHard = true; b.apex = p.y; } else b.apex = Math.max(b.apex || p.y, p.y); }
+
+const GRID = 4, grid = new Map();
+const gk = (i, j) => (i + 200) * 1000 + (j + 200);
+for (const w of walls){
+  for (let i = Math.floor(w.x0/GRID); i <= Math.floor(w.x1/GRID); i++)
+    for (let j = Math.floor(w.z0/GRID); j <= Math.floor(w.z1/GRID); j++){
+      const key = gk(i, j); if (!grid.has(key)) grid.set(key, []); grid.get(key).push(w);
+    }
+}
+let qstamp = 0;
+function queryWalls(x0, z0, x1, z1, out){
+  qstamp++; out.length = 0;
+  for (let i = Math.floor(x0/GRID); i <= Math.floor(x1/GRID); i++)
+    for (let j = Math.floor(z0/GRID); j <= Math.floor(z1/GRID); j++){
+      const list = grid.get(gk(i, j)); if (!list) continue;
+      for (const w of list) if (w._s !== qstamp){ w._s = qstamp; out.push(w); }
+    }
+  return out;
+}
+const tmpW = [], tmpL = [];
+function collideBody(b){
+  const p = b.pos, r = b.radius;
+  queryWalls(p.x - r, p.z - r, p.x + r, p.z + r, tmpW);
+  for (const w of tmpW){
+    if (w.y1 <= p.y + .35 || w.y0 >= p.y + 1.7) continue;
+    if (w.pass && w.pass === b) continue; // ニセ出口の門は選ばれた1人だけ通れる
+    if (w.npcBlock && (b === player || b.ev)) continue; // エレベーターに乗れるのはプレイヤーと、エレベーターを使うと決めたNPCだけ (鬼は乗れない)
+    const cx = clamp(p.x, w.x0, w.x1), cz = clamp(p.z, w.z0, w.z1);
+    const dx = p.x - cx, dz = p.z - cz, d2 = dx*dx + dz*dz;
+    if (d2 >= r*r) continue;
+    if (d2 > 1e-8){ const d = Math.sqrt(d2); p.x += dx/d*(r-d); p.z += dz/d*(r-d); }
+    else {
+      const l = p.x - w.x0, rr = w.x1 - p.x, t = p.z - w.z0, bb = w.z1 - p.z, m = Math.min(l, rr, t, bb);
+      if (m === l) p.x = w.x0 - r; else if (m === rr) p.x = w.x1 + r; else if (m === t) p.z = w.z0 - r; else p.z = w.z1 + r;
+    }
+  }
+}
+function surfH(s, x, z){
+  if (s.h0 === s.h1) return s.h0;
+  let t = ((s.axis === 'x' ? x : z) - s.p0) / (s.p1 - s.p0); t = clamp(t, 0, 1);
+  return s.h0 + (s.h1 - s.h0) * t;
+}
+function groundHeight(x, z, maxY){
+  let best = -Infinity;
+  for (const s of surfaces){
+    if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue;
+    const h = surfH(s, x, z); if (h <= maxY && h > best) best = h;
+  }
+  return best;
+}
+function moveBody(b, dx, dz, dt){
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .2));
+  for (let i = 0; i < n; i++){ b.pos.x += dx/n; b.pos.z += dz/n; collideBody(b); }
+  const h = groundHeight(b.pos.x, b.pos.z, b.pos.y + .6);
+  if (b.pos.y - h < .5){ b.pos.y = h; b.vy = 0; }
+  else { b.vy -= 22 * dt; b.pos.y += b.vy * dt; if (b.pos.y < h){ b.pos.y = h; b.vy = 0; } }
+}
+function segHitsBox(ax, az, bx, bz, w, m){
+  let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
+  const x0 = w.x0 - m, x1 = w.x1 + m, z0 = w.z0 - m, z1 = w.z1 + m;
+  if (Math.abs(dx) < 1e-9){ if (ax < x0 || ax > x1) return false; }
+  else { let ta = (x0 - ax)/dx, tb = (x1 - ax)/dx; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) return false; }
+  if (Math.abs(dz) < 1e-9){ if (az < z0 || az > z1) return false; }
+  else { let ta = (z0 - az)/dz, tb = (z1 - az)/dz; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) return false; }
+  return true;
+}
+function los(ax, az, bx, bz, yLo, yHi, m = 0){
+  queryWalls(Math.min(ax, bx) - m, Math.min(az, bz) - m, Math.max(ax, bx) + m, Math.max(az, bz) + m, tmpL);
+  for (const w of tmpL){
+    if (w.y1 <= yLo || w.y0 >= yHi || w.npcBlock) continue;
+    if (segHitsBox(ax, az, bx, bz, w, m)) return false;
+  }
+  return true;
+}
+const losEye = (a, b) => { const y = Math.max(a.pos.y, b.pos.y); return los(a.pos.x, a.pos.z, b.pos.x, b.pos.z, y + 1.3, y + 1.55, 0); };
+const losBody = (p, q, m = .2) => { const y = Math.max(p.y, q.y); return los(p.x, p.z, q.x, q.z, y + .45, y + 1.2, m); };
+
+
+const GEO = {
+  leg: new THREE.CapsuleGeometry(.085, .735, 4, 8), arm: new THREE.CapsuleGeometry(.06, .46, 4, 8),
+  torso: new THREE.CapsuleGeometry(.19, .36, 4, 10), head: new THREE.SphereGeometry(.135, 18, 14), neck: new THREE.CylinderGeometry(.062, .072, .17, 12), collarNeck: new THREE.CylinderGeometry(.08, .1, .09, 16),
+  hair: new THREE.SphereGeometry(.145, 18, 12, 0, Math.PI*2, 0, Math.PI*.52), eye: new THREE.SphereGeometry(.02, 8, 6),
+  hand: new THREE.SphereGeometry(.055, 10, 8), horn: new THREE.ConeGeometry(.035, .16, 10), shoe: new THREE.BoxGeometry(.12, .07, .24), xbar: new THREE.BoxGeometry(.055, .013, .012),
+  // 髪型・帽子・服・小物のパーツ
+  legUp: new THREE.CapsuleGeometry(.09, .3, 4, 8), legLow: new THREE.CapsuleGeometry(.075, .36, 4, 8),
+  hairBack: new THREE.CapsuleGeometry(.12, .2, 4, 10), tail: new THREE.CapsuleGeometry(.045, .2, 4, 8),
+  bun: new THREE.SphereGeometry(.075, 12, 10), spike: new THREE.ConeGeometry(.045, .13, 6), curl: new THREE.SphereGeometry(.055, 8, 6),
+  bob: new THREE.SphereGeometry(.158, 18, 12, 0, Math.PI*2, 0, Math.PI*.62),
+  capTop: new THREE.SphereGeometry(.15, 18, 10, 0, Math.PI*2, 0, Math.PI*.5), brim: new THREE.CylinderGeometry(.1, .1, .015, 16),
+  beanie: new THREE.SphereGeometry(.153, 18, 12, 0, Math.PI*2, 0, Math.PI*.55), pom: new THREE.SphereGeometry(.045, 10, 8),
+  strawBrim: new THREE.CylinderGeometry(.27, .27, .015, 24), strawTop: new THREE.CylinderGeometry(.12, .14, .11, 16), strawBand: new THREE.CylinderGeometry(.141, .141, .03, 16),
+  band: new THREE.TorusGeometry(.14, .016, 6, 24), phones: new THREE.TorusGeometry(.158, .015, 6, 20, Math.PI), cup: new THREE.CylinderGeometry(.05, .05, .045, 12),
+  bow: new THREE.ConeGeometry(.05, .09, 8), lens: new THREE.TorusGeometry(.037, .007, 6, 16), bridge: new THREE.BoxGeometry(.03, .008, .008),
+  hood: new THREE.TorusGeometry(.12, .055, 8, 16), pocket: new THREE.BoxGeometry(.22, .1, .03), ear: new THREE.ConeGeometry(.05, .1, 8),
+  collar: new THREE.BoxGeometry(.13, .24, .02), tie: new THREE.BoxGeometry(.04, .2, .02), line: new THREE.BoxGeometry(.02, .45, .02),
+  skirt: new THREE.CylinderGeometry(.2, .3, .26, 16, 1, true), dress: new THREE.CylinderGeometry(.2, .34, .5, 16, 1, true),
+  brooch: new THREE.OctahedronGeometry(.032, 0), pin: new THREE.BoxGeometry(.075, .014, .014), miniBow: new THREE.ConeGeometry(.032, .06, 8),
+  button: new THREE.SphereGeometry(.014, 8, 6), standCollar: new THREE.CylinderGeometry(.085, .1, .07, 14, 1, true),
+  sailorBack: new THREE.BoxGeometry(.34, .2, .02), sailorFront: new THREE.BoxGeometry(.05, .2, .02),
+  scarf: new THREE.TorusGeometry(.11, .045, 8, 16), scarfTail: new THREE.BoxGeometry(.07, .22, .03), pack: new THREE.BoxGeometry(.3, .36, .14),
+};
+function stripeTex(c1, c2){
+  const [c, g] = mk(8, 64); g.fillStyle = c1; g.fillRect(0, 0, 8, 64); g.fillStyle = c2;
+  for (let y = 0; y < 64; y += 16) g.fillRect(0, y, 8, 8);
+  const t = tx(c); t.repeat.set(1, 3); return t;
+}
+// 見た目が決まっていない人に、髪形・帽子などをつける (服の色から決めるので、同じ人はどのゲームでも同じ見た目)
+function personalize(o){
+  const L = Object.assign({}, o.look || {});
+  if (o.oni || L.plain || Object.keys(L).length) return L; // 名前つきで見た目が決まっている人は、そのまま
+  let s = (((o.shirt | 0) * 31 + (o.pants | 0) * 17 + (o.hair | 0) * 7 + Math.round((o.scale || 1) * 997)) >>> 0) || 1;
+  const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  const pk = a => a[Math.floor(rnd() * a.length)];
+  const r = rnd();
+  if (r < .55) return L; // 半分以上は、ひなたのような普通の見た目
+  L.hair = pk(['short', 'short', 'short', 'buzz', 'slick', 'long', 'pony', 'bob', 'bun']);
+  const x = rnd();
+  if (x < .18) L.glasses = true;
+  else if (x < .3){ L.hat = pk(['cap', 'cap', 'beanie', 'headband']); L.hatColor = pk([0x222222, 0x34495e, 0xc62828, 0x1e5aa8, 0xf4f4f4, 0x2e7d32]); }
+  else if (x < .34) L.scarf = pk([0xc0392b, 0x34495e, 0x8a6a4a]);
+  else if (x < .36) L.hair = pk(['spiky', 'twin']); // ちょっと目立つ髪形はたまに
+  if (rnd() < .06) L.dye = pk([0x8a5a2a, 0x6a4020, 0xc8a060]); // 茶色っぽく染めた髪 (たまに)
+  return L;
+}
+const XGEO = {}; // 新しい髪形・帽子の形
+function xg(k, f){ return XGEO[k] || (XGEO[k] = f()); }
+function makePerson(o){
+  const mats = [], L = personalize(o); if (!L.hairOK && (L.hair === 'mohawk' || L.hair === 'curly')) L.hair = 'short';   /* hair_ban (2026-12-02 弟君「モヒカンやめて パーマも絶対」): この2つの髪形は どこから指定されても ふつうの短い髪にする。例外は 映画のモヒカン君だけ (hairOK。同じ日 本人「モヒカン君の髪型はモヒカンでOK」)。アフロは 使ってよい (同じ日 本人「アフロは戻して」) */
+  const M = (c, extra = {}) => { const m = std({ color: c, roughness: .85, ...extra }); mats.push(m); return m; };
+  const g = new THREE.Group(); g.rotation.order = 'YXZ';
+  const mSkin = M(o.skin), mPants = M(o.pants), mHair = M(L.dye ?? o.hair), mShoe = M(0x222222);
+  const mShirt = L.stripe ? M(0xffffff, { map: stripeTex('#' + o.shirt.toString(16).padStart(6, '0'), '#f4f4f4') }) : M(o.shirt);
+  const add = (parent, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+  const limb = (x, y) => { const l = new THREE.Group(); l.position.set(x, y, 0); g.add(l); return l; };
+  const legL = limb(-.1, .86), legR = limb(.1, .86);
+  for (const l of [legL, legR]){
+    if (L.shorts){ add(l, GEO.legUp, mPants, 0, -.12, 0); add(l, GEO.legLow, mSkin, 0, -.55, 0); }
+    else add(l, GEO.leg, mPants, 0, -.3525, 0); // 脚の上の端は胴体の中まで
+    add(l, GEO.shoe, mShoe, 0, -.82, .04);
+  }
+  add(g, GEO.torso, mShirt, 0, 1.2, 0).scale.set(1, 1, .72);
+  const armL = limb(-.215, 1.42), armR = limb(.215, 1.42); // 腕のつけ根は肩にくっつける
+  armL.rotation.z = -.16; armR.rotation.z = .16; // 腕を少しハの字に開いて、脇の下にすき間をつくる
+  for (const l of [armL, armR]){
+    add(l, GEO.arm, mShirt, 0, -.27, 0); add(l, GEO.hand, mSkin, 0, -.57, 0);
+    if (L.track) add(l, GEO.line, M(0xffffff), l === armL ? -.055 : .055, -.27, 0);
+  }
+  add(g, GEO.head, mSkin, 0, 1.73, 0);
+  add(g, GEO.neck, mSkin, 0, 1.6, 0); // 首 (頭と体をつなぐ)
+  add(g, GEO.collarNeck, mShirt, 0, 1.55, 0); // 首の根元は服のえりで包む (肌が見えすぎないように)
+  // 髪型 (前側を持ち上げるように傾けて、目にかからないようにする)
+  const capHair = () => { const h = add(g, GEO.hair, mHair, 0, 1.745, -.01); h.rotation.x = -.45; return h; };
+  switch (L.hair || 'short'){
+    case 'short': capHair(); break;
+    case 'buzz': capHair(); break; /* 坊主は頭にうまってハゲに見えたので、短い髪と同じにする */
+    case 'long': capHair(); add(g, GEO.hairBack, mHair, 0, 1.58, -.085).scale.set(1.15, 1, .45); break;
+    case 'twin': capHair();
+      add(g, GEO.tail, mHair, -.16, 1.62, -.05).rotation.z = -.35; add(g, GEO.tail, mHair, .16, 1.62, -.05).rotation.z = .35; break;
+    case 'pony': capHair(); add(g, GEO.tail, mHair, 0, 1.64, -.17).rotation.x = .45; break;
+    case 'bun': capHair(); add(g, GEO.bun, mHair, 0, 1.9, -.04); break;
+    case 'slick': { // 整えた七三分け: 短い髪 + 横に流した前髪
+      const h = capHair(); h.scale.set(1, .92, 1);
+      const f = add(g, GEO.curl, mHair, .045, 1.855, .07); f.scale.set(1.9, .55, 1.1); f.rotation.set(-.35, 0, -.25);
+    } break;
+    case 'spiky': capHair();
+      for (let i = 0; i < 7; i++){ const a = i / 7 * Math.PI * 2, s = add(g, GEO.spike, mHair, Math.sin(a) * .08, 1.86, Math.cos(a) * .08 - .02); s.rotation.set(Math.cos(a) * .6, 0, -Math.sin(a) * .6); }
+      add(g, GEO.spike, mHair, 0, 1.9, -.01); break;
+    case 'bob': { const h = add(g, GEO.bob, mHair, 0, 1.74, -.012); h.scale.set(1, .95, 1); h.rotation.x = -.8; } break;
+    case 'afro': { const h = add(g, xg('afro', () => new THREE.IcosahedronGeometry(.2, 2)), mHair, 0, 1.8, -.03); h.scale.set(1.05, .95, 1.05); } break; // アフロ
+    case 'mohawk': { const h = add(g, GEO.hair, mHair, 0, 1.735, -.005); h.scale.set(.94, .78, .94); h.rotation.x = -.45; // モヒカン
+      for (let i = -3; i <= 3; i++){ const sp = add(g, GEO.spike, mHair, 0, 1.87 - Math.abs(i) * .012, i * .045 - .01); sp.scale.set(1.2, 1.3, .8); sp.rotation.x = i * .18; } } break;
+    case 'curly': capHair();
+      for (let i = 0; i < 10; i++){ const a = i / 10 * Math.PI * 2; add(g, GEO.curl, mHair, Math.sin(a) * .11, 1.81 + (i % 2) * .04, Math.cos(a) * .11 - .03); }
+      add(g, GEO.curl, mHair, 0, 1.88, -.02); break;
+  }
+  // 帽子・頭の小物
+  // 帽子はひとまとまりにしておく (やられたときに頭から落とすため)。hatBase = 帽子のいちばん下の高さ
+  let hat = null, hatBase = 0;
+  if (['cap', 'beanie', 'straw', 'tophat', 'party', 'helmet'].includes(L.hat)){ hat = new THREE.Group(); g.add(hat); }
+  if (L.hat === 'cap'){ const mc = M(L.hatColor); add(hat, GEO.capTop, mc, 0, 1.765, -.01).rotation.x = -.35; const b = add(hat, GEO.brim, mc, 0, 1.815, .13); b.scale.set(1, 1, 1.25); b.rotation.x = .12; hatBase = 1.745; }
+  if (L.hat === 'beanie'){ const mc = M(L.hatColor); const b = add(hat, GEO.beanie, mc, 0, 1.75, -.01); b.scale.set(1, 1.15, 1); b.rotation.x = -.5; add(hat, GEO.pom, M(0xf4f4f4), 0, 1.93, -.07); hatBase = 1.72; }
+  if (L.hat === 'straw'){ const mc = M(0xd9b56a); add(hat, GEO.strawBrim, mc, 0, 1.83, 0); add(hat, GEO.strawTop, mc, 0, 1.89, 0); add(hat, GEO.strawBand, M(0xc0392b), 0, 1.86, 0); hatBase = 1.822; }
+  if (L.hat === 'tophat'){ const mt = M(0x1c1c22); add(hat, xg('topBrim', () => new THREE.CylinderGeometry(.21, .21, .015, 20)), mt, 0, 1.84, 0); add(hat, xg('topCrown', () => new THREE.CylinderGeometry(.13, .135, .24, 18)), mt, 0, 1.965, 0); add(hat, xg('topBand', () => new THREE.CylinderGeometry(.137, .137, .04, 18)), M(L.hatColor), 0, 1.87, 0); } // シルクハット
+  if (L.hat === 'party'){ const c = add(hat, xg('party', () => new THREE.ConeGeometry(.1, .26, 14)), M(L.hatColor), .02, 1.97, 0); c.rotation.z = -.15; add(hat, GEO.pom, M(0xffe25a), .04, 2.1, 0); } // パーティー帽
+  if (L.hat === 'helmet'){ const hm = add(hat, xg('helmet', () => new THREE.SphereGeometry(.165, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)), M(L.hatColor, { roughness: .35 }), 0, 1.75, -.01); hm.scale.set(1.08, 1.05, 1.12); add(hat, xg('helmetLine', () => new THREE.BoxGeometry(.03, .02, .36)), M(0xf4f4f4), 0, 1.925, -.01); } // ヘルメット
+  if (L.hat === 'bandana'){ const mb = M(L.hatColor); const b = add(g, GEO.band, mb, 0, 1.8, -.005); b.rotation.x = Math.PI / 2 - .25; b.scale.set(1.06, 1.06, 2.2); for (const s of [-1, 1]){ const k = add(g, xg('knot', () => new THREE.BoxGeometry(.03, .1, .02)), mb, s * .03, 1.72, -.17); k.rotation.z = s * .4; } } // バンダナ
+  if (L.hat === 'flower'){ const mf = M(L.hatColor === 0x222222 ? 0xff6fa8 : L.hatColor); for (let i = 0; i < 5; i++){ const a = i / 5 * Math.PI * 2; add(g, xg('petal', () => new THREE.SphereGeometry(.028, 8, 6)), mf, -.12 + Math.cos(a) * .035, 1.83 + Math.sin(a) * .035, .06); } add(g, xg('petalC', () => new THREE.SphereGeometry(.022, 8, 6)), M(0xffe25a), -.12, 1.83, .075); } // 花かざり
+  // 帽子のいちばん下の高さは形から正確に計算する (床に置いたときにめり込まないように)
+  if (hat){ g.updateMatrixWorld(true); hatBase = new THREE.Box3().setFromObject(hat, true).min.y; }
+  if (L.hat === 'headband'){ const b = add(g, GEO.band, M(L.hatColor), 0, 1.815, -.005); b.rotation.x = Math.PI / 2 - .2; }
+  if (L.hat === 'phones'){ const mp = M(L.hatColor); add(g, GEO.phones, mp, 0, 1.745, 0); for (const s of [-1, 1]){ const c = add(g, GEO.cup, mp, s * .15, 1.73, 0); c.rotation.z = Math.PI / 2; } }
+  if (L.hat === 'ribbon'){ const mr = M(L.hatColor); for (const s of [-1, 1]){ const b = add(g, GEO.bow, mr, s * .045 + .1, 1.88, -.02); b.rotation.z = s * Math.PI / 2; } }
+  if (L.glasses){ const mg2 = M(0x222222); add(g, GEO.lens, mg2, -.05, 1.755, .13); add(g, GEO.lens, mg2, .05, 1.755, .13); add(g, GEO.bridge, mg2, 0, 1.755, .135); }
+  // 服・体の小物
+  if (L.hood){ const h = add(g, GEO.hood, mShirt, 0, 1.56, -.13); h.rotation.x = 1.1; add(g, GEO.pocket, mShirt, 0, 1.07, .135); }
+  if (L.catEars){ for (const s of [-1, 1]) add(g, GEO.ear, mShirt, s * .08, 1.9, -.01).rotation.z = -s * .35; }
+  if (L.blazer){ add(g, GEO.collar, M(0xf4f4f4), 0, 1.36, .128); add(g, GEO.tie, M(L.tieColor ?? 0xb03030), 0, 1.33, .14); }
+  if (L.skirt) add(g, GEO.skirt, M(L.skirt), 0, .88, 0).material.side = THREE.DoubleSide;
+  if (L.dress) add(g, GEO.dress, mShirt, 0, .82, 0).material.side = THREE.DoubleSide;
+  if (L.scarf){ const ms = M(L.scarf); const s = add(g, GEO.scarf, ms, 0, 1.57, 0); s.rotation.x = Math.PI / 2; add(g, GEO.scarfTail, ms, .07, 1.43, .13); }
+  if (L.pack) add(g, GEO.pack, M(L.pack), 0, 1.25, -.2);
+  if (L.briefcase){ // 左手に黒いカバン
+    const mb = M(0x1c1c1f, { roughness: .5 });
+    add(armL, new THREE.BoxGeometry(.09, .28, .36), mb, -.02, -.73, .02);
+    add(armL, new THREE.BoxGeometry(.03, .05, .12), M(0x777777, { metalness: .5 }), -.02, -.57, .02);
+  }
+  // 小さな個性 (ブローチ・ヘアピン・リボン・学生服)
+  if (L.brooch) add(g, GEO.brooch, M(L.brooch, { metalness: .5, roughness: .3, emissive: L.brooch, emissiveIntensity: .25 }), .08, 1.4, .145).scale.set(1, 1, .5);
+  if (L.hairpin){ const mp = M(L.hairpin, { roughness: .4 }); for (const dy of [0, .03]){ const p = add(g, GEO.pin, mp, .115, 1.8 - dy, .06); p.rotation.set(0, -.5, .5); } }
+  if (L.miniRibbon){ const mr = M(L.miniRibbon); for (const s of [-1, 1]){ const b = add(g, GEO.miniBow, mr, s * .03, 1.7, -.16); b.rotation.z = s * Math.PI / 2; } }
+  if (L.gakuran){
+    const mb = M(0x1b1d22); add(g, GEO.standCollar, mb, 0, 1.57, 0).material.side = THREE.DoubleSide;
+    const mg3 = M(0xd4af37, { metalness: .6, roughness: .3 });
+    for (let i = 0; i < 5; i++) add(g, GEO.button, mg3, 0, 1.46 - i * .1, .142);
+  }
+  if (L.sailor){
+    const mn = M(0x1f2a5a);
+    add(g, GEO.sailorBack, mn, 0, 1.47, -.13);
+    for (const s of [-1, 1]){ const f = add(g, GEO.sailorFront, mn, s * .07, 1.47, .12); f.rotation.z = s * .5; }
+    const mr = M(0xc62828); for (const s of [-1, 1]){ const b = add(g, GEO.miniBow, mr, s * .035, 1.38, .15); b.rotation.z = s * Math.PI / 2; }
+  }
+  const mEye = o.oni ? M(0xffcc33, { emissive: 0xffaa00, emissiveIntensity: 3 }) : M(0x111111);
+  const eyes = [add(g, GEO.eye, mEye, -.05, 1.75, .125), add(g, GEO.eye, mEye, .05, 1.75, .125)];
+  // やられたときの「×」の目 (ふだんは隠しておく)
+  const xEyes = [];
+  if (!o.oni){
+    const mx = M(0x111111);
+    for (const ex of [-.05, .05]) for (const rz of [.785, -.785]){ const b = add(g, GEO.xbar, mx, ex, 1.75, .133); b.rotation.z = rz; b.visible = false; xEyes.push(b); }
+  for (const [k, f] of [['deadHairTop', () => new THREE.SphereGeometry(.142, 18, 6, 0, Math.PI * 2, 0, Math.PI * .3)], ['deadHairBack', () => new THREE.SphereGeometry(.141, 14, 8, Math.PI * 1.08, Math.PI * .84, Math.PI * .2, Math.PI * .4)]]){ const bh = add(g, xg(k, f), mHair, 0, 1.73, -.004); bh.visible = false; xEyes.push(bh); } // 倒れた体の頭がはげて見えないように、てっぺん (目より上) と後頭部 (耳より上) に髪を足す。目が×になるときにいっしょに出る
+  }
+  let light = null;
+  if (o.oni){
+    const mh = M(0xe9e1c9);
+    add(g, GEO.horn, mh, -.07, 1.9, .02).rotation.z = .3;
+    add(g, GEO.horn, mh, .07, 1.9, .02).rotation.z = -.3;
+    light = new THREE.PointLight(0xff3a1a, 0, 8, 1.6); light.position.set(0, 1.7, .5); g.add(light);
+    // 右手のピストル (腕を上げると前を向く)
+    const mgun = M(0x2b2b2e, { metalness: .5, roughness: .4 });
+    add(armR, new THREE.BoxGeometry(.05, .26, .07), mgun, 0, -.69, .01);
+    add(armR, new THREE.BoxGeometry(.045, .07, .12), mgun, 0, -.6, -.07); // 握り (構えたとき下を向く)
+  }
+  g.scale.setScalar(o.scale || 1);
+  scene.add(g);
+  return { group: g, legL, legR, armL, armR, mats, scale: o.scale || 1, light, eyes, xEyes, hat, hatBase, look: L };
+}
+// 頭の上の名前 (近くにいるときだけ表示。壁のむこうは見えない)
+/* 名前を出さない (2026-10-07 弟君の指示): NPC の名札は出さず、文字の中の名前は「○番の人」に置きかえる */
+const NAME_LABEL = new Map(); let nameBatchT = -1e9, nameRe = null;
+function registerName(name){ const now = performance.now(); if (now - nameBatchT > 1500){ NAME_LABEL.clear(); } nameBatchT = now; if (!NAME_LABEL.has(name)){ NAME_LABEL.set(name, (NAME_LABEL.size + 1) + '番の人'); nameRe = null; } }
+function hideNames(s){
+  if (typeof s !== 'string' || !NAME_LABEL.size) return s;
+  if (!nameRe) nameRe = new RegExp('(^|[^ぁ-ゖ]|[とがはのもや])(' + [...NAME_LABEL.keys()].sort((a, b) => b.length - a.length).join('|') + ')(?=[がのはとにもをへでかま・「」：:（）()、。,！!？?…\\s　<]|$)', 'g');
+  return s.replace(nameRe, (m, pre, nm) => pre + NAME_LABEL.get(nm));
+}
+{ const ih = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML'); Object.defineProperty(Element.prototype, 'innerHTML', { get(){ return ih.get.call(this); }, set(v){ ih.set.call(this, hideNames(v)); }, configurable: true });
+  const tc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent'); Object.defineProperty(Node.prototype, 'textContent', { get(){ return tc.get.call(this); }, set(v){ tc.set.call(this, hideNames(v)); }, configurable: true });
+  const C2 = CanvasRenderingContext2D.prototype;
+  for (const k of ['fillText', 'strokeText', 'measureText']){ const f = C2[k]; C2[k] = function(t, ...a){ return f.call(this, hideNames(String(t)), ...a); }; } }
+function makeNameTag(name){
+  registerName(name); { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.Texture() })); Object.defineProperty(s, 'visible', { get(){ return false; }, set(){} }); scene.add(s); return s; } /* 名札は出さない */
+  const [c, g] = mk(256, 64);
+  g.font = 'bold 34px "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const w = Math.min(248, g.measureText(name).width + 36);
+  g.fillStyle = 'rgba(10,12,20,.6)'; g.beginPath(); g.roundRect(128 - w/2, 8, w, 48, 24); g.fill();
+  g.fillStyle = '#fff'; g.fillText(name, 128, 33);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx(c, false), transparent: true, depthWrite: false }));
+  s.scale.set(.9, .225, 1); s.visible = false; scene.add(s);
+  return s;
+}
+function turnTo(a, target, dt, rate = 10){
+  let d = target - a.heading; while (d > Math.PI) d -= Math.PI*2; while (d < -Math.PI) d += Math.PI*2;
+  a.heading += d * Math.min(1, dt * rate);
+}
+function animModel(a, dt){
+  const m = a.m, sp = a.speedNow;
+  a.phase += dt * (2 + sp * 2.2);
+  const amp = Math.min(1, sp / 4) * .75, s = Math.sin(a.phase) * amp;
+  m.legL.rotation.x = s; m.legR.rotation.x = -s;
+  if (a.reach){ m.armL.rotation.x = -1.35 + s*.2; m.armR.rotation.x = -1.35 - s*.2; }
+  else if (a.aim){ m.armL.rotation.x = -s*.8; m.armR.rotation.x = -1.57; } // ピストルを構える
+  else { m.armL.rotation.x = -s*.8; m.armR.rotation.x = s*.8; }
+  m.group.position.set(a.pos.x, a.pos.y + Math.abs(Math.cos(a.phase)) * amp * .05, a.pos.z);
+  m.group.rotation.set(0, a.heading, 0, 'YXZ');
+  if (a.tag){
+    a.tag.position.set(a.pos.x, a.pos.y + a.tagY, a.pos.z);
+    a.tag.visible = !!player && Math.hypot(a.pos.x - player.pos.x, a.pos.z - player.pos.z, (a.pos.y - player.pos.y) * 2) < 12;
+  }
+}
+
+// ===================== 音 (その場で合成) =====================
+let AC = null, master = null, noiseBuf = null;
+function initAudio(){
+  if (AC){ AC.resume(); return; }
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  master = AC.createGain(); master.gain.value = .8; master.connect(AC.destination);
+  noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1;
+  // 風の環境音
+  const src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260;
+  const g = AC.createGain(); g.gain.value = .06; src.connect(f).connect(g).connect(master); src.start();
+}
+function thump(freq, vol, dur, when = 0){
+  if (!AC || vol <= .001) return;
+  const t = AC.currentTime + when, o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * .55, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(master); o.start(t); o.stop(t + dur + .05);
+}
+function noiseHit(vol, dur, freq, when = 0){
+  if (!AC || vol <= .001) return;
+  const t = AC.currentTime + when, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + dur + .05);
+}
+function heartbeat(v){ thump(62, v, .16); thump(52, v * .75, .16, .2); }
+function sfxCatch(v){
+  if (!AC || v <= .01) return;
+  noiseHit(v * .6, .35, 900); thump(90, v * .7, .5);
+  const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(110, t + .6);
+  f.type = 'lowpass'; f.frequency.value = 1200;
+  g.gain.setValueAtTime(v * .18, t); g.gain.exponentialRampToValueAtTime(.0001, t + .6);
+  o.connect(f).connect(g).connect(master); o.start(t); o.stop(t + .65);
+}
+function beep(freq, vol = .15, dur = .12){
+  if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'square'; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(master); o.start(t); o.stop(t + dur + .02);
+}
+
+function rumble(){ for (let i = 0; i < 6; i++) thump(40 + i * 3, .25, .4, i * .2); }
+function crash(v){ thump(45, .9 * v, .8); noiseHit(.6 * v, .7, 700); noiseHit(.3 * v, .4, 3000, .05); }
+const SHIRTS = [0xd9534f,0x5bc0de,0xf0ad4e,0x5cb85c,0x9b59b6,0xecf0f1,0x34495e,0xe67e22,0x1abc9c,0xf06292,0x8d6e63,0x3f51b5];
+const PANTS = [0x2c3e50,0x34495e,0x4e342e,0x263238,0x37474f,0x1a237e];
+// 名前ごとの見た目 (毎回同じ子が同じ格好で出てくる)
+// 1人に目立つ特徴は1つだけ。みなと・ゆい・こうきは小さな個性 (ブローチ・学生服)、ひなたは最初のままの見た目
+const LOOKS = {
+  'ゆうと': { hat: 'cap', hatColor: 0xc62828, shirt: 0xf4f4f4, pants: 0x34495e, hairColor: 0x1a1210 },
+  'はると': { hair: 'slick', blazer: true, tieColor: 0x2e7d32, shirt: 0x1f2a44, pants: 0x1f2a44, hairColor: 0x0f0f0f }, // 緑のネクタイのサラリーマン
+  'そうた': { glasses: true, shirt: 0x9ec9e8, pants: 0xb8a58a, hairColor: 0x2a1a10 },
+  'みなと': { glasses: true, blazer: true, briefcase: true, shirt: 0x4a4f57, pants: 0x3a3e45, hairColor: 0x1a1210 }, // メガネのサラリーマン
+  'あおい': { hat: 'phones', hatColor: 0x333333, shirt: 0x9a9a9a, pants: 0x222222, hairColor: 0x3b2a1a },
+  'りこ': { hair: 'twin', shirt: 0xf3a6c0, pants: 0x3d5a80, hairColor: 0x2a1a10 },
+  'さくら': { hair: 'long', hairpin: 0xf2c230, shirt: 0xf4f1ea, pants: 0xb8a58a, hairColor: 0x1a1210 },
+  'ゆい': { sailor: true, skirt: 0x1f2a5a, shirt: 0xf4f4f4, pants: 0xe8b894, hairColor: 0x3b2a1a },
+  'こうき': { gakuran: true, shirt: 0x1b1d22, pants: 0x1b1d22, hairColor: 0x111111 },
+  'れん': { hat: 'straw', pack: 0x2e7d32, shirt: 0xe67e22, pants: 0x3d5a80, hairColor: 0x2a1a10 },
+  'めい': { hair: 'pony', miniRibbon: 0xe53935, shirt: 0xa8d08d, pants: 0x55595e, hairColor: 0x4a3020 },
+  'たくみ': { hat: 'headband', hatColor: 0xf4f4f4, shirt: 0x3b6fb6, pants: 0x2c2c2c, hairColor: 0x111111 },
+  'かいと': { hood: true, shirt: 0x8a8f96, pants: 0x3d5a80, hairColor: 0x2a1a10 },
+  'いつき': { hair: 'short', shirt: 0x6a4c93, pants: 0x55595e, hairColor: 0x3b2a1a },
+  'ことね': { hair: 'bob', hairpin: 0x4fc3f7, shirt: 0xf6c9a0, pants: 0x5d4037, hairColor: 0x2a1a10 },
+  'ひまり': { hair: 'bun', shirt: 0xf8bbd0, pants: 0x3d5a80, hairColor: 0x3b2a1a },
+  'そら': { hat: 'cap', hatColor: 0x1e5aa8, shirt: 0xe8e2d0, pants: 0x4e5a3a, hairColor: 0x1a1210 },
+};
+const HAIRS = [0x1a1210,0x2a1a10,0x3b2a1a,0x0f0f0f,0x5a3a20];
+const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x505860, .9), amb = new THREE.AmbientLight(0xffffff, .25), sun = new THREE.DirectionalLight(0xfff4e0, 1.1); scene.add(hemi, amb, sun, sun.target);
+const doorLight = new THREE.PointLight(0xfff0d8, 700, 70, 1.4); doorLight.position.set(0, 24, 11); scene.add(doorLight);
+function sky(col, near, far){ scene.background.setHex(col); scene.fog.color.setHex(col); scene.fog.near = near; scene.fog.far = far; }
+function lights(k){ if (k === 0){ sky(0xd8d2c4, 200, 800); hemi.intensity = .9; hemi.color.setHex(0xdfe8ff); amb.intensity = .25; sun.intensity = 1.1; sun.position.set(0, 30, 44); sun.target.position.set(0, 4, 0); }
+  else if (k === 1){ sky(0x0c1810, 30, 170); hemi.intensity = 1.0; hemi.color.setHex(0xc8e8c0); amb.intensity = .5; sun.intensity = 0; }
+  else { sky(0xdfe8ee, 150, 600); hemi.intensity = 1.15; hemi.color.setHex(0xffffff); amb.intensity = .35; sun.intensity = 1.1; sun.position.set(X2 + 30, 80, 30); sun.target.position.set(X2, 0, 0); } }
+
+// ===================== 人 =====================
+let people = [], npcs = [], N = {}, state = 'title', paused = false, locked = false;
+const keys = {}; let yaw = 0, pitch = 0, bob = 0, elapsed = 0, lastCount = -1, ghost = false, fastFwd = false; const gpos = new THREE.Vector3();
+let stageMsgT = 0, msgT = 0, endSoon = -1, outcome = null, deathBy = '', deathZone = 0, sched = [], bag = { thread: 0, stick: 0, iron: 0, pick: false }, escaped = null;
+const living = () => people.filter(p => p.alive);
+const who = p => p.isPlayer ? 'あなた' : p.no + '番の人';
+const gw = (a, b) => settings.gore ? a : b;   /* こわい表現: あり・ちょいグロ / なし で 言葉を変える */
+const inGame = () => player.alive && !ghost;
+const at = (t, fn) => { sched.push({ t, fn }); }, later = (d, fn) => at(gt + d, fn);
+const MHAIR = ['short', 'buzz', 'slick', 'short', 'spiky', 'short', 'buzz', 'slick', 'short', 'short'];   /* 全員 男性 (本人) */
+function makeMan(no, isPlayer){ const r = { no, isPlayer, pos: new THREE.Vector3(), vy: 0, vx: 0, vz: 0, alive: true, heading: 0, speedNow: 0, phase: Math.random() * 6, m: null, ground: true };
+  if (!isPlayer){ const k = no, L = { hair: MHAIR[k % 10] }; if (k === 3 || k === 8) L.glasses = true; if (k === 6){ L.hat = 'cap'; L.hatColor = 0x34495e; } r.look = { shirt: SHIRTS[(k * 7) % SHIRTS.length], pants: PANTS[(k * 3) % PANTS.length], hair: HAIRS[(k * 5) % HAIRS.length], skin: [0xf1c7a5, 0xe8b894, 0xd9a47f][k % 3], scale: 1 + ((k * 37) % 10) / 100, look: L }; r.m = makePerson(r.look); }
+  return r; }
+function bodyDown(p){ if (!p.m) return; for (const e of p.m.eyes) e.visible = false; for (const x of p.m.xEyes) x.visible = !!settings.gore; p.deathT = 0; p.lie = R(0, 6.28); }
+function updateBody(p, dt){ if (!p.m || !p.m.group.visible) return; p.deathT = (p.deathT || 0) + dt;
+  if (p.mode === 'fall'){ p.vy -= 22 * dt; p.pos.y += p.vy * dt; if (p.fvx) p.pos.x += p.fvx * dt; if (p.fvz) p.pos.z += p.fvz * dt; p.m.group.position.copy(p.pos); p.m.group.rotation.x -= dt * 3; if (p.pos.y < (p.fallFloor ?? -38)) p.m.group.visible = false; return; }
+  const k = Math.min(1, p.deathT / .6), e = k * k; if (p.mode === 'sink') p.pos.y -= dt * .5; p.m.group.rotation.set(-e * Math.PI / 2, p.lie || 0, 0, 'YXZ'); p.m.group.position.set(p.pos.x, p.pos.y + .14 * p.m.scale * e, p.pos.z); if ((!settings.gore && p.deathT > 2.5) || (p.mode === 'sink' && p.deathT > 3)) p.m.group.visible = false; }
+const bloods = []; function blood(x, y, z){ if (settings.gore < 2 || bloods.length >= 30) return; const b = mesh(new THREE.CircleGeometry(R(.4, .8), 14), new THREE.MeshBasicMaterial({ color: 0x8a0a0a, transparent: true, opacity: .85, depthWrite: false }), x + R(-.2, .2), y + .05, z + R(-.2, .2)); b.rotation.x = -Math.PI / 2; bloods.push(b); }
+/* mode: crush = 服の下じき (体は かくれる) / fall = 落ちる / lie = たおれる / sink = お湯にしずむ / gone = 見えなくなる */
+function kill(n, why, mode = 'lie'){ if (!n.alive) return; n.alive = false; n.path = null; n.job = null; n.dodge = null; n.mode = mode; n.vy = 0; if (mode === 'crush' || mode === 'gone' || n.hide) n.m.group.visible = false; else { n.m.group.visible = true; bodyDown(n); } if (mode === 'lie' || mode === 'crush') blood(n.pos.x, mode === 'crush' ? drumY(n.pos.x) : n.pos.y, n.pos.z); if (why) feed(who(n) + why); }
+/* 道すじ (点の列 [x, y, z, 速さ, とぶ高さ]) を たどる。高さも 道すじで決める */
+function setPath(n, pts, done){ n.path = pts.map(p => ({ x: p[0], y: p[1], z: p[2], sp: p[3] || 4.5, j: p[4] || 0, c: p[5] })); n.pi = 0; n.pf = null; n.pdone = done || null; n.job = null; }
+function followPath(n, dt){ const q = n.path[n.pi]; if (!n.pf){ n.pf = n.pos.clone(); n.pl = Math.max(.01, Math.hypot(q.x - n.pf.x, q.z - n.pf.z, q.y - n.pf.y)); n.pu = 0; }
+  n.pu = Math.min(1, n.pu + q.sp * dt / n.pl); n.pos.x = LP(n.pf.x, q.x, n.pu); n.pos.z = LP(n.pf.z, q.z, n.pu); n.pos.y = LP(n.pf.y, q.y, n.pu) + (q.j ? Math.sin(Math.PI * n.pu) * q.j : 0);
+  if (Math.hypot(q.x - n.pf.x, q.z - n.pf.z) > .05) n.heading = Math.atan2(q.x - n.pf.x, q.z - n.pf.z); n.speedNow = q.j ? 1.2 : q.c ? 0 : q.sp; n.reach = !!q.c;
+  if (n.pu >= 1){ n.pf = null; n.pi++; if (n.pi >= n.path.length){ n.path = null; n.speedNow = 0; n.reach = false; const d = n.pdone; n.pdone = null; if (d) d(n); } } }
+const job = (k, x, z, o) => { const n = N[k]; if (n && n.alive) n.job = Object.assign({ x, z }, o); };
+function stepNPC(n, dt){ if (!n.alive || n.hide) return; let act = null;
+  if (n.path) followPath(n, dt);
+  else { n.reach = false; let tx_, tz_, sp = 3.2; if (n.dodge){ tx_ = n.dodge.x; tz_ = n.dodge.z; sp = 6.2; if (gt > n.dodge.until) n.dodge = null; } else if (n.job){ tx_ = n.job.x; tz_ = n.job.z; sp = n.job.sp || 3.2; }
+    if (tx_ !== undefined){ const dx = tx_ - n.pos.x, dz = tz_ - n.pos.z, d = Math.hypot(dx, dz); if (d > .12){ const m = Math.min(d, sp * dt); n.pos.x += dx / d * m; n.pos.z += dz / d * m; n.heading = Math.atan2(dx, dz); n.speedNow = sp; } else { n.speedNow = 0; if (n.job && !n.dodge){ act = n.job.act; if (n.job.fx !== undefined) n.heading = Math.atan2(n.job.fx - n.pos.x, n.job.fz - n.pos.z); if (n.job.done){ const f = n.job.done; n.job.done = null; f(n); } } } } else n.speedNow = 0;
+    const ty = topAt(n.pos.x, n.pos.z, n.pos.y + 2.6, !n.ledgeOK); n.pos.y += clamp(ty - n.pos.y, -16 * dt, 6 * dt); if (zone === 0 && S.wl > 1.3 && n.pos.y < S.wl - 1.3) n.pos.y = S.wl - 1.3; if (act === 'tear' || act === 'hold') n.reach = true; }
+  animModel(n, dt); if (n.hop > 0){ n.m.group.position.y += Math.sin(n.hop * Math.PI) * .95; n.hop -= dt * 1.9; } if (act === 'hit'){ n.m.armR.rotation.x = -1.3 + Math.sin(gt * 9 + n.no) * .8; } else if (act === 'lookup'){ n.m.armR.rotation.x = -2.6; } if (n.trip){ n.m.group.rotation.x = -1.3; n.m.group.position.y += .2; } }
+/* あなたの 代わりに 役目をする人。観戦モード = 10番、あなたが やられた後 = 9番 */
+const hero = () => inGame() ? player : (N[10] && N[10].alive ? N[10] : N[9] && N[9].alive ? N[9] : null);
+
+// ===================== 文字 =====================
+function banner(t, sub){ $('stageMsg').innerHTML = t + (sub ? `<small>${sub}</small>` : ''); $('stageMsg').style.opacity = 1; stageMsgT = 5; }
+function fade(){ $('fade').style.opacity = 1; setTimeout(() => { $('fade').style.opacity = 0; }, 450); }
+function setPrompt(t){ $('prompt').style.display = t ? 'block' : 'none'; $('prompt').textContent = t; }
+function showMsg(t, dur){ $('msg').textContent = t; $('msg').style.opacity = 1; msgT = dur; }
+function feed(t){ const d = document.createElement('div'); d.textContent = t; $('feed').prepend(d); while ($('feed').children.length > 6) $('feed').lastChild.remove(); setTimeout(() => d.style.opacity = 0, 6500); setTimeout(() => d.remove(), 7700); }
+function gauge(txt, v){ $('gauge').style.display = txt ? 'block' : 'none'; if (txt){ $('gaugeT').textContent = txt; $('gaugeF').style.width = clamp(v, 0, 1) * 100 + '%'; } }
+
+// ===================== 始め方 =====================
+const START = { 1: [2, 2], 2: [-5, -1], 3: [3, -7], 4: [6.5, 6], 5: [7.5, 2], 6: [-2, 6.5], 7: [0, -6.5], 8: [-4.5, 4], 9: [-1, -2], 10: [-3, -7] };
+function newGame(){
+  for (const n of npcs) if (n.m) scene.remove(n.m.group); if (player && player.m) scene.remove(player.m.group); for (const b of bloods) scene.remove(b); bloods.length = 0;
+  npcs = []; people = []; N = {}; player = makeMan(0, true); ghost = settings.mode === 'watch'; player.watch = ghost; if (ghost) player.alive = false; else people.push(player);
+  for (let k = 1; k <= (ghost ? 10 : 9); k++){ const n = makeMan(k, false); N[k] = n; npcs.push(n); people.push(n); n.pos.set(START[k][0], drumY(START[k][0]), START[k][1]); n.heading = Math.atan2(-n.pos.x, 12 - n.pos.z); }
+  player.pos.set(START[10][0], drumY(START[10][0]), START[10][1]); yaw = Math.PI; pitch = .12; bob = 0;
+  elapsed = 0; gt = 0; zt0 = 0; zone = 0; lastCount = -1; fastFwd = false; endSoon = -1; outcome = null; deathBy = ''; deathZone = 0; sched = []; escaped = null; bag = { thread: 0, stick: 0, iron: 0, pick: false };
+  S = { ph: 'intro', door: 0, doorTo: 0, gi: 0, giTo: 0, wl: 0, wlTo: 0, shake: 0, heat: 0, hot: 0, rel: [], khit: 0, chipN: 0 };
+  for (let i = plats.length - 1; i >= 0; i--) if (plats[i].gar !== undefined) plats.splice(i, 1);
+  for (const g of GAR){ g.st = 0; g.m.visible = false; g.tr = 1e9; g.aimed = false; if (g.aim){ g.cx = g.cx0; g.cz = g.cz0; g.bot = undefined; } } for (const q of CHIP_SPOTS) q.used = 0; for (const s of SHAD) s.visible = false; for (const c of CHIPS){ c.st = 0; c.g.visible = false; } for (const d of DROPS){ d.on = false; d.m.visible = false; }
+  KEYM.visible = false; HANGER.visible = false; PICKAXE.visible = false; drainLid.visible = true; drainHole.visible = false; waterM.visible = false; hotM.visible = false; hotOver.visible = false; pour.visible = false; giant.visible = false; hand.visible = false; RAT.g.visible = false; RAT.st = 'hide'; drumG.rotation.z = 0;
+  $('red').style.opacity = 0; $('heat').style.opacity = 0; $('feed').innerHTML = ''; gauge(''); setPrompt(''); lights(0);
+  if (ghost){ gpos.set(0, 8, -11); yaw = Math.PI; pitch = -.15; }
+  scriptDrum(); }
+
+// ===================== zone 0 の 流れ (時間は 全部 固定) =====================
+const FL = 2.6;   /* 服が 手をはなれてから 落ちるまでの秒 */
+function rectOf(g){ return [g.cx - g.w / 2, g.cz - g.d / 2, g.cx + g.w / 2, g.cz + g.d / 2]; }
+function dodgeFrom(x0, z0, x1, z1, until, vic){ for (const n of npcs){ if (!n.alive || n.hide || (vic && vic.includes(n.no))) continue; const p = n.pos, m = 1.3; if (p.x < x0 - m || p.x > x1 + m || p.z < z0 - m || p.z > z1 + m) continue;
+    const c = [[x0 - m - .6, p.z], [x1 + m + .6, p.z], [p.x, z0 - m - .6], [p.x, z1 + m + .6]].filter(q => Math.abs(q[0]) < 11.5 && Math.abs(q[1]) < 13.5).sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.z) - Math.hypot(b[0] - p.x, b[1] - p.z))[0]; if (c) n.dodge = { x: c[0], z: c[1], until }; } }
+function aimGar(i){ const g = GAR[i]; if (g.aimed) return; g.aimed = true; if (g.aim){ if (inGame()){ g.cx = clamp(player.pos.x, -3, 10.5); g.cz = clamp(player.pos.z, -7, 12.5); } g.bot = topAt(g.cx, g.cz, 99, true); g.top = g.bot + 1; }
+  const [x0, z0, x1, z1] = rectOf(g); setShadow(g.si, x0, z0, x1, z1); dodgeFrom(x0, z0, x1, z1, g.tr + FL + .4, g.vic); }
+function release(i){ const g = GAR[i]; aimGar(i); g.st = 2; g.u = 0; g.from = g.m.position.clone(); thump(90, .3, .2); }
+function landGar(i){ const g = GAR[i], [x0, z0, x1, z1] = rectOf(g); g.st = 3; SHAD[g.si].visible = false; if (g.bot === undefined) g.bot = drumY(clamp(0, x0, x1)); g.m.position.set(g.cx, g.bot, g.cz); g.m.scale.set(g.w, g.top - g.bot, g.d); g.m.rotation.set(0, 0, 0);
+  plat(x0, g.bot - 1, z0, x1, g.top, z1, null, { gar: i }); S.shake = .5; thump(48, .9, .5); noiseHit(.35, .4, 500);
+  const dead = []; for (const p of people){ if (!p.alive || p.hide) continue; const q = p.pos; if (q.x < x0 + .1 || q.x > x1 - .1 || q.z < z0 + .1 || q.z > z1 - .1) continue;
+    if (p.isPlayer){ die(`落ちてきた${g.nm}に、${gw('押しつぶされた', '下じきになって脱落した')}`, 'crush'); }
+    else if (g.vic && g.vic.includes(p.no)){ kill(p, '', 'crush'); dead.push(p); }
+    else { const c = [[x0 - .5, q.z], [x1 + .5, q.z], [q.x, z0 - .5], [q.x, z1 + .5]].sort((a, b) => Math.hypot(a[0] - q.x, a[1] - q.z) - Math.hypot(b[0] - q.x, b[1] - q.z))[0]; q.x = clamp(c[0], -12, 12); q.z = clamp(c[1], -14, 14); } }
+  if (dead.length) feed(dead.map(who).join('と') + `は、落ちてきた${g.nm}に、${gw('押しつぶされた', '下じきになって脱落した')}`);
+  if (i === 0){ HANGER.visible = true; HANGER.position.set(5.2, drumY(5.2) + .2, 3.2); HANGER.rotation.y = .5; } }
+/* 巨人が来て、ids の服を 順番に入れる。gap = 何枚目の後に 少し間をあけるか */
+function round(ids, gap = 99){ const t0 = gt; S.giTo = 1; giant.visible = true; S.steps = 4; later(1, () => { S.doorTo = 1; noiseHit(.3, .4, 900); }); showMsg('巨人が来た！', 2.2);
+  let last = 0; ids.forEach((id, i) => { const tr = t0 + 3.4 + 3.4 * i + (i >= gap ? 3 : 0); GAR[id].tr = tr; last = tr; S.rel.push(id); if (S.lookout) at(tr - 2.2, () => aimGar(id)); at(tr, () => release(id)); });
+  at(last + FL + 1.4, () => { S.doorTo = 0; S.giTo = 0; }); return last + FL; }
+function scriptDrum(){
+  at(.3, () => banner('巨大洗濯機', '気がつくと、10人は、巨大なドラム式洗濯機の中に閉じこめられていた'));
+  at(5.5, () => { S.ph = 'giant'; round([0]); });
+  at(14.5, () => { S.ph = 'tear'; banner('服をやぶれ', '糸と棒を集めよう（Tシャツの近くで E を押し続ける）'); job(2, -1.3, 2, { act: 'tear', fx: 2, fz: 2 }); job(4, 2, 5, { act: 'tear', fx: 2, fz: 2 }); job(8, 2, -1, { act: 'tear', fx: 2, fz: 2 }); job(9, 5.6, 2.2, { act: 'tear', fx: 5.2, fz: 3.2 }); job(5, 5.3, .6, { act: 'tear', fx: 2, fz: 2 }); job(6, -2, 9, { fx: 0, fz: 15 }); job(7, 0, -9); job(10, 2.9, -1.2, { act: 'tear', fx: 2, fz: 2 }); });
+  for (const [t, k] of [[19, 2], [24, 4], [28.5, 8]]) at(t, () => { if (bag.thread < 3 && N[k].alive){ bag.thread++; feed(`${k}番の人が、服をやぶって糸を手に入れた（${bag.thread}／3）`); noiseHit(.25, .25, 2600); } });
+  at(26.5, () => { if (!bag.stick && N[9].alive){ bag.stick = 1; HANGER.visible = false; feed('9番の人が、ハンガーを折って棒を手に入れた'); } });
+  at(31, () => { bag.thread = 3; if (!bag.stick){ bag.stick = 1; HANGER.visible = false; } job(7, .9, -10.4, { fx: 0, fz: -12 }); job(5, 9, -1); job(9, 3, 5.6); });
+  at(32, () => { S.ph = 'giant'; S.giTo = 1; giant.visible = true; S.steps = 3; later(1, () => { S.doorTo = 1; }); showMsg('また巨人が来た！', 2.2); S.keyTr = gt + 3.2; const far = !inGame() || Math.hypot(player.pos.x - 7, player.pos.z + 4) > 3.2; S.keyP = far ? [7, -4] : [-2, -6];
+    at(S.keyTr, () => { S.keySt = 2; S.keyU = 0; S.keyFrom = KEYM.position.clone(); const [x, z] = S.keyP; setShadow(2, x - 1.6, z - 2.4, x + 1.6, z + 2.4); dodgeFrom(x - 1.6, z - 2.4, x + 1.6, z + 2.4, gt + 2.6); }); at(S.keyTr + 3.2, () => { S.doorTo = 0; S.giTo = 0; }); });
+  at(39.5, () => { S.ph = 'drain'; feed('7番の人が、脱出できそうな排水溝を見つけた'); showMsg('排水溝だ！　でも、鉄のツルハシが無いとほれなさそうだ', 4.5); });
+  at(44, () => { S.ph = 'hit'; banner('鍵をこわせ', '鍵をこわせば、鉄が手に入るかもしれない（鍵の近くで E）'); const [x, z] = S.keyP; job(3, x - 1.5, z + 1.6, { act: 'hit', fx: x, fz: z }); job(5, x + 1.5, z + 1.4, { act: 'hit', fx: x, fz: z }); job(9, x, z - 2, { act: 'hit', fx: x, fz: z }); job(2, -7, .5, { act: 'lookup', fx: -9.4, fz: -14 }); job(4, -3, 3); job(8, -2, -3); job(10, -1, -6.5); });
+  at(51.5, () => { feed('鍵は固くて、こわせなかった'); showMsg('鍵は固くて、こわせない…', 3); });
+  at(54, () => { S.ph = 'giant'; round([1, 2, 3]); job(3, 3, -8, { fx: 0, fz: -12 }); job(5, 8.6, -1.5); job(9, -1, -5); });
+  at(69.5, () => { S.ph = 'pile'; showMsg('服が積み上がれば、上の作業台に届くかもしれない', 4.5); feed('服が積み上がれば、上の作業台に届くかもしれない'); });
+  at(74, () => { S.ph = 'giant'; round([4, 5]); });
+  at(86, () => { S.ph = 'look'; S.lookout = true; job(6, 0, 12.6, { fx: 0, fz: 20 }); feed('6番の人が、とびらの近くで見はりに立った'); showMsg('6番の人が、見はりに立った', 3.5); });
+  at(94, () => { feed('6番の人「巨人が来るぞ！」'); showMsg('見はり「巨人が来るぞ！」', 2.5); beep(880, .2, .2); job(4, 6.5, 4, { fx: 4, fz: 1 }); job(5, 4, 1, { fx: 6.5, fz: 4 }); });
+  at(95.5, () => { S.ph = 'giant'; const end = round([6, 7, 8, 9, 10, 11, 12], 4); at(gt + 3.4 + 3.4 * 3 + FL + .3, () => { feed('巨人は、まだまだ入れてくる！'); showMsg('まだまだ入れてくる！', 2.5); });
+    at(end + 3, () => { S.ph = 'water'; noiseHit(.6, .5, 300); thump(40, 1, .6); banner('洗濯が始まる！', 'とびらが閉まった。水が入ってくる'); S.wlTo = 3.5;   /* 水は 深さ 3.5 (人の背の 2倍) まで たまる */ waterM.visible = true; job(6, 9, 7, { act: 'hold' }); job(7, -9, 1, { act: 'hold' }); job(8, 9.6, -6, { act: 'hold' }); job(9, -9.5, -5, { act: 'hold' }); job(10, -9.6, -1.4, { act: 'hold' }); });
+    at(end + 8, startSpin); }); }
+function startSpin(){ S.ph = 'spin'; S.spin0 = gt; S.clang = 0; banner('洗濯機が回り始めた！', '水の中で、鍵がかべにぶつかって鉄が飛び出す。泳いで3つ拾え'); }
+const CHIP_SPOTS = [[-2.5, 5], [1.5, -4.5], [-3, -8.5], [3.5, 11.5], [0, 10], [-1.5, .5], [-4, 12], [4.5, -11], [-4.5, -1.5]];
+function spawnChip(){ const c = CHIPS[S.chipN++]; let sp = null; for (const q of CHIP_SPOTS){ if (q.used) continue; if (topAt(q[0], q[1], 99, true) <= drumY(q[0]) + .05){ sp = q; break; } } if (!sp) sp = CHIP_SPOTS[S.chipN]; sp.used = 1; c.st = 1; c.u = 0; c.from = KEYM.position.clone(); c.to = new THREE.Vector3(sp[0], drumY(sp[0]) + .32, sp[1]); c.g.visible = true; }
+function gotIron(p){ bag.iron++; beep(1320, .2, .15); feed(`${who(p)}が、鉄を拾った（${bag.iron}／3）`); if (p.isPlayer) showMsg(`鉄を拾った（${bag.iron}／3）`, 1.6); if (bag.iron >= 3) later(2, () => { S.ph = 'craft'; S.wlTo = 0; S.craft0 = gt; banner('鉄が3つそろった', '服の山を登って、上の作業台でツルハシを作れ'); for (const k of [6, 7, 8, 9]) job(k, [4, -2, 2.5, -4][k - 6], [-9.5, -8, -12.5, -10.5][k - 6], { fx: 0, fz: -12 }); }); }
+function doCraft(p){ if (bag.pick) return; bag.pick = true; PICKAXE.visible = true; beep(990, .2, .2); feed(`${who(p)}が、棒と鉄と糸で、ツルハシを作った`); later(1.2, () => { PICKAXE.visible = false; S.ph = 'dry'; startDry(); }); }
+function startDry(){ if (S.heat0) return; S.heat0 = gt; banner('乾燥が始まった！', bag.pick ? '熱くなる前に、排水溝をツルハシでほれ' : '熱くなる前に、ツルハシを作って排水溝をほれ'); }
+function openHole(p){ if (S.hole) return; S.hole = true; S.ph = 'hole'; drainLid.visible = false; drainHole.visible = true; crash(.6); feed(`${who(p)}が、ツルハシで排水溝をほった。穴があいた！`); banner('穴があいた！', '穴に飛びこんで、下水道へ'); let i = 0; for (const n of npcs) if (n.alive && n !== p){ const d = .6 + (i++) * .9; later(d, () => { n.toHole = true; job(n.no, DRAIN.x, DRAIN.z, { sp: 5.2 }); }); } }
+const CRAFT_PATH = [[-9, 2.6, -.5, 4.8], [-8, 3.6, -4.6, 4, .6], [-9.4, 4.6, -8.6, 4, .6], [-9.4, 5.6, -10.3, 4, .6], [-9.4, 6.5, -12.3, 4, .6], [-9.4, 6.5, -13.1, 3]];
+function autoDrum(){ const h = hero(); if (!h || h.isPlayer) return;
+  if (S.ph === 'spin'){ const c = CHIPS.find(c => c.st === 2); if (c) job(h.no, c.to.x, c.to.z, { sp: 3.4 }); }
+  else if (S.ph === 'craft' && !bag.pick && !S.au && gt - S.craft0 > 2.5){ S.au = 1; h.ledgeOK = true; setPath(h, CRAFT_PATH, () => later(2.2, () => doCraft(h))); }
+  else if (S.ph === 'dry' && !S.hole && S.au !== 2){ S.au = 2; h.ledgeOK = true; const go = () => later(3.4, () => openHole(h)); if (h.pos.y > 6) setPath(h, [[-9.4, 6.5, -12, 3], [-5, drumY(-5), -11.6, 5, 1.2], [.9, .02, -10.4, 4.5]], () => { h.ledgeOK = false; go(); }); else { h.ledgeOK = false; job(h.no, .9, -10.4, { sp: 4.5, done: go }); } }
+  else if (S.ph === 'hole' && !h.toHole){ h.toHole = true; h.ledgeOK = false; later(1.4 + npcs.filter(n => n.alive).length * .9, () => job(h.no, DRAIN.x, DRAIN.z, { sp: 5.2 })); } }
+function holdE(id, need, dt){ if (S.holdId !== id){ S.holdId = id; S.holdT = 0; } if (keys.KeyE) S.holdT += dt; else S.holdT = Math.max(0, S.holdT - dt * 2); S.held = true; if (S.holdT >= need){ S.holdT = 0; return true; } return false; }
+const pct = need => S.holdT > 0 ? `（${Math.round(S.holdT / need * 100)}％）` : '';
+function drum(dt){ const me = inGame(), p = player.pos;
+  S.door += clamp(S.doorTo - S.door, -dt * .9, dt * .9); door.rotation.y = -1.9 * ez(S.door); S.gi += clamp(S.giTo - S.gi, -dt * .5, dt * .5); giant.position.x = (1 - ez(S.gi)) * 75; if (S.gi <= 0 && !S.giTo) giant.visible = false;
+  if (S.giTo && S.gi < .95 && Math.floor(gt * 1.7) !== Math.floor((gt - dt) * 1.7)){ thump(38, .8, .5); S.shake = Math.max(S.shake, .18); }
+  /* 手 と 運ばれる服 */
+  let near = 1e9, carry = null; for (const id of S.rel){ const g = GAR[id]; if (g.st >= 3) continue; near = Math.min(near, Math.abs(gt - g.tr)); if (g.st < 2 && g.tr - gt < 1.7 && g.tr >= gt) carry = g; } if (S.keyTr && S.keySt !== 2 && S.keySt !== 3) near = Math.min(near, Math.abs(gt - S.keyTr));
+  const hz = 11 + 34 * ez(clamp(near / 1.6, 0, 1)); hand.visible = giant.visible && S.door > .5 && hz < 44.5; hand.position.set(0, 21.5, hz);
+  if (carry){ carry.st = 1; carry.m.visible = true; carry.m.position.set(0, 16.4, hz - 1.5); carry.m.scale.set(carry.w * .55, 1.5, carry.d * .55); carry.m.rotation.set(.3, gt * .4, 0); }
+  if (S.keyTr && !S.keySt && S.keyTr - gt < 1.7){ S.keySt = 1; KEYM.visible = true; } if (S.keySt === 1){ KEYM.position.set(1.5, 18.4, hz - 3); KEYM.rotation.set(.4, 1, 0); }
+  for (let i = 0; i < GAR.length; i++){ const g = GAR[i]; if (g.st !== 2) continue; g.u = Math.min(1, g.u + dt / FL); const u = g.u, bot = g.bot === undefined ? drumY(clamp(0, g.cx - g.w / 2, g.cx + g.w / 2)) : g.bot; g.m.position.set(LP(g.from.x, g.cx, ez(u)), LP(g.from.y, bot, u * u), LP(g.from.z, g.cz, 1 - (1 - u) * (1 - u))); const k = LP(.55, 1, u); g.m.scale.set(g.w * k, LP(1.5, g.top - bot, u), g.d * k); g.m.rotation.set(.3 * (1 - u), (1 - u) * 2.2, 0); SHAD[g.si].material.opacity = .2 + .4 * u; if (u >= 1) landGar(i); }
+  if (S.keySt === 2){ S.keyU = Math.min(1, S.keyU + dt / 2); const u = S.keyU, [x, z] = S.keyP; KEYM.position.set(LP(S.keyFrom.x, x, u), LP(S.keyFrom.y, drumY(x) + .3, u * u), LP(S.keyFrom.z, z, u)); KEYM.rotation.set(0, u * 5, (1 - u) * 2); SHAD[2].material.opacity = .2 + .4 * u;
+    if (u >= 1){ S.keySt = 3; SHAD[2].visible = false; beep(1500, .25, .3); noiseHit(.5, .3, 4200); S.shake = .25; feed('巨人がまちがえたのか、鍵が落ちてきた。幸い、だれもやられなかった'); if (me && Math.hypot(p.x - x, p.z - z) < 1.5){ p.x = clamp(x + 2.2, -12, 12); } } }
+  /* 水・回る */
+  S.wl += clamp(S.wlTo - S.wl, -dt * .4, dt * .5); if (S.wl > .02){ waterM.visible = true; waterM.position.y = S.wl; waterM.scale.x = 2 * Math.sqrt(RD * RD - (RD - S.wl) * (RD - S.wl)); } else waterM.visible = false;
+  /* 回る: ドラムが 本当に 回り続ける (2026-12-12 弟君「洗濯機もただの横揺れ」)。床は +x の方へ流れ、3本の羽根が 床を通る (ジャンプで こえる)。止まる時は 羽根が 床にない角度まで ゆっくり回る */
+  const spinning = S.ph === 'spin' || (S.spin0 && S.ph === 'craft' && S.wl > .1), rot0 = S.rot || 0; S.om = (S.om || 0) + clamp((spinning ? .3 : 0) - (S.om || 0), -dt * .2, dt * .2); S.cur = S.om * 5.3;
+  if (S.om > .001) S.rot = rot0 + S.om * dt; else if (S.rot){ const T3 = Math.PI * 2 / 3; S.rot = Math.min(Math.ceil(S.rot / T3 - 1e-4) * T3, S.rot + dt * .15); }
+  drumG.rotation.z = S.rot || 0;
+  if ((S.rot || 0) !== rot0) for (const a0 of [Math.PI / 2, Math.PI * 7 / 6, Math.PI * 11 / 6]){ const th = a0 + S.rot; if (Math.sin(th) > -.72) continue; const xl = 19.95 * Math.cos(th);
+    for (const n of npcs) if (n.alive && !n.path && !(n.hop > 0) && n.pos.z > -10.2 && n.pos.z < 13.2 && n.pos.y < drumY(n.pos.x) + .2 && xl > n.pos.x - 2.4 && xl < n.pos.x - 1.2) n.hop = 1;
+    if (me && p.z > -10.2 && p.z < 13.2 && Math.abs(p.x - xl) < 1.5 && p.y < drumY(xl) + .6){ if (p.x < xl) p.x = xl - 1.5; else if (xl + 1.5 > 12.3){ p.x = xl - 1.8; p.y = drumY(p.x) + 1; player.vy = 3; player.ground = false; S.shake = .3; showMsg('回る羽根にすくい上げられて、落とされた', 1.6); } else p.x = xl + 1.5; } }
+  if (spinning){ const t = gt - S.spin0, u = (t % 5) / 5, F = 1.25; let kx, ky;   /* 鍵: 回るかべに 持ち上げられて、落ちて ぶつかる (5秒ごと) */
+    if (u < .62){ const f = u / .62 * F; kx = 19.3 * Math.sin(f); ky = RD - 19.3 * Math.cos(f); } else { const v = (u - .62) / .38; kx = LP(19.3 * Math.sin(F), 2.5, v); ky = LP(RD - 19.3 * Math.cos(F), drumY(2.5) + .4, v * v); }
+    KEYM.position.set(kx, ky, LP(S.keyP[1], 0, .5)); KEYM.rotation.set(0, t * 2, u * 6);
+    const ci = Math.floor(t / 5); if (ci > S.clang){ S.clang = ci; beep(1500, .3, .35); noiseHit(.6, .3, 4200); thump(70, .5, .2); S.shake = .3; if (S.chipN < 3 && S.ph === 'spin') spawnChip(); }
+    if (Math.floor(gt * 2) !== Math.floor((gt - dt) * 2)) noiseHit(.12, .5, 500);
+    if (S.ph === 'spin'){ const left = 45 - (gt - S.spin0); if (me) gauge(`洗濯機がこわれるまで　あと ${Math.max(0, Math.ceil(left))}秒　｜　鉄 ${bag.iron}／3`, left / 45);
+      if (left <= 0 && me && bag.iron < 3){ crash(1); S.shake = 1.2; feed('鉄を拾えなかった。洗濯機が故障して、はげしくゆれた'); die(`洗濯機が故障して、はげしくゆれ、${gw('かべにたたきつけられた', '気を失って脱落した')}`, 'lie'); } } }
+  for (const c of CHIPS){ if (!c.st) continue; c.ring.rotation.z += dt * 2; if (c.st === 1){ c.u = Math.min(1, c.u + dt); c.g.position.lerpVectors(c.from, c.to, c.u); c.g.position.y += Math.sin(c.u * Math.PI) * 4; if (c.u >= 1) c.st = 2; }
+    else if (c.st === 2){ const h = hero(); if (h && Math.hypot(h.pos.x - c.to.x, h.pos.z - c.to.z) < 1.3 && (S.wl > 1 || Math.abs(h.pos.y - c.to.y) < 1.6)){ c.st = 3; c.g.visible = false; gotIron(h); } } }
+  /* 乾燥の熱 */
+  if (S.ph === 'craft' && !S.heat0 && gt - S.craft0 > 45) startDry();
+  if (S.heat0){ S.heat = (gt - S.heat0) / 55; $('heat').style.opacity = clamp(S.heat, 0, 1) * .8; if (me){ gauge(`熱さ　｜　${bag.pick ? (S.hole ? '穴に飛びこめ' : '排水溝をほれ') : '作業台でツルハシを作れ'}`, S.heat); if (S.heat >= 1) die(`乾燥の熱で、${gw('やられた', '気を失って脱落した')}`, 'lie'); } if (Math.floor(gt * 1.5) !== Math.floor((gt - dt) * 1.5)) noiseHit(.1, .6, 1400); }
+  /* 穴に入る人 */
+  for (const n of npcs) if (n.alive && n.toHole && !n.hide && Math.hypot(n.pos.x - DRAIN.x, n.pos.z - DRAIN.z) < .7){ n.hide = true; n.m.group.visible = false; }
+  if (me && p.y < -4){ enterZone(1); return; }
+  if (!me && S.hole && !S.z1 && !npcs.some(n => n.alive && !n.hide)){ S.z1 = true; later(1.2, () => enterZone(1)); }
+  if (!me) autoDrum();
+  /* あなたの E */
+  S.held = false; let pr = '';
+  if (me){ const g0 = GAR[0];
+    if (S.ph === 'tear' && g0.st === 3){ if (!bag.stick && Math.hypot(p.x - 5.2, p.z - 3.2) < 2){ pr = 'E（押し続ける）：ハンガーを折って、棒を取る' + pct(1.2); if (holdE('st', 1.2, dt)){ bag.stick = 1; HANGER.visible = false; noiseHit(.3, .2, 1800); feed('あなたが、ハンガーを折って棒を手に入れた'); } }
+      else if (bag.thread < 3 && p.x > g0.cx - g0.w / 2 - 1.4 && p.x < g0.cx + g0.w / 2 + 1.4 && p.z > g0.cz - g0.d / 2 - 1.4 && p.z < g0.cz + g0.d / 2 + 1.4){ pr = 'E（押し続ける）：服をやぶって、糸を取る' + pct(1.2); if (holdE('th', 1.2, dt)){ bag.thread++; noiseHit(.3, .25, 2600); feed(`あなたが、服をやぶって糸を手に入れた（${bag.thread}／3）`); } } }
+    else if (S.ph === 'hit' && S.keySt === 3 && Math.hypot(p.x - S.keyP[0], p.z - S.keyP[1]) < 2.8){ pr = 'E：鍵をたたく'; if (S.eTap){ S.khit++; beep(1500, .2, .2); noiseHit(.4, .2, 4000); if (S.khit === 3) showMsg('鍵は固くて、こわせない…', 2.5); } }
+    else if (S.ph === 'craft' || (S.heat0 && !bag.pick)){ if (p.y > 6.2 && Math.hypot(p.x + 9.4, p.z + 13.9) < 2.4){ pr = 'E（押し続ける）：棒と鉄と糸で、ツルハシを作る' + pct(2); if (holdE('cr', 2, dt)) doCraft(player); } }
+    else if (bag.pick && !S.hole && Math.hypot(p.x - DRAIN.x, p.z - DRAIN.z) < 2.6 && p.y < 2){ pr = 'E（押し続ける）：ツルハシで、排水溝をほる' + pct(3); if (keys.KeyE && Math.floor(gt * 4) !== Math.floor((gt - dt) * 4)){ beep(700, .15, .08); noiseHit(.3, .12, 3000); } if (holdE('dg', 3, dt)) openHole(player); } }
+  if (!S.held) S.holdT = 0; setPrompt(pr); S.eTap = false; }
+
+// ===================== zone 1・2 に入る =====================
+function enterZone(k){ zone = k; zt0 = gt; sched = []; fade(); setPrompt(''); gauge(''); $('heat').style.opacity = 0; lights(k); doorLight.visible = k === 0; S.ph = k === 1 ? 'pit' : 'tub';
+  for (const n of npcs){ n.path = null; n.job = null; n.dodge = null; n.hide = false; n.toHole = false; n.ledgeOK = false; n.speedNow = 0; if (n.alive) n.m.group.visible = true; }
+  player.vx = player.vz = player.vy = 0; player.climb = null; player.ground = true; player.apex = 0; player.fellHard = false;
+  player.hang = null; player.leap = false;
+  if (k === 1){ player.pos.set(X1, 0, -2); yaw = 0; pitch = 0; if (ghost){ gpos.set(X1, 2.3, 3.5); yaw = 0; pitch = -.05; } scriptSewer(); }
+  else { player.pos.set(X2, 0, 16.6); yaw = 0; pitch = .1; if (ghost){ gpos.set(X2 + 6, 24, 34); yaw = .15; pitch = -.5; } scriptBath(); } }
+/* 道すじに そって歩く 点の列。えだ (TW) の所は とびこえる */
+const LATN = { 8: -.6, 9: .6, 6: 0, 7: .5, 10: -.5 };
+function walkR(Rt, s0, s1, lat, sp){ const st = [], n = Math.max(1, Math.ceil(Math.abs(s1 - s0) / 2.2)); for (let i = 1; i <= n; i++) st.push([s0 + (s1 - s0) * i / n, 0]);
+  if (Rt === RB && s1 > s0) for (const t of TW) if (t > s0 + 1.2 && t < s1 - 1.3){ for (let i = st.length - 2; i >= 0; i--) if (Math.abs(st[i][0] - t) < 1.25) st.splice(i, 1); st.push([t - 1.2, 0], [t + 1.2, 1.15]); }
+  st.sort((a, b) => a[0] - b[0]); return st.map(([s, j]) => { const q = atR(Rt, s, lat); return [q.x, Rt.y, q.z, sp, j]; }); }
+function scriptSewer(){ banner('下水道', '細い管が、曲がりながら続いている');
+  const L = [8, 9, 6, 7, 10].filter(k => N[k] && N[k].alive), S0 = { 8: 13, 9: 11.5, 6: 10, 10: 8.5, 7: 5 }, W1 = { 8: 2.4, 9: 4.2, 6: 6, 7: 7.8, 10: 9.6 }, W2 = { 8: 13, 9: 11, 10: 9, 7: 7 };
+  for (const k of L){ const q = atR(RA, S0[k], LATN[k]); N[k].pos.set(q.x, 0, q.z); N[k].heading = Math.atan2(q.dx, q.dz); }
+  later(1.5, () => { for (const k of L) if (N[k].alive) setPath(N[k], walkR(RA, S0[k], RA.L - W1[k], LATN[k], 4.6)); });
+  later(11, () => { feed('縦穴だ。落ちたら助からない。かべの苔をつかんで、むこうの管へ渡るしかない'); if (inGame()) showMsg('縦穴だ！　かべの苔をつかんで渡れ', 3); });
+  /* 苔に ぶら下がる (飛びつく → 少し止まる) */
+  const hang = (g, first) => [[g.hx, g.y - 1.95, g.hz, 4.6, first ? 1.0 : .6, 1], [g.hx + Math.sin(g.a) * .08, g.y - 1.95, g.hz + Math.cos(g.a) * .08, .16, 0, 1]];
+  const hop = (k, t) => later(t, () => { const n = N[k]; if (!n || !n.alive) return; const lip = atR(RA, RA.L - .8, -1.0), pts = [[lip.x, 0, lip.z, 4.6]], last = k === 6 ? 2 : GRIPS.length; for (let i = 0; i < last; i++) pts.push(...hang(GRIPS[i], i === 0));
+    if (k === 6){ const a = GRIPS[1], b = GRIPS[2]; pts.push([LP(a.hx, b.hx, .6), a.y - 2.25, LP(a.hz, b.hz, .6), 4.6, .5, 1]); setPath(n, pts, () => { n.fvx = (b.hx - a.hx) * .5; n.fvz = (b.hz - a.hz) * .5; n.fallFloor = -50; kill(n, 'は、苔をつかみそこねて、縦穴に落ちた', 'fall'); }); }   /* 見はりは 3つ目の苔を つかみそこねる (場所も時も 固定) */
+    else { const q = atR(RB, 2.4, LATN[k]); pts.push([q.x, YB, q.z, 5, .5, 1], ...walkR(RB, 2.4, W2[k], LATN[k], 4.2)); setPath(n, pts); } });
+  hop(8, 12); hop(9, 15.5); hop(6, 19); hop(7, 25); hop(10, 28.5);
+  later(20.6, () => { if (N[6].alive) feed('6番の人（見はり）が、苔へ飛びついた'); });
+  later(40, () => { const go = (k, s) => { const n = N[k]; if (n && n.alive && !n.path) setPath(n, walkR(RB, W2[k], s, LATN[k], 4.5)); }; go(8, SR + 16); go(9, SR + 11.5); go(10, SR + 7); go(7, SR - 1.6); });
+  later(52, () => { const r = RAT; r.st = 'emerge'; r.t = 0; r.s = SR + 1.6; r.lat = -6.5; r.lv = 0; const q = atR(RB, r.s, r.lat); r.x = q.x; r.z = q.z; r.hd = Math.PI / 2; r.g.visible = true; beep(2500, .2, .1); later(.15, () => beep(2800, .2, .1)); feed('横の管から、敵（巨大なネズミ）が出てきた！'); showMsg('敵だ！', 2);
+    for (const k of [8, 9, 10]){ const n = N[k]; if (n && n.alive) setPath(n, walkR(RB, nearR(RB, n.pos.x, n.pos.z).s, RB.L - .9, LATN[k] * .5, 6.4), m => { m.hide = true; m.m.group.visible = false; }); } });
+  later(54.5, () => { if (N[7].alive){ kill(N[7], `は、ネズミに${gw('かみつかれて、やられた', 'つかまって、脱落した')}`, 'lie'); beep(2500, .25, .15); thump(60, .7, .3); } RAT.st = 'eat'; RAT.t = 0; }); }
+function ratSees(r, p){ const d = Math.hypot(p.x - r.x, p.z - r.z), n = Math.ceil(d / .8); for (let i = 1; i < n; i++) if (nearR(RB, r.x + (p.x - r.x) * i / n, r.z + (p.z - r.z) * i / n).d > PW + .35) return false; return true; }
+function sewer(dt){ const me = inGame(), p = player.pos, s = gt - zt0, r = RAT, pb = nearR(RB, p.x, p.z), onB = me && p.y < YB + 2.6 && pb.d < PW + .6;
+  if (me && p.y < -14){ die('縦穴に落ちた', 'fall'); player.fallCam = -48; }
+  if (onB && pb.s > RB.L - 1.3){ if (N[7].alive) kill(N[7], `は、下水道でネズミに${gw('やられた', 'つかまって脱落した')}`, 'gone'); if (N[6].alive) kill(N[6], 'は、苔をつかみそこねて、縦穴に落ちた', 'gone'); enterZone(2); return; }
+  if (!me && s > 56 && !S.z2 && !npcs.some(n => n.alive && !n.hide)){ S.z2 = true; later(1.5, () => enterZone(2)); }
+  /* 敵: まっすぐしか 走れない。曲がり角の かべや、えだに ぶつかると 目を回す */
+  if (r.st !== 'hide'){ r.t += dt; let run = 0; const face = (x, z, k) => { let d = Math.atan2(x - r.x, z - r.z) - r.hd; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283; r.hd += clamp(d, -k * dt, k * dt); };
+    const walk = (s2, sp) => { const d = s2 - r.s; r.s += clamp(d, -sp * dt, sp * dt); const q = atR(RB, r.s), k = Math.min(1, dt * 5); r.x += (q.x - r.x) * k; r.z += (q.z - r.z) * k; if (Math.abs(d) > .05){ const sg = Math.sign(d); face(r.x + q.dx * sg * 4, r.z + q.dz * sg * 4, 5); run = 1; } };
+    const low = p.y < YB + 2.4, bite = () => { die(`ネズミに${gw('かみつかれて、やられた', 'つかまって、脱落した')}`, 'lie'); r.st = 'eat'; r.t = 0; };
+    if (r.st === 'emerge'){ r.lat = Math.min(0, r.lat + dt * 3.2); const q = atR(RB, r.s, r.lat); r.x = q.x; r.z = q.z; if (r.lat > -2.5) face(N[7].pos.x, N[7].pos.z, 6); run = 1; }
+    else if (r.st === 'eat'){ if (me && r.t > 2.6){ r.st = 'stalk'; r.t = 0; r.s = nearR(RB, r.x, r.z).s; } else if (!me && r.t > 5){ r.st = 'leave'; r.t = 0; } }
+    else if (r.st === 'stalk'){ if (!me){ r.st = 'leave'; r.t = 0; } else { walk(onB ? pb.s : 26, 3.2);   /* あなたが まだ 縦穴の手前にいる間は、先の まっすぐな所で 待つ */
+        if (onB && Math.hypot(p.x - r.x, p.z - r.z) < 20 && ratSees(r, p)){ r.st = 'aim'; r.t = 0; } else if (onB && low && Math.hypot(p.x - r.x - Math.sin(r.hd) * 2.7, p.z - r.z - Math.cos(r.hd) * 2.7) < 1.25) bite(); } }
+    else if (r.st === 'aim'){ face(p.x, p.z, 5); M1.eye.emissiveIntensity = 1.6 + Math.sin(gt * 30); if (r.t > 1.1){ r.st = 'dash'; r.t = 0; r.dx = Math.sin(r.hd); r.dz = Math.cos(r.hd); beep(2600, .25, .12); } if (!me){ r.st = 'leave'; r.t = 0; } }
+    else if (r.st === 'dash'){ run = 2; r.x += r.dx * 16 * dt; r.z += r.dz * 16 * dt; const hx = r.x + r.dx * 2.7, hz = r.z + r.dz * 2.7; let hit = nearR(RB, hx, hz).d > PW + .35 ? 1 : 0;
+      for (const w of plats) if (w.on && w.x0 > 500 && w.x0 < 1500 && hx > w.x0 - .7 && hx < w.x1 + .7 && hz > w.z0 - .7 && hz < w.z1 + .7) hit = 2;
+      if (hit){ r.st = 'stun'; r.t = 0; thump(60, .7, .3); S.shake = .25; feed(hit === 1 ? '敵は、かべにぶつかって目を回した' : '敵は、木のえだにぶつかって目を回した'); }
+      else if (me && low && (Math.hypot(p.x - hx, p.z - hz) < 1.3 || Math.hypot(p.x - r.x, p.z - r.z) < 1.4)) bite();
+      else if (r.t > 1.1){ r.st = 'rest'; r.t = 0; } }
+    else if (r.st === 'rest' || r.st === 'stun'){ M1.eye.emissiveIntensity = 0; if (r.t > (r.st === 'stun' ? 3.2 : 1.7)){ r.s = nearR(RB, r.x, r.z).s; r.st = me ? 'stalk' : 'leave'; r.t = 0; } }
+    else if (r.st === 'leave'){ if (!r.lv){ r.lv = 1; r.s = nearR(RB, r.x, r.z).s; r.lat = 0; } if (Math.abs(r.s - SR - 1.6) > .2) walk(SR + 1.6, 5); else { r.lat -= dt * 3; const q = atR(RB, r.s, r.lat); face(r.x + (q.x - r.x) * 9, r.z + (q.z - r.z) * 9, 6); r.x = q.x; r.z = q.z; run = 1; if (r.lat < -6.5){ r.st = 'hide'; r.g.visible = false; r.lv = 0; } } }
+    if (r.st !== 'aim') M1.eye.emissiveIntensity *= .9; r.g.position.set(r.x, YB + (run > 1 ? Math.abs(Math.sin(gt * 15)) * .2 : 0), r.z); r.g.rotation.y = r.hd; r.legs.forEach((l, i) => { l.rotation.x = run ? Math.sin(gt * (run > 1 ? 30 : 16) + i * 1.6) * .8 : 0; }); }
+  let pr = ''; if (me){ if (player.hang) pr = 'スペース（コントローラーは B）：見ている方へとぶ　｜　E（A）を押したままとぶと、次の苔をつかむ'; else if (Math.hypot(p.x - SH.x, p.z - SH.z) < 8.6 && p.y > YB + 1) pr = 'E（コントローラーは A）を押したままジャンプ：かべの苔をつかむ'; }
+  if (me) setPrompt(pr); S.eTap = false; }
+function scriptBath(){ banner('お風呂', '浴そうの中に出た。お湯が来る前に、チェーンを登れ'); S.b0 = gt; S.hot = 0; S.dropT = 2; hotM.visible = false; hotOver.visible = false; pour.visible = false;
+  const h = hero(), H = h && !h.isPlayer ? h : null; S.heroN = H; const L = [8, 9, 10].filter(k => N[k] && N[k].alive), SP = { 8: [1.8, 15.6], 9: [-1.8, 15.9], 10: [0, 14.4] };
+  for (const k of L){ N[k].pos.set(X2 + SP[k][0], 0, SP[k][1]); N[k].heading = Math.PI; }
+  later(6, () => { pour.visible = true; hotM.visible = true; feed('お湯が出てきた！'); showMsg('お湯が出てきた！　右のチェーンを登れ', 3.5); });
+  later(6.4, () => { const n = N[8]; if (n.alive && n !== H) setPath(n, [[CL1.x - .1, 0, 14.5, 6], [CL1.x - .1, 11, 14.5, 3, 0, 1]], () => later(.8, () => { n.fvx = -1.5; n.pos.x -= .6; kill(n, 'は、チェーンから手をすべらせて、お湯に落ちた', 'fall'); n.fallFloor = S.hot - 1; })); });
+  later(6.5, () => { const n = N[9]; if (n.alive && n !== H) setPath(n, [[X2 + 6, 0, 15.6, 6]], () => { n.trip = true; later(4.8, () => { n.trip = false; kill(n, `は、転んでにげおくれ、お湯に${gw('飲みこまれた', '流されて脱落した')}`, 'sink'); }); }); });
+  if (H) later(6.2, () => { const X = X2; setPath(H, [[CL1.x - .1, 0, 13.6, 6.2], [CL1.x - .1, 16, 13.6, 3.2, 0, 1], [X + 15.4, 16, 14, 3], [X + 15.4, 16, 25.4, 5.6], [X + 6.6, 16, 25.4, 5.6], [X + 1.6, 16, 25.4, 5.6, 1.5], [X - 15.6, 16, 25.4, 5.6], [X - 14.6, 16, 20, 5], [X - 14.6, 16, 16.2, 5], [X - 15.3, 16, 10, 5], [X - 15.3, 39.6, 10, 3.2, 0, 1], [X - 17.4, 40, 10, 3], [X - 18.2, 40, 11.1, 3], [X - 18.6, 40.4, 14.6, 5, 1.2], [X - 19, 40.4, 19, 4], [X - 21.6, 40.4, 19, 4]], n => { n.hide = true; n.m.group.visible = false; escaped = n; feed(`${who(n)}が、窓から脱出した！`); banner('脱出！', `${who(n)}は、シャワーを登って、窓から脱出した`); later(4, () => finishAll('end')); }); }); }
+function bath(dt){ const me = inGame(), p = player.pos, b = gt - S.b0;
+  S.hot = clamp(b < 12 ? (b - 6) * .15 : .9 + (b - 12) * .7, 0, 17.2);   /* はじめの 6秒は 足もとに ゆっくり広がる。そのあと 速く上がる */ if (S.hot > 0){ hotM.scale.y = Math.max(.02, S.hot); hotM.position.y = S.hot / 2; pour.scale.y = Math.max(.1, 21 - S.hot); pour.position.y = S.hot + (21 - S.hot) / 2; hotOver.visible = S.hot >= 16.2; hotOver.position.y = S.hot - .25; if (Math.floor(gt * 2) !== Math.floor((gt - dt) * 2)) noiseHit(.1, .5, 700); }
+  if (me){ if (S.hot > 0 && p.y < S.hot - .9) die(`お湯に${gw('飲みこまれた', '流されて脱落した')}`, 'sink'); else if (player.fellHard){ player.fellHard = false; die('高い所から落ちた', 'lie'); }
+    else if (p.y > 40 && p.x < X2 - 20.6){ escaped = player; finishAll('clear'); return; } }
+  if (me && S.hot > 0) gauge('お湯の高さ', S.hot / 17.2);
+  /* ホースを落ちてくる 熱いしずく */
+  const onHose = me && player.climb === CL2; if (onHose){ S.dropT -= dt; if (S.dropT <= 0){ S.dropT = 1.5; const d = DROPS.find(d => !d.on); if (d){ d.on = true; d.y = 39; d.side = Math.random() < .5 ? -1 : 1; d.m.visible = true; } } }
+  for (const d of DROPS){ if (!d.on) continue; d.y -= 9 * dt; d.m.position.set(X2 - 15.6, d.y, 10 + d.side * .38); if (onHose && d.side === player.side && Math.abs(d.y - (p.y + 1.1)) < .8){ d.on = false; d.m.visible = false; p.y = Math.max(CL2.y0 + .3, p.y - 5); showMsg('熱いしずくで、手がすべった！', 1.6); beep(300, .2, .2); $('red').style.opacity = .35; later(.4, () => { if (player.alive) $('red').style.opacity = 0; }); } else if (d.y < 16.5){ d.on = false; d.m.visible = false; } }
+  if (!me && !S.end && !S.heroN && !npcs.some(n => n.alive) ){ S.end = true; later(3.5, () => finishAll('end')); }
+  if (!me && !S.end && S.heroN && !S.heroN.alive){ S.end = true; later(3.5, () => finishAll('end')); }
+  /* つかまる */
+  let pr = ''; if (me && !player.climb){ for (const c of [CL1, CL2]){ if (Math.hypot(p.x - c.x, p.z - c.z) < 1.7 && p.y >= c.y0 - .3 && p.y < c.y1 - 1){ pr = `E：${c.nm}につかまる（W で登る）`; if (S.eTap){ player.climb = c; player.side = 1; player.vy = 0; if (c.drops){ yaw = Math.PI / 2; pitch = .5; } else { yaw = -Math.PI / 2; pitch = .3; } } } } }
+  else if (me && player.climb) pr = player.climb.drops ? 'W：登る　A・D：ホースの左がわ・右がわへ移る（熱いしずくをよけろ）　スペース：手をはなす' : 'W：登る　S：下りる　スペース：手をはなす';
+  if (me) setPrompt(pr); S.eTap = false; }
+
+// ===================== やられる・幽霊・終わり =====================
+function die(why, mode = 'lie'){ if (!player.alive) return; player.alive = false; deathBy = why; deathZone = zone; setPrompt(''); gauge(''); $('fade').style.opacity = 0; player.climb = null; player.hang = null; player.mode = mode; player.vy = 0;
+  if (!player.m) player.m = makePerson(PLAYER_LOOK); player.heading = yaw + Math.PI; player.m.group.visible = mode !== 'crush'; bodyDown(player); animModel(player, 0); camera.rotation.set(-.2, yaw, .15);
+  $('red').style.opacity = settings.gore >= 2 ? .85 : settings.gore ? .7 : .35; if (mode === 'lie') blood(player.pos.x, player.pos.y, player.pos.z); feed('あなたは、' + why); showMsg(why, 3.5); thump(70, .8, .6); endSoon = 2.8; outcome = 'dead'; S.au = 0; }
+function startGhost(){ ghost = true; $('red').style.opacity = 0; gpos.copy(camera.position); gpos.y = Math.max(gpos.y, zone === 1 ? 2 : 3) + 2; pitch = -.3; showMsg('幽霊モード：自由に飛び回って見られる（W・A・S・D／スペース・C：上下／シフト：速く／F：早送り／Q：やめる）', 6); }
+function finishAll(kind){ if (state !== 'play') return; state = 'over'; if (document.pointerLockElement) document.exitPointerLock(); const L = living().length;
+  const esc = escaped ? (escaped.isPlayer ? 'あなた' : who(escaped)) + 'だけが、窓から脱出した。' : 'だれも脱出できなかった。';
+  let title, text; if (kind === 'clear'){ title = '脱出成功！'; text = `<p>シャワーを登って、窓から外へ出た。10人のうち、脱出できたのは<b>あなただけ</b>だった。</p><p>みらいモールで使える<b>5000円チケット</b>を手に入れた。</p>`; if (window.ACH) ACH.clear('wash'); }
+  else if (outcome === 'dead'){ title = ZN[deathZone] + 'で脱落…'; text = `<p>あなたは、${deathBy}。</p><p>そのあとは幽霊モードで見ていた。${zone === 2 && (escaped || !L) ? esc : ''}</p>`; }
+  else { title = '観戦を終了した'; text = `<p>観戦モードで見ていた。${zone === 2 && (escaped || !L) ? esc : ''}</p>`; }
+  text += `<p>進んだ所：${ZN[zone]}　　生きのこり：${escaped ? 1 : L}人 ／ ${TOTAL}人</p>`; $('resTitle').textContent = title; $('resText').innerHTML = text; $('hud').style.display = 'none'; $('result').classList.add('on'); }
+
+// ===================== あなた =====================
+function updatePlayer(dt){
+  if (ghost){ updateGhost(dt); if (player.m && player.m.group.visible) updateBody(player, dt); return; }
+  if (!player.alive){ updateBody(player, dt); if (player.mode === 'fall' || player.mode === 'sink') camera.position.y = Math.max(camera.position.y - dt * (player.mode === 'fall' ? 16 : 1), player.fallCam ?? -30); return; }
+  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), p = player.pos;
+  if (zone === 1){   /* かべの苔: E を押している間、手の とどく苔を つかむ。ぶら下がったら、見ている方へ スペースで とぶ */
+    if (!player.hang && keys.KeyE) for (const g of GRIPS){ if (g === player.noGrab && gt < player.noGrabT) continue; if (Math.hypot(p.x - g.hx, p.y + 1.75 - g.y, p.z - g.hz) < 1.6){ player.hang = g; player.leap = false; noiseHit(.2, .1, 1800); break; } }
+    if (player.hang){ const g = player.hang, k = Math.min(1, dt * 14); p.x += (g.hx - p.x) * k; p.y += (g.y - 1.75 - p.y) * k; p.z += (g.hz - p.z) * k; player.vx = player.vz = player.vy = 0; player.ground = false; player.apex = p.y; player.speedNow = 0;
+      if (keys.Space && !S.spHeld){ player.hang = null; player.noGrab = g; player.noGrabT = gt + .45; player.leap = true; player.vx = -Math.sin(yaw) * 5.6; player.vz = -Math.cos(yaw) * 5.6; player.vy = 5.2; noiseHit(.15, .08, 1200); } S.spHeld = !!keys.Space;
+      camera.position.set(p.x, p.y + 1.6, p.z); camera.rotation.set(pitch, yaw, 0); return; } }
+  if (player.climb){ const c = player.climb; if (c.drops && s) player.side = s > 0 ? -1 : 1; p.x = c.x; p.z = c.z + (c.drops ? player.side * .38 : 0); p.y = clamp(p.y + f * 3.4 * dt, c.y0, c.y1 + .1); player.vy = 0; player.vx = player.vz = 0; player.speedNow = 0; player.apex = p.y; player.ground = true; bob += Math.abs(f) * dt * 8;
+    if (p.y >= c.y1){ p.set(c.exit[0], c.exit[1], c.exit[2]); player.climb = null; player.apex = p.y; } else if (keys.Space && !S.spHeld){ player.climb = null; player.ground = false; p.x += c.drops ? .5 : -.5; } S.spHeld = !!keys.Space;
+    camera.position.set(p.x, p.y + 1.6 + Math.sin(bob) * .04, p.z); camera.rotation.set(pitch, yaw, 0); return; }
+  let dx = -Math.sin(yaw) * f + Math.cos(yaw) * s, dz = -Math.cos(yaw) * f - Math.sin(yaw) * s; const len = Math.hypot(dx, dz); if (len > 0){ dx /= len; dz /= len; }
+  let sp = (keys.ShiftLeft || keys.ShiftRight) ? 5.8 : 3.6; const wet = zone === 0 && S.wl > .3 && p.y < S.wl - .35; if (wet) sp *= .65;
+  const carry = zone === 0 && S.om > .001 && !wet && player.ground && p.y < drumY(p.x) + .1 ? S.om * 6 : 0;   /* 回る床に 運ばれる */
+  const tvx = dx * sp + (wet ? S.cur : carry), tvz = dz * sp, a = Math.min(1, dt * (!player.ground ? (player.leap ? .8 : 3) : 16)); player.vx += (tvx - player.vx) * a; player.vz += (tvz - player.vz) * a;
+  if (keys.Space && player.ground && !S.spHeld){ player.vy = 7.2; player.ground = false; p.y += .02; } S.spHeld = !!keys.Space;
+  const ox = p.x, oz = p.z; moveP(player, player.vx * dt, player.vz * dt, dt);
+  if (zone === 0 && S.wl > 1.3 && p.y < S.wl - 1.3 && player.vy <= 0){ p.y = S.wl - 1.3; player.vy = 0; player.ground = true; player.apex = p.y; }   /* 深い水では うく (泳ぐ) */
+  if (player.ground) player.leap = false;
+  const moved = Math.hypot(p.x - ox, p.z - oz); player.speedNow = dt > 0 ? moved / dt : 0; bob += moved * 2.9; const sh = S.shake > 0 ? S.shake : 0;
+  camera.position.set(p.x + R(-sh, sh) * .25, p.y + 1.6 + Math.sin(bob) * (moved > .001 && player.ground ? .03 : 0) + R(-sh, sh) * .25, p.z); camera.rotation.set(pitch, yaw, 0); }
+function updateGhost(dt){ const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), sp = (keys.ShiftLeft || keys.ShiftRight) ? 22 : 8, cp = Math.cos(pitch);
+  gpos.x += (-Math.sin(yaw) * cp * f + Math.cos(yaw) * s) * sp * dt; gpos.z += (-Math.cos(yaw) * cp * f - Math.sin(yaw) * s) * sp * dt; gpos.y += (Math.sin(pitch) * f + (keys.Space ? 1 : 0) - (keys.KeyC ? 1 : 0)) * sp * dt;
+  if (zone === 0){ gpos.z = clamp(gpos.z, -14, 14); const dy = gpos.y - RD, r = Math.hypot(gpos.x, dy); if (r > 18.6){ gpos.x *= 18.6 / r; gpos.y = RD + dy * 18.6 / r; } }
+  else if (zone === 1){ const ds = Math.hypot(gpos.x - SH.x, gpos.z - SH.z), rr = SH.r - .6; if (ds < rr) gpos.y = clamp(gpos.y, -12, 12); else { const a = nearR(RA, gpos.x, gpos.z), b = nearR(RB, gpos.x, gpos.z), q = a.d < b.d ? a : b, fy = a.d < b.d ? 0 : YB;
+      if (q.d > 1.6 && ds - rr < q.d - 1.6){ gpos.x = SH.x + (gpos.x - SH.x) * rr / ds; gpos.z = SH.z + (gpos.z - SH.z) * rr / ds; gpos.y = clamp(gpos.y, -12, 12); } else { if (q.d > 1.6){ gpos.x = q.x + (gpos.x - q.x) / q.d * 1.6; gpos.z = q.z + (gpos.z - q.z) / q.d * 1.6; } gpos.y = clamp(gpos.y, fy + .6, fy + 3.5); } } }
+  else { gpos.x = clamp(gpos.x, X2 - 19.5, X2 + 50); gpos.y = clamp(gpos.y, .8, 68); gpos.z = clamp(gpos.z, -55, 55); }
+  camera.position.copy(gpos); camera.rotation.set(pitch, yaw, 0); }
+
+// ===================== 毎フレーム =====================
+function step(dt){ gt += dt; sched.sort((a, b) => a.t - b.t); while (sched.length && sched[0].t <= gt){ const e = sched.shift(); e.fn(); if (state !== 'play') return; }
+  if (zone === 0) drum(dt); else if (zone === 1) sewer(dt); else bath(dt); if (state !== 'play') return;
+  for (const n of npcs){ if (n.alive) stepNPC(n, dt); else if (n.m.group.visible) updateBody(n, dt); }
+  if (S.shake > 0) S.shake = Math.max(0, S.shake - dt * 1.4); }
+function update(dt){ elapsed += dt;
+  if (elapsed < COUNTDOWN){ const c = Math.ceil(COUNTDOWN - elapsed); if (c !== lastCount){ lastCount = c; beep(660); showMsg(String(c), .8); } for (const n of npcs) animModel(n, 0); updatePlayer(dt); hud(); return; } else if (lastCount !== 0){ lastCount = 0; beep(990, .15, .3); }
+  const ff = fastFwd && ghost ? 5 : 1; for (let k = 0; k < ff; k++){ step(dt); if (state !== 'play') return; }
+  updatePlayer(dt);
+  if (endSoon > 0){ endSoon -= dt; if (endSoon <= 0){ endSoon = -1; startGhost(); } }
+  if (msgT > 0){ msgT -= dt; if (msgT <= 0) $('msg').style.opacity = 0; } if (stageMsgT > 0){ stageMsgT -= dt; if (stageMsgT <= 0) $('stageMsg').style.opacity = 0; }
+  hud(); }
+function hud(){ const L = living().length, me = inGame(); let tm = ZN[zone], sub = '';
+  if (zone === 0){ const ph = S.ph;
+    if (ph === 'intro') sub = 'ここは、巨大なドラム式洗濯機の中。とびらの外に、巨人がいる';
+    else if (ph === 'giant') sub = '巨人が服を投げ入れてくる。<b>黒いかげ</b>が出たら、すぐ<b>かげの外へ</b>逃げろ' + (S.lookout ? '（見はりがいるので、かげが早く出る）' : '');
+    else if (ph === 'tear') sub = `服をやぶって、<b>糸</b>と<b>棒</b>を集める。糸 ${bag.thread}／3　棒 ${bag.stick}／1<br>Tシャツやハンガーの近くで <b>E</b> を押し続ける（コントローラーは A）`;
+    else if (ph === 'drain') sub = '奥に<b>排水溝</b>がある。でも、鉄のツルハシが無いとほれない';
+    else if (ph === 'hit') sub = '鍵をこわせば、鉄が手に入るかもしれない。鍵の近くで <b>E</b>（コントローラーは A）';
+    else if (ph === 'pile') sub = '服が積み上がれば、左奥の上にある<b>作業台</b>に届くかもしれない';
+    else if (ph === 'look') sub = '6番の人が、とびらの近くで<b>見はり</b>をしている';
+    else if (ph === 'water') sub = '水が入ってきた。洗濯が始まる';
+    else if (ph === 'spin') sub = `鍵がかべにぶつかるたびに、<b>鉄</b>が飛び出す。光っている鉄に<b>さわって拾え</b>（${bag.iron}／3）。水の中は、歩くのがおそい`;
+    else if (ph === 'craft') sub = '左奥の<b>服の山</b>を、ジャンプ（スペース。コントローラーは B）で登って、上の<b>作業台</b>へ。<b>E</b> を押し続けて、ツルハシを作る';
+    else if (ph === 'dry') sub = '乾燥が始まった。奥の<b>排水溝</b>へ行って、<b>E</b> を押し続けてほれ';
+    else if (ph === 'hole') sub = '排水溝に穴があいた。<b>穴に飛びこめ</b>'; }
+  else if (zone === 1) sub = !me || player.pos.y > YB + 1.3 ? 'この先に<b>縦穴</b>がある（落ちたら即死）。かべの<b>苔</b>へジャンプして、<b>E</b>（コントローラーは <b>A</b>）を押したままにすると<b>つかめる</b>。ぶら下がったら、<b>次の苔を見て</b>スペース（<b>B</b>）でとぶ。5つ渡って、むこうの管へ' : '<b>敵</b>がいる。目が赤く光って<b>かまえたら、まっすぐ走ってくる</b>。<b>曲がり角のむこう</b>か、<b>木のえだのむこう</b>へにげろ。かべやえだにぶつかると、長く目を回す。<b>そのすきに横を通りぬけて</b>、奥の<b>出口</b>へ';
+  else sub = player.pos.y < 15 ? '<b>お湯</b>が上がってくる。右の<b>チェーン</b>に <b>E</b>（コントローラーは A）でつかまって、<b>W</b> で登れ' : player.pos.y < 30 ? '浴そうの<b>ふち</b>を走って、かべがわの<b>シャワーのホース</b>へ。<b>E</b> でつかまって登れ（石けんは飛びこえる）' : 'シャワーの上から、<b>窓のわく</b>へジャンプ。<b>窓</b>から外へ出ろ';
+  if (!me) sub = (player.watch ? '観戦モード' : '幽霊モード') + '：W・A・S・D で飛ぶ　スペース・C：上下　シフト：速く　F：早送り　Q：やめる（コントローラーは R：早送り　Y：やめる）';
+  $('timer').textContent = elapsed < COUNTDOWN ? 'まもなく開始' : tm + (fastFwd && ghost ? '（早送り中）' : ''); $('alive').textContent = `のこり ${L}人 ／ ${TOTAL}人`; $('pBig').textContent = '巨大洗濯機　' + ZN[zone]; $('pSub').innerHTML = sub; $('obj').textContent = ghost ? (player.watch ? '観戦モード' : '幽霊モード') : '';
+  $('bag').textContent = `持ち物：糸 ${bag.thread}本　棒 ${bag.stick}本　鉄 ${bag.iron}こ` + (bag.pick ? '　ツルハシ' : ''); if (!me) gauge(''); }
+
+// ===================== 操作 =====================
+function drawGore(){ $('pickGore').innerHTML = [[1, 'あり（ひかえめ）'], [2, 'ちょいグロ'], [0, 'なし']].map(([k, n]) => `<button data-g="${k}" class="${k === settings.gore ? 'sel' : ''}">${n}</button>`).join(''); $('pickGore').querySelectorAll('button').forEach(b => b.onclick = () => { settings.gore = +b.dataset.g; try { localStorage.setItem('wash_gore', String(settings.gore)); } catch (e){} drawGore(); }); } drawGore();
+function drawMode(){ $('pickMode').innerHTML = [['play', '自分で遊ぶ'], ['watch', '観戦モード（見るだけ）']].map(([k, n]) => `<button data-m="${k}" class="${k === settings.mode ? 'sel' : ''}">${n}</button>`).join(''); $('pickMode').querySelectorAll('button').forEach(b => b.onclick = () => { settings.mode = b.dataset.m; drawMode(); }); } drawMode();
+function startGame(){ initAudio(); newGame(); state = 'play'; paused = false; for (const id of ['title', 'result', 'pause']) $(id).classList.remove('on'); $('hud').style.display = 'block'; tryLock(); }
+function toTitle(){ state = 'title'; paused = false; ghost = false; for (const id of ['result', 'pause']) $(id).classList.remove('on'); $('hud').style.display = 'none'; $('title').classList.add('on'); }
+$('startBtn').onclick = startGame; $('retryBtn').onclick = startGame;
+let lockFailed = false;
+function tryLock(){ try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { lockFailed = true; }); } catch (e){ lockFailed = true; } }
+function setPaused(p){ paused = p; $('pause').classList.toggle('on', p); if (p){ for (const k in keys) keys[k] = false; } else clock.getDelta(); }
+document.addEventListener('pointerlockerror', () => { lockFailed = true; });
+$('resumeBtn').onclick = () => { setPaused(false); tryLock(); };
+$('pause').onclick = e => { if (e.target === $('pause')){ setPaused(false); tryLock(); } };
+$('toTitle1').onclick = toTitle; $('toTitle2').onclick = toTitle;
+canvas.addEventListener('click', () => { if (state === 'play' && !locked && !lockFailed) tryLock(); });
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; if (state !== 'play') return; setPaused(!locked); });
+document.addEventListener('mousemove', e => { if (state !== 'play' || paused) return; if (locked){ yaw -= e.movementX * .0022; pitch = clamp(pitch - e.movementY * .0022, -1.45, 1.45); } else if (e.buttons & 1){ yaw -= e.movementX * .005; pitch = clamp(pitch - e.movementY * .005, -1.45, 1.45); } });
+addEventListener('keydown', e => {
+  if ((e.code === 'Escape' || e.code === 'KeyP') && state === 'play' && !locked){ setPaused(!paused); e.preventDefault(); return; }
+  if (state === 'play' && !paused && !e.repeat){ if (e.code === 'KeyQ' && ghost){ finishAll('end'); return; } if (e.code === 'KeyF' && ghost) fastFwd = !fastFwd; if (e.code === 'KeyE') S.eTap = true; }
+  keys[e.code] = true; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+// ===================== ループ =====================
+const clock = new THREE.Clock(); let titleT = 0, lastTick = 0;
+function loop(){ requestAnimationFrame(loop); tick(); }
+setInterval(() => { if (performance.now() - lastTick > 120) tick(); }, 33);
+function tick(){ lastTick = performance.now(); const real = Math.min(.25, clock.getDelta()), steps = Math.max(1, Math.ceil(real / .04)), dt = real / steps;
+  for (let i = 0; i < steps && dt > 0; i++){ if (state === 'play' && !paused) update(dt); }   /* 0秒の こまでは 進めない (鉄骨渡りで 人が消えた バグと 同じ物を ふせぐ) */
+  if (state === 'title'){ titleT += real; lights(0); doorLight.visible = true; camera.position.set(Math.sin(titleT * .15) * 6, 9 + Math.sin(titleT * .1) * 2, -12.5); camera.lookAt(0, 14, 15); }
+  renderer.render(scene, camera); }
+window.__ready = true;
+window.__game = { get state(){ return state; }, get people(){ return people; }, get npcs(){ return npcs; }, get N(){ return N; }, get player(){ return player; }, get zone(){ return zone; }, get S(){ return S; }, get gt(){ return gt; }, get ghost(){ return ghost; }, get bag(){ return bag; }, get escaped(){ return escaped; }, get outcome(){ return outcome; }, get deathBy(){ return deathBy; }, keys, settings, GAR, plats, GRIPS, RA, RB, SH, YB, TW, SR, nearR, atR, RAT, CHIPS, CL1, CL2, DROPS, get renderer(){ return renderer; }, get camera(){ return camera; }, get scene(){ return scene; },
+  setView(y, p){ yaw = y; pitch = p; }, get yaw(){ return yaw; }, topAt, enterZone, die, living, finishAll, hero, set fast(v){ fastFwd = v; }, set paused(v){ paused = v; },
+  sim(sec, render = true){ const n = Math.round(sec * 30); for (let i = 0; i < n; i++){ if (state === 'play') update(1 / 30); } if (render) renderer.render(scene, camera); } };
+loop();
+</script>
+<!-- ===== 実績 (全ゲーム共通。ブラウザに保存される) ===== -->
+<style>
+#achToast{position:fixed;left:50%;top:70px;transform:translate(-50%,-20px);background:linear-gradient(180deg,#ffe08a,#e9b400);color:#1a1200;font-weight:800;font-size:20px;padding:10px 22px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.5);opacity:0;transition:opacity .4s,transform .4s;z-index:60;pointer-events:none;white-space:nowrap}
+#achToast.on{opacity:1;transform:translate(-50%,0)}
+#achToast small{display:block;font-size:13px;font-weight:700;opacity:.8}
+#achBook{z-index:40}
+#achBook .ach{display:flex;gap:12px;align-items:center;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px 12px;margin:8px 0;background:rgba(255,255,255,.04)}
+#achBook .ach .no{font-size:13px;color:#aab;width:34px;text-align:center}
+#achBook .ach .ic{font-size:26px;width:36px;text-align:center}
+#achBook .ach .nm{font-size:19px;font-weight:800}
+#achBook .ach .how{font-size:14px;color:#cfd6e4;line-height:1.5}
+#achBook .ach .dt{font-size:12px;color:#9ab}
+#achBook .ach.lock{opacity:.75}
+#achBook .ach.lock .nm{color:#8a8f9e;letter-spacing:4px}
+#achBook .ach.got{border-color:#e9b400;background:rgba(233,180,0,.1)}
+#achCount{color:#ffe08a;font-weight:700;margin:4px 0 6px}
+</style>
+<div id="achToast"></div>
+<div class="screen" id="achBook"><div class="panel">
+  <h2>実績図鑑</h2>
+  <div id="achCount"></div>
+  <div id="achList"></div>
+  <button class="big" id="achClose">とじる</button>
+  <button class="sub" id="achReborn">リボーン（実績を0個からやり直す）</button>
+</div></div>
+<script>
+(function(){
+  var KEY = 'deathgame_achievements_v1';
+  var LIST = [
+    { id: '01', name: '当り屋',     how: 'おみくじデスゲームで、自分から火矢に当たりに行って死亡する' },
+    { id: '02', name: 'プロ',       how: '全ゲームを20回ずつクリアする' },
+    { id: '03', name: '裏切り者',   how: '首輪マーク当てゲームで、3人だまして殺す' },
+    { id: '04', name: 'ディーラー', how: '地下ブラックジャックを15回クリアする' },
+    { id: '05', name: '知ってた',   how: 'トンネル逃亡ゲームを10回クリアする' },
+    { id: '06', name: '騙された人', how: '首輪マーク当てゲームで、20回マークをまちがえて死亡する' },
+    { id: '07', name: '猛獣ハンター', how: '猛獣ハンターで、猛獣を合計20匹たおす' },
+    { id: '08', name: '運動音痴',   how: 'ドローンレーザーで10回死亡する' },
+    { id: '09', name: '爆弾マニア', how: '缶蹴りで5回死亡する' },
+    { id: '10', name: 'やらかしくん', how: 'L字マンション鬼ごっこで、3回エレベーターを落とす' },
+    { id: '11', name: '連帯責任', how: 'L字マンション鬼ごっこで、自分でグループを作り、仲間が1人以上欠けた状態で死亡する' }
+  ];
+  var GAMES = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'hunter', 'kankeri', 'drone', 'quiz', 'snow', 'survey', 'tower', 'footprint', 'shopping', 'balance', 'disaster', 'labyrinth', 'survival', 'royale', 'rope', 'hotel', 'steel', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio', 'park', 'wash'];
+  function fresh(){ return { unlocked: {}, clears: {}, stats: {} }; }
+  function load(){ try { var d = JSON.parse(localStorage.getItem(KEY)); if (d && d.unlocked) return d; } catch (e){} return fresh(); }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e){} }
+  var D = load();
+  var byId = function(id){ for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; };
+  var toastQ = [], toastOn = false;
+  function toast(a){ toastQ.push(a); if (!toastOn) nextToast(); }
+  function nextToast(){
+    var a = toastQ.shift(), el = document.getElementById('achToast'); if (!a){ toastOn = false; return; }
+    toastOn = true; el.innerHTML = '<small>実績解除！</small>' + a.id + '　' + a.name; el.classList.add('on');
+    setTimeout(function(){ el.classList.remove('on'); setTimeout(nextToast, 500); }, 3200);
+  }
+  function unlock(id){ D = load(); if (D.unlocked[id]) return; D.unlocked[id] = Date.now(); save(); var a = byId(id); if (a) toast(a); }
+  function check(){
+    var c = D.clears, s = D.stats;
+    if (GAMES.every(function(g){ return (c[g] || 0) >= 20; })) unlock('02');
+    if ((s.tricked || 0) >= 3) unlock('03');
+    if ((c.bj || 0) >= 15) unlock('04');
+    if ((c.tunnel || 0) >= 10) unlock('05');
+    if ((s.wrongDeaths || 0) >= 20) unlock('06');
+    if ((s.beastKills || 0) >= 20) unlock('07');
+    if ((s.droneDeaths || 0) >= 10) unlock('08');
+    if ((s.canDeaths || 0) >= 5) unlock('09');
+    if ((s.elevDrops || 0) >= 3) unlock('10');
+  }
+  function render(){
+    D = load();
+    var got = LIST.filter(function(a){ return D.unlocked[a.id]; }).length;
+    document.getElementById('achCount').textContent = '解除した実績：' + got + ' ／ ' + LIST.length;
+    document.getElementById('achList').innerHTML = LIST.map(function(a){
+      var t = D.unlocked[a.id];
+      if (t){ var d = new Date(t); return '<div class="ach got"><div class="no">' + a.id + '</div><div class="ic">🏆</div><div><div class="nm">' + a.name + '</div><div class="how">' + a.how + '</div><div class="dt">' + (d.getMonth() + 1) + '月' + d.getDate() + '日に解除</div></div></div>'; }
+      return '<div class="ach lock"><div class="no">' + a.id + '</div><div class="ic">🔒</div><div><div class="nm">？？？</div><div class="how">解除方法：' + a.how + '</div></div></div>';
+    }).join('');
+  }
+  function open(){ render(); document.getElementById('achBook').classList.add('on'); }
+  /* おさいふ (みらいモールで使えるお金。ゲームをクリアするとチケットがもらえる。実績のリボーンでは消えない) */
+  var WKEY = 'mirai_wallet_v1';
+  function wload(){ try { var w = JSON.parse(localStorage.getItem(WKEY)); if (w && typeof w.yen === 'number'){ w.items = w.items || []; w.log = w.log || []; return w; } } catch (e){} return { yen: 0, items: [], log: [] }; }
+  function wsave(w){ try { localStorage.setItem(WKEY, JSON.stringify(w)); } catch (e){} }
+  function wtoast(t){ var el = document.getElementById('walletToast'); if (!el){ el = document.createElement('div'); el.id = 'walletToast'; el.style.cssText = 'position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:99998;background:linear-gradient(#fff8d0,#f4d060);color:#5a3a00;font:bold 20px "BIZ UDPGothic","Hiragino Sans",sans-serif;padding:12px 24px;border-radius:12px;border:3px solid #c08a10;box-shadow:0 6px 20px rgba(0,0,0,.45);opacity:0;transition:opacity .4s;pointer-events:none;text-align:center;line-height:1.5'; document.body.appendChild(el); } el.innerHTML = t; el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(function(){ el.style.opacity = 0; }, 4500); }
+  /* 着られる物 (名前 → どこに着るか・見た目の変化)。同じ場所の物は1つだけ */
+  var WEAR = {
+    '白いTシャツ': { at: '服', set: { shirt: 0xf4f4f4 } }, '恐竜のTシャツ': { at: '服', set: { shirt: 0x3a9a4a } }, 'しましまTシャツ': { at: '服', set: { shirt: 0x2e5aa8, stripe: true } },
+    'ワイシャツ': { at: '服', set: { shirt: 0xf8f8f8 } }, 'ジャケット': { at: '服', set: { shirt: 0x2a2e3a, blazer: true } }, 'ワンピース': { at: '服', set: { shirt: 0xd06a8a, dress: true } },
+    'ブラウス': { at: '服', set: { shirt: 0xf4e4ee } }, 'カーディガン': { at: '服', set: { shirt: 0xc8a878 } }, 'パーカー': { at: '服', set: { shirt: 0x6a6a72, hood: true } },
+    'トレーナー': { at: '服', set: { shirt: 0x3a5aa0 } }, 'ダウンコート': { at: '服', set: { shirt: 0x1e2a3a } }, 'レインコート': { at: '服', set: { shirt: 0xf4c430, hood: true } },
+    'ダッフルコート': { at: '服', set: { shirt: 0x8a6a4a } }, 'パジャマ': { at: '服', set: { shirt: 0x9ac0e8, pants: 0x9ac0e8 } }, '着ぐるみパジャマ': { at: '服', set: { shirt: 0xf0c8a0, pants: 0xf0c8a0, hood: true, catEars: true } },
+    '半ズボン': { at: 'ズボン', set: { shorts: true } },
+    'キャップ': { at: 'ぼうし', set: { hat: 'cap', hatColor: 0xc62828 } }, '麦わらぼうし': { at: 'ぼうし', set: { hat: 'straw' } }, 'ニット帽': { at: 'ぼうし', set: { hat: 'beanie', hatColor: 0x2e7d32 } },
+    'めがね': { at: '顔', set: { glasses: true } }, 'サングラス': { at: '顔', set: { glasses: true } },
+    'ネクタイ': { at: '首', set: { blazer: true, tieColor: 0xb03030 } }, 'マフラー': { at: '首', set: { scarf: 0xc62828 } }, 'リュック': { at: 'せなか', set: { pack: 0x2a4a8a } }, 'ショルダーバッグ': { at: 'せなか', set: { pack: 0x8a5a3a } }
+  };
+  window.WALLET = {
+    get: function(){ return wload(); },
+    add: function(n, why){ var w = wload(); w.yen += n; w.log.unshift({ t: Date.now(), n: n, why: why || '' }); w.log = w.log.slice(0, 60); wsave(w); wtoast('🎫 ' + n.toLocaleString() + '円チケットをもらった！<br><small>みらいモールで使える（所持金 ' + w.yen.toLocaleString() + '円）</small>'); },
+    spend: function(n, item){ var w = wload(); if (w.yen < n) return false; w.yen -= n; if (item) w.items.push(item); w.log.unshift({ t: Date.now(), n: -n, why: item ? item.name : '' }); w.log = w.log.slice(0, 60); wsave(w); return true; },
+    save: wsave, toast: wtoast,
+    /* スキン: 基本 (肌・髪型・色) + 着ている服や小物 (モールで買った物) */
+    WEAR: WEAR,
+    skin: function(){ var s = wload().skin; return s && s.base ? s : { base: { skin: 0xf1c7a5, hairStyle: 'short', hair: 0x1a1210, shirt: 0x3a7bd5, pants: 0x2c3e50 }, equip: [] }; },
+    setSkin: function(s){ var w = wload(); w.skin = s; wsave(w); },
+    lookOf: function(s){ var b = s.base, o = { shirt: b.shirt, pants: b.pants, hair: b.hair, skin: b.skin, look: { hair: b.hairStyle || 'short' } };
+      (s.equip || []).forEach(function(n){ var p = WEAR[n]; if (!p) return; for (var k in p.set){ if (k === 'shirt' || k === 'pants') o[k] = p.set[k]; else o.look[k] = p.set[k]; } }); return o; },
+    skinLook: function(){ var w = wload(); return w.skin && w.skin.base ? window.WALLET.lookOf(w.skin) : {}; }
+  };
+  window.ACH = {
+    clear: function(g, opt){ D = load(); D.clears[g] = (D.clears[g] || 0) + 1; save(); check(); var pay = opt && typeof opt.pay === 'number' ? opt.pay : 5000; if (pay > 0 && window.WALLET) WALLET.add(pay, g); },
+    add: function(k, n){ D = load(); D.stats[k] = (D.stats[k] || 0) + (n || 1); save(); check(); },
+    unlock: unlock, open: open, data: function(){ return load(); }
+  };
+  check(); // ひらいたときにも、条件を満たしている実績がないか確かめる
+  // タイトル画面に「実績図鑑」ボタン
+  var sb = document.getElementById('startBtn');
+  if (sb){ var b = document.createElement('button'); b.className = 'sub'; b.id = 'achBtn'; b.textContent = '🏆 実績図鑑'; b.onclick = open; sb.parentNode.insertBefore(b, sb.nextSibling); }
+  document.getElementById('achClose').onclick = function(){ document.getElementById('achBook').classList.remove('on'); };
+  document.getElementById('achReborn').onclick = function(){
+    if (!confirm('リボーンすると、解除した実績とクリア回数などの記録がすべて0になります。いいですか？')) return;
+    D = fresh(); save(); render(); document.getElementById('achToast').classList.remove('on');
+  };
+})();
+</script>
+<!-- ===== コントローラー (プロコンなど) でも操作できる。キーボードとマウスの操作はそのまま ===== -->
+<style>
+.gp-focus{outline:4px solid #ffd400!important;outline-offset:3px!important;box-shadow:0 0 0 8px rgba(255,212,0,.35)!important}
+#gpHelp{position:fixed;right:10px;bottom:10px;z-index:99999;background:rgba(10,14,24,.9);color:#fff;font:12px/1.55 "BIZ UDPGothic","Hiragino Sans",sans-serif;padding:10px 13px;border-radius:10px;border:1px solid rgba(255,255,255,.25);pointer-events:none;display:none;max-width:275px;text-align:left}
+#gpHelp b{color:#ffd400}
+#gpToast{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99999;background:rgba(10,14,24,.9);color:#fff;font:bold 15px "BIZ UDPGothic",sans-serif;padding:8px 16px;border-radius:20px;pointer-events:none;opacity:0;transition:opacity .4s}
+</style>
+<div id="gpHelp"><b>コントローラーの操作</b><br>
+左スティック：移動（スティックを押しこむ か ZL：走る）<br>
+右スティック：見回す<br>
+B：スペース（ジャンプ）　A：E<br>
+Y：Q　X：C（かがむ）<br>
+R：F　L：R　ZR：マウスのクリック<br>
+＋：ポーズ　－：M<br>
+十字キー：← 1　↑ 2　→ 3　↓ エンター<br>
+メニューでは、十字キーで選んで <b>A で決定</b>、B でもどる</div>
+<div id="gpToast"></div>
+<script>
+(() => {
+  const DEAD = .18, STICK = .45, LOOK_X = 2.6, LOOK_Y = 1.9;   /* 右スティックをいっぱいに倒すと、1秒で約150°回る */
+  const held = {};   /* コントローラーが押しているキー */
+  let blocked = {}, wasMenu = false, used = false, zrOn = false, helpT = 0, focus = null, prev = [], navHold = '', navT = 0, last = performance.now(), toastT = 0, dragOn = false, vx = innerWidth / 2, vy = innerHeight / 2;
+  const $h = document.getElementById('gpHelp'), $t = document.getElementById('gpToast');
+  const keyName = c => c.startsWith('Key') ? c.slice(3).toLowerCase() : c.startsWith('Digit') ? c.slice(5) : c === 'Space' ? ' ' : c === 'ShiftLeft' ? 'Shift' : c;
+  function key(code, down){ if (!!held[code] === down) return; held[code] = down; document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: keyName(code), bubbles: true, cancelable: true })); }
+  const tap = code => { key(code, true); setTimeout(() => key(code, false), 60); };
+  const releaseAll = () => { for (const c in held) if (held[c]) key(c, false); if (dragOn) endDrag(); if (zrOn){ zrOn = false; mouse('mouseup', 0); } };
+  const cv = () => document.querySelector('canvas') || document.body;
+  function mouse(type, button){ cv().dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button, buttons: type === 'mouseup' || type === 'click' ? 0 : button === 2 ? 2 : 1, clientX: vx, clientY: vy, view: window })); }
+  const DRAGGAME = $h.dataset.mode === 'drag';   /* てんびん: 画面をドラッグして見回すゲーム */
+  function startUsing(){ if (used) return; used = true; /* マウスを画面に閉じこめない遊び方にする (ゲームに「閉じこめられなかった」と知らせる) */ if (!document.pointerLockElement) document.dispatchEvent(new Event('pointerlockerror')); }
+  function endDrag(){ dragOn = false; cv().dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, buttons: 0, clientX: vx, clientY: vy })); }
+  function toast(t){ $t.textContent = t; $t.style.opacity = 1; toastT = 3; }
+  addEventListener('gamepadconnected', () => { toast('コントローラーがつながりました'); helpT = 8; });
+  addEventListener('gamepaddisconnected', () => { releaseAll(); toast('コントローラーがはずれました'); });
+
+  // ---------- メニュー (タイトル・ポーズ・終わりの画面) のボタン選び ----------
+  const SEL = 'button, a[href], .opt, select, [onclick], [data-gp]';
+  const inScroller = el => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement){ const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight + 4){ const r = p.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; } } return false; };
+  const scrollable = () => document.documentElement.scrollHeight > innerHeight + 4;
+  /* ゲームの画面では、タイトル・ポーズ・終わりなどの「画面いっぱいのメニュー」の中のボタンだけを選ぶ (ゲーム中に出ているボタンで歩けなくならないように) */
+  const menuSel = () => !document.querySelector('canvas') || $h.dataset.menu === 'all' ? null : '.screen' + ($h.dataset.menu ? ', ' + $h.dataset.menu : '');
+  function clickables(){
+    const out = [], ms = menuSel();
+    for (const el of document.querySelectorAll(SEL)){
+      if (el.disabled || el.closest('#gpHelp') || (ms && !el.closest(ms))) continue; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) continue;
+      const on = r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+      if (on){ const hit = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2))); if (!hit || !(hit === el || el.contains(hit) || hit.contains(el))) continue; }
+      else if (!(scrollable() || inScroller(el)) || !(el.checkVisibility ? el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : true)) continue;
+      out.push(el); }
+    return out;
+  }
+  function setFocus(el){ if (focus === el) return; if (focus) focus.classList.remove('gp-focus'); focus = el; if (el){ el.classList.add('gp-focus'); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }
+  function firstFocus(list){ return list.find(e => /startBtn|resumeBtn|retryBtn/.test(e.id)) || list.find(e => e.classList.contains('sel')) || list[0]; }
+  function move(list, dir){
+    if (!focus || !list.includes(focus)){ setFocus(firstFocus(list)); return; }
+    const a = focus.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, bs = 1e9;
+    for (const el of list){ if (el === focus) continue; const b = el.getBoundingClientRect(), dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay;
+      const main = dir === 'L' ? -dx : dir === 'R' ? dx : dir === 'U' ? -dy : dy, side = dir === 'L' || dir === 'R' ? Math.abs(dy) : Math.abs(dx); if (main < 4) continue; const s = main + side * 2.2; if (s < bs){ bs = s; best = el; } }
+    if (best) setFocus(best);
+  }
+
+  // 右スティックで見回す (マウスを動かしたのと同じにする)
+  function look(rx, ry, dt){
+    if (rx || ry){
+      if (!DRAGGAME && document.querySelector('canvas')){ const k = document.pointerLockElement ? .0022 : .005; document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, movementX: rx * LOOK_X * dt / k, movementY: ry * LOOK_Y * dt / k, buttons: document.pointerLockElement ? 0 : 1, clientX: vx, clientY: vy, view: window })); }
+      else if (DRAGGAME){ if (!dragOn){ dragOn = true; vx = innerWidth / 2; vy = innerHeight / 2; cv().dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, buttons: 1, clientX: vx, clientY: vy })); } vx += rx * LOOK_X * dt / .005; vy += ry * LOOK_Y * dt / .005; dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 1, clientX: vx, clientY: vy })); }
+      else { vx = Math.min(innerWidth, Math.max(0, vx + rx * 700 * dt)); vy = Math.min(innerHeight, Math.max(0, vy + ry * 500 * dt)); dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: vx, clientY: vy })); }
+    } else if (dragOn) endDrag();
+  }
+  function loop(){ requestAnimationFrame(loop); step(performance.now()); }
+  setInterval(() => { if (performance.now() - last > 120) step(performance.now()); }, 33);   /* 画面が隠れていても止まらないように */
+  function step(now){
+    const dt = Math.min(.1, (now - last) / 1000); last = now;
+    if (toastT > 0 && (toastT -= dt) <= 0) $t.style.opacity = 0;
+    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; const gp = pads[0];
+    if (!gp){ if (Object.values(held).some(Boolean)) releaseAll(); $h.style.display = 'none'; if (focus){ focus.classList.remove('gp-focus'); focus = null; } return; }
+    const raw = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > .5)); for (const i in blocked) if (!raw(i)) delete blocked[i]; const B = i => raw(i) && !blocked[i], ax = i => { const v = gp.axes[i] || 0; return Math.abs(v) < DEAD ? 0 : v; };
+    const now_ = gp.buttons.map((b, i) => B(i)), was = prev, down = i => now_[i] && !was[i]; prev = now_;
+    const lx = ax(0), ly = ax(1), rx = ax(2), ry = ax(3);
+    if (now_.some(Boolean) || lx || ly || rx || ry) startUsing();
+    if (helpT > 0) helpT -= dt;
+    const list = clickables(), menu = list.length > 0;
+    $h.style.display = used && (menu || helpT > 0) ? 'block' : 'none';
+    // ＋ はいつでもポーズ (マウスが閉じこめられていたら外す。外れるとゲームがポーズになる)
+    if (down(9)){ if (document.pointerLockElement) document.exitPointerLock(); else tap('KeyP'); }
+
+    if (menu !== wasMenu){ wasMenu = menu; gp.buttons.forEach((b, i) => { if (raw(i)) blocked[i] = true; }); }   /* メニューとゲームが切りかわったら、押しっぱなしのボタンは一度はなすまで効かない */
+    if (menu){
+      for (const c in held) if (held[c]) key(c, false); if (zrOn){ zrOn = false; mouse('mouseup', 0); }
+      if (!focus || !list.includes(focus)) setFocus(firstFocus(list));
+      const dir = B(12) || ly < -STICK ? 'U' : B(13) || ly > STICK ? 'D' : B(14) || lx < -STICK ? 'L' : B(15) || lx > STICK ? 'R' : '';
+      if (dir && (dir !== navHold || (navT -= dt) <= 0)){ move(list, dir); navT = dir !== navHold ? .38 : .14; } navHold = dir;
+      if (down(1) && focus) focus.click();
+      if (down(0)){ const back = list.find(e => /もどる|戻る|とじる|閉じる|再開|キャンセル/.test(e.textContent)); if (back) back.click(); }
+      if (ry && scrollable()) scrollBy(0, ry * 900 * dt);
+      else if (document.querySelector('canvas')) look(rx, ry, dt);   /* ボタンが出ていても、右スティックで見回せる */
+      if (down(8)) tap('KeyM');
+      return;
+    }
+    if (focus){ focus.classList.remove('gp-focus'); focus = null; } navHold = '';
+
+    // ---------- ゲーム中 ----------
+    key('KeyW', ly < -STICK); key('KeyS', ly > STICK); key('KeyA', lx < -STICK); key('KeyD', lx > STICK);
+    key('ShiftLeft', B(6) || B(10));
+    key('Space', B(0)); key('KeyE', B(1)); key('KeyQ', B(2)); key('KeyC', B(3)); key('KeyR', B(4)); key('KeyF', B(5)); key('KeyM', B(8));
+    key('Digit1', B(14)); key('Digit2', B(12)); key('Digit3', B(15)); key('Enter', B(13));
+    if (B(7) && !zrOn) mouse('mousedown', 0); if (!B(7) && zrOn){ mouse('mouseup', 0); mouse('click', 0); } zrOn = B(7);
+    look(rx, ry, dt);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+<!-- /gamepad -->
+<!-- ===== 手もとのスマホ (全ゲーム共通。phone_hud.js) ===== -->
+<style>
+#phoneHud{position:fixed;right:14px;bottom:14px;width:124px;height:226px;background:#111;border-radius:18px;padding:9px 7px;box-shadow:0 6px 24px rgba(0,0,0,.65);z-index:30;pointer-events:none;transform:rotate(-5deg);display:none;box-sizing:border-box}
+#phoneHud .scr{width:100%;height:100%;background:#fff;border-radius:11px;color:#111;font:700 12px/1.5 "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif;padding:10px 6px;box-sizing:border-box;overflow:hidden;text-align:center;word-break:break-all}
+#phoneHud .scr b{display:block;font-size:13px;margin-bottom:6px;border-bottom:1px solid #111;padding-bottom:4px}
+</style>
+<div id="phoneHud"><div class="scr" id="phoneScr"></div></div>
+<script>
+(function(){ var el = document.getElementById('phoneHud'), sc = document.getElementById('phoneScr'); if (!el) return;
+  function txt(id){ var e = document.getElementById(id); return e ? (e.textContent || '').trim() : ''; }
+  var esc = function(s){ return s.replace(/[&<>]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
+  setInterval(function(){ var hud = document.getElementById('hud'), playing = !!hud && hud.style.display === 'block' && !document.querySelector('.screen.on');
+    el.style.display = playing ? 'block' : 'none'; if (!playing) return;
+    var a = txt('timer'), b = txt('alive'); sc.innerHTML = '<b>' + esc(document.title) + '</b>' + esc(a) + (b ? '<br><br>' + esc(b) : ''); }, 300); })();
+</script>
+<!-- /phonehud -->
+<!-- ===== さよならの記録 (遊んだ時に脱落した人を記録する。映画館の映画「さよならの記録」が読む。2026-11-25) -->
+<script>
+/* どのゲームも window.__game に people / npcs / seats / player を出していて、脱落すると alive が false になる。
+   それを 0.4秒ごとに見て、生きていた人が脱落したら localStorage の sayonara_log_v1 に書く。
+   形: { 'ファイル名': { t: ゲームの名前, p: 遊んだ回数, n: 脱落したのべ人数, c: 名前のない脱落者の数 (数だけ分かるゲーム), d: [{ n: 名前か番号, x: 回数, w: 最後の時こく }] } } */
+(function(){
+  var KEY = 'sayonara_log_v1', file = decodeURIComponent((location.pathname.split('/').pop() || '').replace(/\+/g, ' ')), seenA = new WeakSet(), seenD = new WeakSet(), last = null, cnt0 = 0;
+  function load(){ var o; try { o = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e){ o = {}; } return o && typeof o === 'object' ? o : {}; }
+  function label(o, g, i){ var pl; try { pl = g.player; } catch (e){} if (o === pl || o.isPlayer === true || o.name === 'あなた') return 'あなた'; if (typeof o.name === 'string' && o.name) return o.name; var k = typeof o.no === 'number' ? o.no : typeof o.num === 'number' ? o.num : i + 1; return k + '番'; }
+  setInterval(function(){ var g = window.__game; if (!g) return; var st; try { st = g.state; } catch (e){ return; } var adds = [], plays = 0, cnt = -1;
+    if (st !== last){ if (st === 'play' && (last === 'title' || last === 'over' || last === null)){ plays = 1; cnt0 = 0; } last = st; }
+    var lists = []; ['people', 'npcs', 'seats', 'all'].forEach(function(k){ var a; try { a = g[k]; } catch (e){} if (Array.isArray(a)) lists.push(a); });
+    try { if (g.player && typeof g.player === 'object') lists.push([g.player]); } catch (e){}
+    lists.forEach(function(a){ for (var i = 0; i < a.length; i++){ var o = a[i]; if (!o || typeof o !== 'object') continue; var dead = o.alive === false || o.dead === true; if (!dead){ if (o.alive === true || o.dead === false) seenA.add(o); continue; } if (seenD.has(o)) continue; seenD.add(o); if (!seenA.has(o) || st === 'title') continue; adds.push(label(o, g, i)); } });
+    ['fell', 'outN'].forEach(function(k){ var v; try { v = g[k]; } catch (e){} if (typeof v === 'number' && v > cnt) cnt = v; });   /* 人数だけ分かるゲーム (人生のレール・多数派ゲームなど) */
+    var more = cnt > cnt0 ? cnt - cnt0 : 0; if (cnt >= 0) cnt0 = Math.max(cnt0, cnt);
+    if (!adds.length && !plays && !more) return;
+    var log = load(), e = log[file] || (log[file] = { t: document.title, p: 0, n: 0, c: 0, d: [] }); e.t = document.title; e.p += plays; e.c = (e.c || 0) + more; var now = Date.now();
+    adds.forEach(function(nm){ e.n++; for (var i = 0; i < e.d.length; i++) if (e.d[i].n === nm){ e.d[i].x++; e.d[i].w = now; return; } if (e.d.length < 400) e.d.push({ n: nm, x: 1, w: now }); });
+    try { localStorage.setItem(KEY, JSON.stringify(log)); } catch (er){} }, 400);
+})();
+</script>
+<!-- /sayonara -->
+<!-- ===== みんなの声 (全ゲーム共通。2026-11-30 弟君「声がある全ゲームにさっきの声を入れて（女性は女性の声、男性は男性の声で）」) -->
+<script>
+/* ブラウザの読み上げの声 (speechSynthesis。無料・機械の中の声) で、人が しゃべる。27人の三番勝負 の声と 同じやり方。
+   1) 画面に出た セリフ (試験官「…」・監督「…」・係員「…」・ゲームマスター「…」・○番の人「…」・「…」だけの大きな字) を 声で読む
+   2) 参加者の声: 始まった時・だれかが脱落した時 (本人の さけび＋近くの人の おどろき)・脱落が出たあとの ひとりごと
+   女の人か 男の人かは、人の見た目 (makePerson の look。voice_inject.js が m.look に残す) で決める:
+     スカート・ワンピース・セーラー服・リボン・かみかざり・長いかみ (long/twin/pony/bun/bob) → 女の人の声。それ以外 → 男の人の声。見た目が分からない人は しゃべらない。
+   役の人 (試験官など) は 男の人の声。ゲームごとに変える時は window.__VOX_ROLE = { '係員': 'f' } のように書く。
+   止める: 画面の右下の「声：あり／なし」(タイトルと結果の画面にだけ出る。localStorage の vox_on)。ゲームに settings.voice があれば それにも従う。
+   ゲームの中から使う: window.__VOX.say('セリフ', { who: 人, fem: true/false, seed: 数, pr: 0〜2, vol: 0〜1, label: '○番の人' }) */
+(function(){
+  if (window.__VOX) return;
+  var heard = {};
+  var SS = window.speechSynthesis, ja = [], vm = [], vf = [], last = -1e9, keep = null, subT = 0, sub = null, btn = null, cnt = 0;
+  var MALE = /Ichiro|Keita|Daichi|Naoki|Otoya|Hattori|Male|男/i, FEM = /Haruka|Ayumi|Sayaka|Nanami|Aoi|Mayu|Shiori|Kyoko|O-?ren|Mizuki|Female|女|Google/i;
+  function load(){ if (!SS) return; try { ja = SS.getVoices().filter(function(v){ return /^ja/i.test(v.lang); }); var sc = function(v){ return (/Natural|Neural/i.test(v.name) ? 2 : 0) + (v.localService ? 1 : 0); }; ja.sort(function(a, b){ return sc(b) - sc(a); }); vm = ja.filter(function(v){ return MALE.test(v.name); }); vf = ja.filter(function(v){ return !MALE.test(v.name) && FEM.test(v.name); }); } catch (e){} }
+  if (SS){ load(); try { SS.addEventListener('voiceschanged', load); } catch (e){} }
+  function G(){ return window.__game || null; }
+  function isOn(){ try { if (localStorage.getItem('vox_on') === '0') return false; } catch (e){} var g = G(); try { if (g && g.settings && g.settings.voice === false) return false; } catch (e){} return true; }
+  function clamp(v, a, b){ return v < a ? a : v > b ? b : v; }
+  /* ---- 人の体 (makePerson が返した物) と 見た目 ---- */
+  var mcache = new WeakMap(), mnone = new WeakMap();
+  function modelOf(o){ if (!o || typeof o !== 'object') return null; if (mcache.has(o)) return mcache.get(o); var now0 = performance.now(); if (mnone.get(o) > now0) return null; var m = null; try { if (o.look && o.group) m = o; else { var ks = ['m', 'model', 'fig', 'body', 'mesh', 'person', 'p']; for (var i = 0; i < ks.length && !m; i++){ var c = o[ks[i]]; if (c && typeof c === 'object' && c.group && c.look) m = c; } if (!m) for (var k in o){ var c2 = o[k]; if (c2 && typeof c2 === 'object' && c2.group && c2.look && c2.eyes){ m = c2; break; } } } } catch (e){} if (m) mcache.set(o, m); else mnone.set(o, now0 + 5000); return m; }
+  function femOf(o){ if (o && typeof o.female === 'boolean') return o.female; var m = modelOf(o); if (!m) return null; var L = m.look || {}; return !!(L.skirt || L.dress || L.sailor || L.miniRibbon || L.hairpin || /^(long|twin|pony|bun|bob)$/.test(L.hair || '') || /^(ribbon|flower)$/.test(L.hat || '')); }
+  function noOf(o, i){ return typeof o.no === 'number' ? o.no : typeof o.num === 'number' ? o.num : typeof o.id === 'number' ? o.id : (i | 0) + 1; }
+  function posOf(o){ try { if (o.pos && typeof o.pos.x === 'number') return o.pos; var m = modelOf(o); if (m) return m.group.position; } catch (e){} return null; }
+  function ear(){ var g = G(); try { if (g && g.camera && g.camera.position) return g.camera.position; } catch (e){} try { if (g && g.player && g.player.pos) return g.player.pos; } catch (e){} return null; }
+  function volAt(o, far){ var p = posOf(o), e = ear(); if (!p || !e) return 1; var d = Math.hypot(p.x - e.x, p.z - e.z); if (d > far) return 0; return clamp(1.1 - d / far, .12, 1); }
+  /* ---- 字幕 と 切りかえボタン ---- */
+  function showSub(t, len){ if (!sub){ sub = document.createElement('div'); sub.id = 'voxSub'; sub.style.cssText = 'position:fixed;left:50%;bottom:104px;transform:translateX(-50%);font:800 20px "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif;color:#fff;background:rgba(0,0,0,.5);padding:4px 14px;border-radius:10px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;max-width:92vw;z-index:40;text-shadow:0 1px 4px #000'; document.body.appendChild(sub); } sub.textContent = t; sub.style.opacity = 1; subT = performance.now() + Math.max(1500, 900 + len * 170); }
+  function drawBtn(){ if (!btn) return; btn.textContent = '声：' + (isOn() ? 'あり' : 'なし'); }
+  function makeBtn(){ if (btn || document.getElementById('pickVoice')) return; btn = document.createElement('button'); btn.id = 'voxBtn'; btn.type = 'button'; btn.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:60;font:800 14px "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif;padding:6px 12px;border-radius:9px;border:2px solid #556;background:rgba(20,24,36,.9);color:#fff;cursor:pointer;display:none'; btn.title = '人の声を 出す／出さない'; btn.onclick = function(){ var v = isOn(); try { localStorage.setItem('vox_on', v ? '0' : '1'); } catch (e){} if (v) stop(); drawBtn(); }; document.body.appendChild(btn); drawBtn(); }
+  function stop(){ try { if (SS) SS.cancel(); } catch (e){} subT = 0; if (sub) sub.style.opacity = 0; }
+  /* ---- しゃべる ---- */
+  function say(text, o){ o = o || {}; if (!text || !isOn() || document.hidden) return false; var fem = o.fem; if (fem == null && o.who) fem = femOf(o.who); if (fem == null) return false;
+    var now = performance.now(), pr = o.pr || 0; heard[text] = now; if (now - last < (pr >= 2 ? 450 : pr ? 1100 : 1900)) return false; if (SS && (SS.pending || (SS.speaking && pr < 2))) return false;
+    var vol = o.vol == null ? (o.who ? volAt(o.who, o.far || 30) : 1) : o.vol; if (vol <= 0) return false; if (o.who){ if (now - (o.who.__voxT || -1e9) < 3500) return false; try { o.who.__voxT = now; } catch (e){} }
+    last = now; if (o.sub !== false) showSub((o.label || '') + '「' + text + '」', text.length);
+    if (SS){ if (!ja.length) load(); if (ja.length){ try { var seed = Math.abs((o.seed != null ? o.seed : o.who ? noOf(o.who, 0) : cnt++) | 0), k = ((seed * 37) % 11) / 10, u = new SpeechSynthesisUtterance(String(text).replace(/…/g, '、').replace(/♠/g, 'スペード').replace(/♥/g, 'ハート').replace(/♦/g, 'ダイヤ').replace(/♣/g, 'クラブ').replace(/[^ -~　-ヿ一-鿿＀-￯]/g, '')); u.lang = 'ja-JP';
+      var pool = fem ? vf : vm; if (pool.length){ u.voice = pool[seed % pool.length]; u.pitch = fem ? .95 + k * .45 : .7 + k * .55; } else { u.voice = ja[seed % ja.length]; var other = (fem ? vm : vf).indexOf(u.voice) >= 0; u.pitch = fem ? (other ? 1.45 : 1.15) + k * .4 : (other ? .35 : .6) + k * .35; }
+      if (o.pitch) u.pitch = clamp(u.pitch * o.pitch, .1, 2); u.rate = (o.rate || 1.04) + ((seed * 13) % 7) * .03; u.volume = clamp(vol, .12, 1); keep = u; SS.speak(u); } catch (e){} } }
+    return true; }
+  /* ---- 参加者の声 (セリフの表。m = 男の人、f = 女の人) ---- */
+  var LN = {
+    start: { m: ['何が始まるんだ', 'いやな予感がする', 'やるしかないか', '生きて帰るぞ', '負けないぞ'], f: ['何が始まるの', 'いやな予感がする', 'やるしかないわね', 'ぜったい、生きて帰る', '負けないから'] },
+    hit: { m: ['うわっ！', 'ぐあっ！', 'うっ！', 'しまった！'], f: ['きゃあっ！', 'いやっ！', 'あっ！', 'うそっ！'] },
+    hit0: { m: ['あっ！', 'しまった！', 'やられた！'], f: ['あっ！', 'しまった！', 'やられた！'] },
+    shock: { m: ['ヤバいぞ！', 'うそだろ…', 'やられたのか…', '次は、おれか…', 'にげろ！'], f: ['ヤバいよ！', 'うそでしょ…', 'やられちゃった…', '次は、わたし…？', 'にげて！'] },
+    nervous: { m: ['ヤバいぞ', 'まだ終わらないのか', '落ち着け、落ち着け', 'こわくなんか、ないぞ', 'あと少しだ'], f: ['ヤバいよ', 'まだ終わらないの', '落ち着いて、落ち着いて', 'こわい…', 'あと少しよ'] } };
+  function line(kind, who){ var f = femOf(who); if (f == null) return false; var L = LN[kind][f ? 'f' : 'm'], n = noOf(who, 0); return L[(n * 7 + (who.__voxN = (who.__voxN || 0) + 1) * 3 + cnt++) % L.length]; }
+  function react(kind, who, o){ var t = line(kind, who); if (!t) return false; o = o || {}; o.who = who; var n = noOf(who, 0); if (o.label == null && (typeof who.no === 'number' || typeof who.num === 'number')) o.label = n + '番の人'; return say(t, o); }
+  var pkeys = null, pkAt = 0;
+  function people(g){ var out = [], pl = null, nowP = performance.now(); try { pl = g.player; } catch (e){}
+    if (!pkeys || nowP > pkAt){ pkAt = nowP + 4000; pkeys = []; var ks = ['people', 'npcs', 'seats', 'all']; try { ks = ks.concat(Object.keys(g)); } catch (e){} for (var q = 0; q < ks.length; q++){ var kk = ks[q]; if (pkeys.indexOf(kk) >= 0) continue; var arr; try { arr = g[kk]; } catch (e){ continue; } if (Array.isArray(arr) && arr.length && arr[0] && typeof arr[0] === 'object' && (q < 4 || typeof arr[0].alive === 'boolean' || typeof arr[0].dead === 'boolean')) pkeys.push(kk); } }
+    pkeys.forEach(function(k){ var a; try { a = g[k]; } catch (e){} if (Array.isArray(a)) for (var i = 0; i < a.length; i++){ var o = a[i]; if (o && typeof o === 'object' && o !== pl && o.isPlayer !== true && out.indexOf(o) < 0) out.push(o); } }); return out; }
+  function shown(o){ var m = modelOf(o); try { return !m || m.group.visible !== false; } catch (e){ return true; } }
+  function nearest(L, p, rad, not){ var b = null, bd = rad; for (var i = 0; i < L.length; i++){ var o = L[i]; if (o === not || o.alive === false || o.dead === true || femOf(o) == null || !shown(o)) continue; var q = posOf(o); if (!q) continue; var d = p ? Math.hypot(q.x - p.x, q.z - p.z) : 0; if (d < bd){ bd = d; b = o; } } return b; }
+  var seenA = new WeakSet(), seenD = new WeakSet(), lastSt = null, deaths = 0, startAt = 0, ambAt = 0, lastHit = -1e9;
+  setInterval(function(){ var now = performance.now(); if (subT && now > subT){ subT = 0; if (sub) sub.style.opacity = 0; }
+    var g = G(); if (!g) return; var st; try { st = g.state; } catch (e){ return; }
+    makeBtn(); if (btn) btn.style.display = st === 'play' ? 'none' : 'block';
+    if (st !== lastSt){ if (st === 'play' && lastSt !== 'play'){ deaths = 0; startAt = now + 2600 + Math.random() * 1500; ambAt = now + 16000; } if (st !== 'play' && lastSt === 'play' && st === 'title') stop(); lastSt = st; }
+    if (st !== 'play' || g.VO) return;   /* VO = そのゲームが 自分の声の仕組みを持っている (27人の三番勝負)。参加者の声は そっちに まかせる */
+    var gore = 1; try { if (g.settings && typeof g.settings.gore === 'number') gore = g.settings.gore; } catch (e){}
+    var L = people(g), e = ear();
+    for (var i = 0; i < L.length; i++){ var o = L[i], dead = o.alive === false || o.dead === true; if (!dead){ if (o.alive === true || o.dead === false) seenA.add(o); continue; } if (seenD.has(o)) continue; seenD.add(o); if (!seenA.has(o) || femOf(o) == null) continue; deaths++;
+      (function(o){ var p = posOf(o), hitOk = now - lastHit > 1300; if (hitOk && react(gore ? 'hit' : 'hit0', o, { pr: 2 })) lastHit = now; if (!hitOk || Math.random() < .5) setTimeout(function(){ var b = nearest(L, p, 10, o); if (b) react('shock', b, { pr: 1 }); }, 700); })(o); }
+    if (startAt && now > startAt){ startAt = 0; var s = nearest(L, e, 26, null); if (s) react('start', s, {}); }
+    if (deaths > 0 && now > ambAt){ ambAt = now + 14000 + Math.random() * 10000; var a = nearest(L, e, 14, null); if (a && Math.random() < .75) react('nervous', a, { vol: .6 }); }
+  }, 250);
+  /* ---- 画面に出た セリフを読む ---- */
+  var ROLE = /(ゲームマスター|試験官|監督|店長|係員|店員|VIP|司会|？？？|[0-9０-９]+番の人)「([^「」]{2,70})」/, dirty = [], timer = 0;
+  function readEl(el){ if (!el || el.nodeType !== 1 || !el.isConnected) return; if (el.id === 'voxSub' || el.id === 'vsub' || el.closest('.screen,button,a,kbd,#voxSub,#vsub,[data-novox]')) return; if (el.children.length > 3) return; var t = el.textContent || ''; if (t.length > 170 || t.indexOf('「') < 0) return;
+    var m = ROLE.exec(t), role = m ? m[1] : '', q = m ? m[2] : ''; if (!m && el.id === 'msg'){ var m2 = /^\s*「([^「」]{2,70})」\s*$/.exec(t); if (m2){ q = m2[1]; role = ''; } } if (!q) return;
+    var now = performance.now(); if (heard[q] && now - heard[q] < 9000) return; heard[q] = now; speakRole(role, q, 0); }
+  function speakRole(role, q, tries){ var o = { pr: 2, sub: false, seed: 3 }, mm = /^([0-9０-９]+)番の人$/.exec(role);
+    if (mm){ var n = parseInt(mm[1].replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 65248); }), 10), g = G(), who = null; if (g){ var L = people(g); for (var i = 0; i < L.length; i++) if (noOf(L[i], i) === n && femOf(L[i]) != null){ who = L[i]; break; } } if (!who) return; o.who = who; o.seed = n; who.__voxT = -1e9; }
+    else { var R = window.__VOX_ROLE || {}, f = R[role || 'ゲームマスター']; o.fem = f === 'f'; o.seed = role ? role.length * 5 + role.charCodeAt(0) : 3; o.pitch = .92; o.rate = 1; }
+    if (!say(q, o) && tries < 4 && isOn()) setTimeout(function(){ speakRole(role, q, tries + 1); }, 700); }
+  try { new MutationObserver(function(recs){ for (var i = 0; i < recs.length; i++){ var t = recs[i].target; if (t && t.nodeType === 3) t = t.parentNode; if (t && dirty.indexOf(t) < 0) dirty.push(t); var ad = recs[i].addedNodes; for (var j = 0; ad && j < ad.length; j++) if (ad[j].nodeType === 1 && dirty.indexOf(ad[j]) < 0) dirty.push(ad[j]); } if (dirty.length > 60) dirty.length = 60; if (!timer) timer = setTimeout(function(){ timer = 0; var d = dirty; dirty = []; if (!isOn()) return; for (var i = 0; i < d.length; i++) readEl(d[i]); }, 150); }).observe(document.body, { childList: true, subtree: true, characterData: true }); } catch (e){}
+  window.__VOX = { say: say, react: react, femOf: femOf, stop: stop, isOn: isOn, lines: LN, voices: function(){ return { ja: ja.map(function(v){ return v.name; }), m: vm.map(function(v){ return v.name; }), f: vf.map(function(v){ return v.name; }) }; } };
+})();
+</script>
+<!-- /voice -->
+</body>
+</html>

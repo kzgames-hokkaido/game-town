@@ -3261,7 +3261,7 @@ const INV = (() => {
   const hot = document.createElement('div'); hot.id = 'hotbar'; document.body.appendChild(hot);
   const $i = id => document.getElementById(id);
   /* アイテムの絵 (名前から) */
-  const ICON = [[/ラーメン|うどん/, '🍜'], [/カレー/, '🍛'], [/すし|まぐろ|サーモン|いくら|おさしみ/, '🍣'], [/ハンバーガー|バーガー/, '🍔'], [/ポテトチップス/, '🥔'], [/ポテト/, '🍟'], [/たこ焼き/, '🐙'], [/クレープ/, '🥞'], [/アイス/, '🍦'],
+  const ICON = [[/たい焼き/, '🐟'], [/焼き鳥/, '🍢'], [/焼きそば/, '🍝'], [/りんごあめ/, '🍎'], [/わたあめ/, '🍭'], [/かき氷/, '🍧'], [/ラムネ|キャラメル/, '🍬'], [/ビスケット/, '🍪'], [/だるま/, '🔴'], [/こけし/, '🎎'], [/黄金の招き猫/, '😺'], [/招き猫/, '🐱'], [/置き時計/, '🕰️'], [/の壺/, '🏺'], [/水晶玉/, '🔮'], [/黄金の茶わん/, '🏆'], [/の指輪/, '💍'], /* みらい横丁 2026-12-17 */ [/ラーメン|うどん/, '🍜'], [/カレー/, '🍛'], [/すし|まぐろ|サーモン|いくら|おさしみ/, '🍣'], [/ハンバーガー|バーガー/, '🍔'], [/ポテトチップス/, '🥔'], [/ポテト/, '🍟'], [/たこ焼き/, '🐙'], [/クレープ/, '🥞'], [/アイス/, '🍦'],
     [/ピザ/, '🍕'], [/オムライス|たまご/, '🍳'], [/からあげ|とり肉/, '🍗'], [/ドーナツ/, '🍩'], [/パン|クロワッサン/, '🍞'], [/おにぎり|お米|弁当/, '🍙'], [/キャベツ|やさい/, '🥬'], [/トマト/, '🍅'], [/りんご/, '🍎'], [/バナナ/, '🍌'],
     [/ぶた肉|肉/, '🥩'], [/チョコ/, '🍫'], [/グミ|おかし/, '🍬'], [/クッキー/, '🍪'], [/コロッケ|春巻き|ぎょうざ/, '🥟'], [/サラダ/, '🥗'], [/牛乳|ヨーグルト/, '🥛'], [/チーズ/, '🧀'], [/お茶|紅茶|麦茶|緑茶|ほうじ茶/, '🍵'],
     [/ジュース|ドリンク/, '🧃'], [/しょうゆ|マヨネーズ|ルー/, '🧂'], [/ひまわり/, '🌻'], [/バラ|花たば/, '🌹'], [/サボテン/, '🌵'], [/Tシャツ|トレーナー|ブラウス|ワイシャツ|カーディガン/, '👕'], [/パーカー|コート|ジャケット/, '🧥'],
@@ -4218,7 +4218,7 @@ function makePerson(o){
   }
   g.scale.setScalar(o.scale || 1);
   scene.add(g);
-  return { group: g, legL, legR, armL, armR, mats, scale: o.scale || 1, light, eyes, xEyes, hat, hatBase };
+  return { group: g, legL, legR, armL, armR, mats, scale: o.scale || 1, light, eyes, xEyes, hat, hatBase, look: L };
 }
 // 頭の上の名前 (近くにいるときだけ表示。壁のむこうは見えない)
 /* 名前を出さない (2026-10-07 弟君の指示): NPC の名札は出さず、文字の中の名前は「○番の人」に置きかえる */
@@ -4772,7 +4772,7 @@ loop();
     { id: '10', name: 'やらかしくん', how: 'L字マンション鬼ごっこで、3回エレベーターを落とす' },
     { id: '11', name: '連帯責任', how: 'L字マンション鬼ごっこで、自分でグループを作り、仲間が1人以上欠けた状態で死亡する' }
   ];
-  var GAMES = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'hunter', 'kankeri', 'drone', 'quiz', 'snow', 'survey', 'tower', 'footprint', 'shopping', 'balance', 'disaster', 'labyrinth', 'survival', 'royale', 'rope', 'hotel', 'steel', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio', 'park'];
+  var GAMES = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'hunter', 'kankeri', 'drone', 'quiz', 'snow', 'survey', 'tower', 'footprint', 'shopping', 'balance', 'disaster', 'labyrinth', 'survival', 'royale', 'rope', 'hotel', 'steel', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio', 'park', 'wash'];
   function fresh(){ return { unlocked: {}, clears: {}, stats: {} }; }
   function load(){ try { var d = JSON.parse(localStorage.getItem(KEY)); if (d && d.unlocked) return d; } catch (e){} return fresh(); }
   function save(){ try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e){} }

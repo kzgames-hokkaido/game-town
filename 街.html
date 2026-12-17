@@ -108,7 +108,7 @@ a.sub{text-align:center;text-decoration:none}
     <li><b>Y地点の「最新コーナー」</b>に入ると、新しいゲームや変わったところ、ゲームができた順番がわかる</li>
     <li>ゲームのタイトル画面の「街へもどる」で、この街に帰ってこられる（さっきの会場の前にもどる）</li>
   </ul>
-  <p class="keys"><b>A</b> 熱湯スタジアム脱出　<b>B</b> L字マンション鬼ごっこ　<b>C</b> 首輪マーク当てゲーム　<b>D</b> 地下ブラックジャック　<b>E</b> トンネル逃亡ゲーム　<b>F</b> ぶら下がり耐久　<b>G</b> おみくじデスゲーム　<b>H</b> 巨大草園かくれんぼ　<b>I</b> 猛獣ハンター　<b>J</b> 缶蹴り　<b>K</b> ドローンレーザー　<b>L</b> 二択問題　<b>M</b> 雪合戦（魔女狩り）　<b>N</b> アンケート　<b>O</b> 東京ビンゴタワー　<b>P</b> 足跡かくれんぼ　<b>Q</b> 買い物競争　<b>R</b> てんびん　<b>S</b> 自然災害　<b>T</b> ラビリンス　<b>U</b> バトルロワイアル　<b>V</b> ロープ　<b>W</b> ビル　<b>X</b> 鉄骨渡り　<b>Y</b> 最新コーナー　<b>Z</b> 何でも豆知識屋　<b>AA</b> 実験ゲーム　<b>AB</b> ミニゲームホール　<b>AC</b> 空中ケンパ　<b>AD</b> みらいモール　<b>AE</b> 豪華客船　<b>AF</b> 人生のレール　<b>AG</b> 多数派ゲーム　<b>AH</b> 裏カジノ　<b>AI</b> ドリル戦車　<b>AJ</b> 四つの試練　<b>AK</b> 回転寿司サバイバル　<b>AL</b> 上陸作戦　<b>AM</b> 緑のタイル　<b>AN</b> 映画館　<b>AO</b> 27人の三番勝負　<b>AP</b> どつかの遊園地（街の南に1列広がった）</p>
+  <p class="keys"><b>A</b> 熱湯スタジアム脱出　<b>B</b> L字マンション鬼ごっこ　<b>C</b> 首輪マーク当てゲーム　<b>D</b> 地下ブラックジャック　<b>E</b> トンネル逃亡ゲーム　<b>F</b> ぶら下がり耐久　<b>G</b> おみくじデスゲーム　<b>H</b> 巨大草園かくれんぼ　<b>I</b> 猛獣ハンター　<b>J</b> 缶蹴り　<b>K</b> ドローンレーザー　<b>L</b> 二択問題　<b>M</b> 雪合戦（魔女狩り）　<b>N</b> アンケート　<b>O</b> 東京ビンゴタワー　<b>P</b> 足跡かくれんぼ　<b>Q</b> 買い物競争　<b>R</b> てんびん　<b>S</b> 自然災害　<b>T</b> ラビリンス　<b>U</b> バトルロワイアル　<b>V</b> ロープ　<b>W</b> ビル　<b>X</b> 鉄骨渡り　<b>Y</b> 最新コーナー　<b>Z</b> 何でも豆知識屋　<b>AA</b> 実験ゲーム　<b>AB</b> ミニゲームホール　<b>AC</b> 空中ケンパ　<b>AD</b> みらいモール　<b>AE</b> 豪華客船　<b>AF</b> 人生のレール　<b>AG</b> 多数派ゲーム　<b>AH</b> 裏カジノ　<b>AI</b> ドリル戦車　<b>AJ</b> 四つの試練　<b>AK</b> 回転寿司サバイバル　<b>AL</b> 上陸作戦　<b>AM</b> 緑のタイル　<b>AN</b> 映画館　<b>AO</b> 27人の三番勝負　<b>AP</b> どつかの遊園地　<b>AQ</b> 巨大洗濯機（街の南に1列広がった。AQ は 映画館の東どなり）　<b>AR</b> みらい金道（お金を借りられる会社。みらいモールの東どなり）　<b>AS</b> みらい横丁（定食屋・射的・屋台・骨董品）</p>
   <div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>：移動　マウス：見回す（動かないときはドラッグ）　<kbd>シフト</kbd>：走る　<kbd>E</kbd>：スマホで参加　<kbd>M</kbd>：ワープ（会場の前へ）　<kbd>エスケープ</kbd>／<kbd>P</kbd>：一時停止</div>
   <button class="big" id="startBtn">街を歩く</button>
   <a class="sub" href="サバイバル.html">サバイバルを始める（この街で鬼から逃げる）</a>
@@ -140,6 +140,43 @@ a.sub{text-align:center;text-decoration:none}
 <div id="err">ゲームの部品を読みこめませんでした。インターネットにつないでから、もう一度ひらいてください。</div>
 <script>setTimeout(function(){if(!window.__ready)document.getElementById('err').style.display='block';},8000);</script>
 
+<!-- ===== みらい金道の 返す日を見張る部品 (kindo_due_snip.html) ===== -->
+<script>
+/* 2026-12-17 弟君「日数以内に借りた額と同じ額を返せないと その借金返済まで地下労働行き」。街・みらい金道・鉄骨渡り第一ゾーン (地下労働) の3つに 同じ物を入れる (KINDO_PAGE だけ ちがう)。
+   返す日を過ぎた借金 (w.loans) は おさいふから消して、localStorage の kindo_ug = { left, add, paid } へ移す (全部 イソ。10イソ = 1円)。
+     left = 返し終わるまでの のこり / add = まだ地下の借金 (S.debt) に 足していない分 / paid = 地下の外で 所持金で返した分 (次に地下へ入った時に S.debt から引く)
+   left が 0 になるまで 街と みらい金道には 入れない。地下では S.debt がへった分だけ left もへる (sync)。 */
+(function(){
+  var KEY = 'kindo_ug', PAGE = 'town', box = null, going = false, last = null;
+  function raw(){ try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e){ return null; } }
+  function put(k){ try { if (!k || (k.left <= 0 && !k.paid)) localStorage.removeItem(KEY); else localStorage.setItem(KEY, JSON.stringify(k)); } catch (e){} }
+  function lock(){ var k = raw(); return k && k.left > 0 ? k : null; }
+  function day0(){ var d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function loans(){ return (window.WALLET && WALLET.get().loans) || []; }
+  function check(){ var t = day0(), late = loans().filter(function(l){ return l.due < t; }); if (!late.length) return; var w = WALLET.get(), yen = 0; late.forEach(function(l){ yen += l.left; }); w.loans = w.loans.filter(function(l){ return l.due >= t; }); WALLET.save(w);
+    var k = raw() || { left: 0, add: 0, paid: 0 }; k.left += yen * 10; k.add = (k.add || 0) + yen * 10; put(k); }
+  var E = window.KINDO = { raw: raw, lock: lock, check: check,
+    /* 街の左上の 所持金の下に出す字 */
+    hud: function(){ var L = loans(); if (!L.length) return ''; var s = 0, n = L[0]; L.forEach(function(l){ s += l.left; if (l.due < n.due) n = l; }); var d = Math.round((n.due - day0()) / 864e5), e = new Date(n.due); return '<div style="color:#ffb0a0;font-size:13px;line-height:1.5">借金 ' + s.toLocaleString() + '円<br>返す日 ' + (e.getMonth() + 1) + '月' + e.getDate() + '日<br>' + (d > 0 ? 'あと' + d + '日' : '今日まで') + '</div>'; },
+    /* 地下に入る時: 記録 S に 借金を足す。had = 前からの地下の記録があったか。足したら true */
+    enter: function(S, had){ check(); var k = raw(); last = null; if (!k) return false; var add = k.add || 0; if (!had && add){ S.debt = 0; S.debtNew = 0; } S.debt = Math.max(0, (S.debt || 0) - (k.paid || 0)) + add; k.paid = 0; k.add = 0; if (S.debt < k.left) S.debt = k.left; put(k); last = S.debt; return add > 0; },
+    /* 地下の借金がへった分を 引く。返し終わった時に true */
+    sync: function(S){ if (last === null){ last = S.debt || 0; return false; } var p = last - (S.debt || 0); last = S.debt || 0; if (p <= 0) return false; var k = lock(); if (!k) return false; k.left -= p; if (k.left < 0) k.left = 0; put(k); return k.left <= 0; },
+    /* 所持金で返す (地下の外で) */
+    payYen: function(){ var k = lock(); if (!k) return 0; var w = WALLET.get(), n = Math.min(Math.floor(w.yen / 10) * 10, k.left / 10); n = Math.floor(n); if (n <= 0) return 0; w.yen -= n; w.log.unshift({ t: Date.now(), n: -n, why: 'みらい金道に返した（期限切れ）' }); w.log = w.log.slice(0, 60); WALLET.save(w); k.left -= n * 10; var a = Math.min(k.add || 0, n * 10); k.add = (k.add || 0) - a; k.paid = (k.paid || 0) + (n * 10 - a); put(k); return n; } };
+  function cover(html){ if (!box){ box = document.createElement('div'); box.id = 'kindoLate'; box.className = 'screen on'; box.style.cssText = 'position:fixed;inset:0;z-index:9600;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-family:"BIZ UDPGothic","Hiragino Sans",sans-serif;padding:20px'; document.body.appendChild(box); } box.innerHTML = '<div style="max-width:680px;line-height:1.9;font-size:18px">' + html + '</div>'; if (document.pointerLockElement) document.exitPointerLock(); }
+  function uncover(){ if (box){ box.remove(); box = null; } }
+  function amt(k){ return '<b style="color:#ffd23a;font-size:26px">' + k.left.toLocaleString() + 'イソ</b>（' + Math.ceil(k.left / 10).toLocaleString() + '円）'; }
+  var H = '<h2 style="font-size:32px;margin:0 0 12px;color:#ff8a7a">みらい金道の返す日を過ぎた…</h2>';
+  function ugCover(){ var k = lock(); if (!k) return; var y = WALLET.get().yen, can = y >= 10; cover(H + '<p>のこりの借金 ' + amt(k) + '<br>返し終わるまで、地下で働く。街へは、もどれない。</p><p><button class="big" id="klGo">地下で働く</button></p><p><button class="sub" id="klPay"' + (can ? '' : ' disabled style="opacity:.4"') + '>所持金で返す（持っているお金 ' + y.toLocaleString() + '円）</button></p>');
+    document.getElementById('klGo').onclick = function(){ uncover(); document.getElementById('ugBtn').click(); };
+    document.getElementById('klPay').onclick = function(){ var n = E.payYen(); if (lock()) ugCover(); else { cover('<h2 style="font-size:32px;color:#8affb0">借金を返し終わった！</h2><p>' + n.toLocaleString() + '円を返した。地上へもどれる。</p><p><a class="big" style="color:#ffd23a;font-size:22px" href="街.html">街へもどる</a></p>'); going = true; } }; }
+  function tick(){ if (going || !window.WALLET || !document.body) return; check(); var k = lock();
+    if (PAGE === 'ug'){ if (k && !(window.__UG && window.__UG.on)){ if (!box && window.__UG && document.getElementById('title').classList.contains('on')) ugCover(); } else if (box) uncover(); return; }
+    if (k){ going = true; cover(H + '<p>みらい金道の人が、あなたをむかえに来た。<br>のこりの借金 ' + amt(k) + '<br>返し終わるまで、<b>地下労働</b>だ。</p>'); setTimeout(function(){ location.href = '鉄骨渡り第一ゾーン.html'; }, 4500); } }
+  setInterval(tick, 1000); addEventListener('load', tick); setTimeout(tick, 300);
+})();
+</script>
 <script type="module">
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -325,6 +362,9 @@ const VENUES = [
   { id: 'cinema',   L: 'AN', name: '映画館',                file: '映画館.html',             bi: 5, bj: 6, kind: 'cinema', verb: '入る', sub: '映画 7本・無料' },
   { id: 'trio',     L: 'AO', name: '27人の三番勝負',        file: '27人の三番勝負.html',     bi: 1, bj: 6, kind: 'trio', sub: '地下の兵士・手榴弾・顔見ゲーム' },
   { id: 'park',     L: 'AP', name: 'どつかの遊園地',        file: 'どつかの遊園地.html',     bi: 0, bj: 6, kind: 'park', sub: '6つのアトラクションを乗り切れ' },
+  { id: 'wash',     L: 'AQ', name: '巨大洗濯機',            file: '巨大洗濯機.html',         bi: 5.5, bj: 6, kind: 'wash', sub: 'ドラム式洗濯機から脱出しろ' },
+  { id: 'kindo',    L: 'AR', name: 'みらい金道',            file: 'みらい金道.html',         bi: 2.5, bj: 5, kind: 'kindo', verb: '入る', sub: 'お金を借りられる会社' },
+  { id: 'yoko',     L: 'AS', name: 'みらい横丁',            file: 'みらい横丁.html',         bi: 3.5, bj: 5, kind: 'yoko', verb: '入る', sub: '定食屋・射的・屋台・骨董品' },
 ];
 for (const v of VENUES){ v.bi = v.bi * 2 + 1; v.bj = v.bj * 2 + 1; }   /* hub_tokyo: 会場は1つおきの区画へ (あいだはビル街) */
 const VMATS = (() => {
@@ -660,6 +700,32 @@ function buildVenue(V, x0, z0){
       for (const [a, b] of [[-8, 16], [6, 14], [-4, 24], [2, 27]]) wall('vGray2', cx + a - 1.6, 0, f + b - .45, cx + a + 1.6, 1.5, f + b + .45);
       signMesh(signCanvas([['27人の', 60, '#ffffff'], ['三番勝負', 100, '#4fd8c4']], 512, 210, '#0e2a2a'), 9, 3.7, cx, 5.6, f + 7.9);
     } break;
+    case 'wash': { // コインランドリー: 白いかべに 水色の帯、ガラスの入口、大きな丸いとびらの洗濯機がならぶ
+      addBox('vAsph', x0 + .5, .02, z0 + .5, x0 + 39.5, .05, f + 10);
+      wall('vWhite', x0 + 4, 0, f + 10, x0 + 36, 7, z0 + 38); addBox('vBlue', x0 + 3.8, 5.2, f + 9.8, x0 + 36.2, 5.9, f + 10.05); addBox('vGray', x0 + 3.6, 7, f + 9.6, x0 + 36.4, 7.5, z0 + 38.4);
+      addBox('vGlassB', cx - 3, .1, f + 9.9, cx + 3, 3.2, f + 10);
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++){ const wx = cx + s * (6.5 + i * 4.2); wall('vWhite', wx - 1.6, 0, f + 6.6, wx + 1.6, 3.6, f + 9.4); addBox('vGray', wx - 1.3, 2.9, f + 6.5, wx + 1.3, 3.4, f + 6.62); { const g = new THREE.CylinderGeometry(1.05, 1.05, .14, 28); g.rotateX(Math.PI / 2); g.translate(wx, 1.55, f + 6.56); vgeo('vDark', g); } { const g = new THREE.TorusGeometry(1.08, .12, 8, 28); g.translate(wx, 1.55, f + 6.5); vgeo('vMetal', g); } }
+      signMesh(signCanvas([['巨大洗濯機', 96, '#ffffff'], ['コインランドリー', 44, '#bfeaff']], 512, 190, '#1e6aa8'), 13, 4.6, cx, 10, f + 9.6);
+    } break;
+    case 'kindo': { // みらい金道: 紺色の 7階建ての会社。1階はガラス張りで明るい。金色の帯と 大きな看板
+      addBox('vAsph', x0 + .5, .02, z0 + .5, x0 + 39.5, .05, f + 8);
+      wall('vBlue', x0 + 6, 0, f + 8, x0 + 34, 27, z0 + 37); addBox('vWhite', x0 + 5.8, 4.6, f + 7.8, x0 + 34.2, 5.4, f + 8.02); addBox('vGray', x0 + 5.6, 27, f + 7.6, x0 + 34.4, 27.8, z0 + 37.4);
+      for (let y = 0; y < 6; y++) for (let k = 0; k < 7; k++){ const wx = x0 + 8.2 + k * 3.94; addBox((k * 3 + y * 5) % 4 ? 'vGlassB' : 'vWinLit', wx - 1.4, 6.6 + y * 3.4, f + 7.93, wx + 1.4, 8.7 + y * 3.4, f + 8); }
+      addBox('vWinLit', x0 + 7, .3, f + 7.9, cx - 2.3, 4.2, f + 8); addBox('vWinLit', cx + 2.3, .3, f + 7.9, x0 + 33, 4.2, f + 8); addBox('vGlassB', cx - 2, .1, f + 7.86, cx + 2, 3.8, f + 8); for (let k = 0; k <= 6; k++){ const wx = x0 + 7 + k * 4.333; addBox('vDark', wx - .08, 0, f + 7.8, wx + .08, 4.4, f + 8); }
+      addBox('vGray', cx - 3.4, 4.0, f + 5.6, cx + 3.4, 4.3, f + 8); for (const s of [-3.1, 3.1]) vcyl('vMetal', cx + s, 0, f + 5.9, .1, 4, 8);
+      for (const s of [-1, 1]){ wall('vGray', cx + s * 8 - 1.6, 0, f + 5.2, cx + s * 8 + 1.6, .7, f + 6.4); addBox('tkHedge', cx + s * 8 - 1.45, .7, f + 5.35, cx + s * 8 + 1.45, 1.5, f + 6.25); }
+      signMesh(signCanvas([['みらい金道', 104, '#ffd860'], ['お金を貸す会社', 42, '#ffffff']], 512, 190, '#14214d'), 14, 5.2, cx, 30.6, f + 7.7);
+      signMesh(signCanvas([['みらい金道', 80, '#ffd860']], 512, 110, '#14214d'), 6, 1.2, cx, 4.95, f + 5.5);
+    } break;
+    case 'yoko': { // みらい横丁: 2階だての木の家が ならぶ路地の入口。赤い門と ちょうちん
+      addBox('vAsph', x0 + .5, .02, z0 + .5, x0 + 39.5, .05, z0 + 39.5);
+      for (const s of [-1, 1]){ const a = s < 0 ? x0 + 4 : cx + 3.4, b = s < 0 ? cx - 3.4 : x0 + 36; for (let k = 0; k < 4; k++){ const za = f + 6 + k * 7, zb = za + 6.8; wall(k % 2 ? 'tkWoodD' : 'vBldC', a, 0, za, b, 6.4, zb); addBox('tkRoofT', a - .5, 6.4, za - .4, b + .5, 6.8, zb + .2); addBox('tkRoofT', a + 1.4, 6.8, za + .6, b - 1.4, 7.6, zb - .8); const e = s < 0 ? b : a; addBox('vWinLit', e - .05, .6, za + 1, e + .05, 2.4, zb - 1); addBox('vWinLit', e - .05, 3.9, za + 1.4, e + .05, 5.4, zb - 1.4); addBox('tkRoofT', Math.min(e, e - s * .9), 3.0, za, Math.max(e, e - s * .9), 3.15, zb); }
+        for (const xx of [a + 2, (a + b) / 2, b - 2]){ addBox('vWinLit', xx - 1.1, .7, f + 5.93, xx + 1.1, 2.5, f + 6); addBox('vWinLit', xx - 1.0, 4.0, f + 5.93, xx + 1.0, 5.4, f + 6); for (let q = -1; q <= 1; q++) addBox('tkWoodD', xx + q * .72 - .04, .7, f + 5.88, xx + q * .72 + .04, 2.5, f + 5.95); } addBox('tkRoofT', a - .2, 3.0, f + 4.9, b + .2, 3.2, f + 6);
+        wall('vRed', cx + s * 3.0 - .22, 0, f + 4.2, cx + s * 3.0 + .22, 5.6, f + 4.64); for (let q = 0; q < 3; q++){ vball('vLantern', cx + s * (3.8 + q * 2.6), 2.5, f + 5.2, .34); } }
+      addBox('vRed', cx - 3.9, 5.6, f + 4.1, cx + 3.9, 6.1, f + 4.74); addBox('vDark', cx - 4.2, 6.1, f + 4.0, cx + 4.2, 6.35, f + 4.84); for (let q = -2; q <= 2; q++) vball('vLantern', cx + q * 1.15, 3.9 - (2 - Math.abs(q)) * .14, f + 4.4, .28); for (let q = 1; q < 5; q++) for (const g of [-1.6, 0, 1.6]) vball('vLantern', cx + g, 4.9, f + 5 + q * 6, .24);
+      addBox('vDark', cx - 3.4, 0, z0 + 35, cx + 3.4, 5, z0 + 35.4);
+      signMesh(signCanvas([['みらい横丁', 110, '#ffe08a']], 512, 130, '#7a1c10'), 5.6, 1.42, cx, 4.86, f + 4.12);
+    } break;
     case 'maze': { // 巨大な壁にかこまれた巨大迷路
       const X0 = x0 + 2, X1 = x0 + 38, Z0 = f + 2, Z1 = z0 + 39, H = 13;
       wall('vMaze', X0, 0, Z0, cx - 2.2, H, Z0 + 1); wall('vMaze', cx + 2.2, 0, Z0, X1, H, Z0 + 1); wall('vDark', cx - 2.2, 0, Z0 + .3, cx + 2.2, 9, Z0 + .7); addBox('vMaze', cx - 2.2, 9, Z0, cx + 2.2, H, Z0 + 1);
@@ -672,7 +738,7 @@ function buildVenue(V, x0, z0){
 // ---- 会場の見取り図・スマホ
 const HUB = { near: null, phone: null, gather: null, waiters: [], waitV: null };
 /* hub_night: 参加者が 2〜20人のゲーム (あなたをふくむ人数)。ここにスマホ 20台を置く。VB = Bパターンの参加者 (あなた以外) */
-const VN = { stadium: 17, mansion: 19, collar: 20, bj: 5, hang: 4, hide: 4, hunter: 16, kankeri: 17, quiz: 8, survey: 5, shopping: 15, balance: 5, labyrinth: 12, steel: 10 }, VB = { mansion: 10, stadium: 6 };   /* 別モードの参加者: L字マンションの Bパターン 10人、熱湯スタジアムの崩壊モード 6人 (7人のゲーム。弟君「倒壊モードもある」) */
+const VN = { stadium: 17, mansion: 19, collar: 20, bj: 5, hang: 4, hide: 4, hunter: 16, kankeri: 17, quiz: 8, survey: 5, shopping: 15, balance: 5, labyrinth: 12, steel: 10, wash: 10 }, VB = { mansion: 10, stadium: 6 };   /* 別モードの参加者: L字マンションの Bパターン 10人、熱湯スタジアムの崩壊モード 6人 (7人のゲーム。弟君「倒壊モードもある」) */
 function crowdPerson(x, z, k, bLook){ const m = makePerson(bLook ? { shirt: [0x2a4a8a, 0x8a7a3a, 0xc8b040, 0x3a3a40, 0x7a2a2a][k % 5], pants: 0x23262e, hair: [0x1a1210, 0xc8a050, 0x0f0f0f][k % 3], skin: 0xe8b894, scale: 1.04, look: {} } : { shirt: SHIRTS[(k * 7) % SHIRTS.length], pants: PANTS[(k * 3) % PANTS.length], hair: HAIRS[(k * 5) % HAIRS.length], skin: [0xf1c7a5, 0xe8b894, 0xd9a47f][k % 3], scale: 1 + ((k * 37) % 10) / 100, look: {} });
   const a = { pos: new THREE.Vector3(x, 0, z), heading: 0, speedNow: 0, phase: R(0, 6), m, isB: !!bLook }; animModel(a, 0); return a; }
 const HANDPHONE_B = new THREE.MeshStandardMaterial({ color: 0x15161a }), HANDPHONE_S = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -3202,7 +3268,7 @@ const INV = (() => {
   const hot = document.createElement('div'); hot.id = 'hotbar'; document.body.appendChild(hot);
   const $i = id => document.getElementById(id);
   /* アイテムの絵 (名前から) */
-  const ICON = [[/ラーメン|うどん/, '🍜'], [/カレー/, '🍛'], [/すし|まぐろ|サーモン|いくら|おさしみ/, '🍣'], [/ハンバーガー|バーガー/, '🍔'], [/ポテトチップス/, '🥔'], [/ポテト/, '🍟'], [/たこ焼き/, '🐙'], [/クレープ/, '🥞'], [/アイス/, '🍦'],
+  const ICON = [[/たい焼き/, '🐟'], [/焼き鳥/, '🍢'], [/焼きそば/, '🍝'], [/りんごあめ/, '🍎'], [/わたあめ/, '🍭'], [/かき氷/, '🍧'], [/ラムネ|キャラメル/, '🍬'], [/ビスケット/, '🍪'], [/だるま/, '🔴'], [/こけし/, '🎎'], [/黄金の招き猫/, '😺'], [/招き猫/, '🐱'], [/置き時計/, '🕰️'], [/の壺/, '🏺'], [/水晶玉/, '🔮'], [/黄金の茶わん/, '🏆'], [/の指輪/, '💍'], /* みらい横丁 2026-12-17 */ [/ラーメン|うどん/, '🍜'], [/カレー/, '🍛'], [/すし|まぐろ|サーモン|いくら|おさしみ/, '🍣'], [/ハンバーガー|バーガー/, '🍔'], [/ポテトチップス/, '🥔'], [/ポテト/, '🍟'], [/たこ焼き/, '🐙'], [/クレープ/, '🥞'], [/アイス/, '🍦'],
     [/ピザ/, '🍕'], [/オムライス|たまご/, '🍳'], [/からあげ|とり肉/, '🍗'], [/ドーナツ/, '🍩'], [/パン|クロワッサン/, '🍞'], [/おにぎり|お米|弁当/, '🍙'], [/キャベツ|やさい/, '🥬'], [/トマト/, '🍅'], [/りんご/, '🍎'], [/バナナ/, '🍌'],
     [/ぶた肉|肉/, '🥩'], [/チョコ/, '🍫'], [/グミ|おかし/, '🍬'], [/クッキー/, '🍪'], [/コロッケ|春巻き|ぎょうざ/, '🥟'], [/サラダ/, '🥗'], [/牛乳|ヨーグルト/, '🥛'], [/チーズ/, '🧀'], [/お茶|紅茶|麦茶|緑茶|ほうじ茶/, '🍵'],
     [/ジュース|ドリンク/, '🧃'], [/しょうゆ|マヨネーズ|ルー/, '🧂'], [/ひまわり/, '🌻'], [/バラ|花たば/, '🌹'], [/サボテン/, '🌵'], [/Tシャツ|トレーナー|ブラウス|ワイシャツ|カーディガン/, '👕'], [/パーカー|コート|ジャケット/, '🧥'],
@@ -3382,7 +3448,7 @@ function updateHub(dt){
   updateWaiters(); updateGather(dt); tokyoTick(dt);   /* hub_night / hub_tokyo */
   if (HUB.phone && !HUB.leaving && !HUB.gather){ $('prompt').style.display = 'block'; $('prompt').textContent = VN[HUB.phone.id] ? `E：スマホを持つ（「${HUB.phone.name}」の参加者が集まってくる）` : `E：スマホで「${HUB.phone.name}」に${HUB.phone.verb || '参加する'}`; if (keys.KeyE){ keys.KeyE = false; if (VN[HUB.phone.id]) startGather(HUB.phone); else enterVenue(HUB.phone); } }
   drawHubMap();
-  if (window.WALLET && (HUB.wT = (HUB.wT || 0) - dt) <= 0){ HUB.wT = 1; $('walletHud').textContent = '所持金 ' + WALLET.get().yen.toLocaleString() + '円'; }
+  if (window.WALLET && (HUB.wT = (HUB.wT || 0) - dt) <= 0){ HUB.wT = 1; $('walletHud').innerHTML = '所持金 ' + WALLET.get().yen.toLocaleString() + '円' + (window.KINDO ? KINDO.hud() : ''); }
 }
 
 // ---- 区画をつくる (6×6のブロック。1つのブロックに4つの区画)
@@ -4323,7 +4389,7 @@ loop();
     { id: '10', name: 'やらかしくん', how: 'L字マンション鬼ごっこで、3回エレベーターを落とす' },
     { id: '11', name: '連帯責任', how: 'L字マンション鬼ごっこで、自分でグループを作り、仲間が1人以上欠けた状態で死亡する' }
   ];
-  var GAMES = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'hunter', 'kankeri', 'drone', 'quiz', 'snow', 'survey', 'tower', 'footprint', 'shopping', 'balance', 'disaster', 'labyrinth', 'survival', 'royale', 'rope', 'hotel', 'steel', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio', 'park'];
+  var GAMES = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'hunter', 'kankeri', 'drone', 'quiz', 'snow', 'survey', 'tower', 'footprint', 'shopping', 'balance', 'disaster', 'labyrinth', 'survival', 'royale', 'rope', 'hotel', 'steel', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio', 'park', 'wash'];
   function fresh(){ return { unlocked: {}, clears: {}, stats: {} }; }
   function load(){ try { var d = JSON.parse(localStorage.getItem(KEY)); if (d && d.unlocked) return d; } catch (e){} return fresh(); }
   function save(){ try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e){} }

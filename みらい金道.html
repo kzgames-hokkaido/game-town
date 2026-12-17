@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<!-- ===== うしろでは静かに (全ページ共通。2026-12-01 弟君「なんかずっと音楽流れてんだけど」「知らねぇ奴の声も聞こえんだけど」) -->
+<script>
+/* エクスプローラーから ゲームを開くと、前のゲームのタブが うしろに残る。ゲームは うしろでも動きつづけるので、音楽や 読み上げの声が ずっと鳴っていた。
+   → このページが 見えなくなったら (ほかのタブを開いた・Chrome を小さくした・ほかのウィンドウの下になった)、音 (AudioContext) を止めて、声 (speechSynthesis) を出さない。
+     見えるようになったら 元にもどす。ゲームが自分で 音を止めている時 (ポーズ中) は、もどさない。ゲームの進み方は 変えない (音だけ) */
+(function(){ if (window.__QUIET) return; var list = [], hid = function(){ return document.hidden; }; window.__QUIET = { list: list };
+  function wrap(name){ var O = window[name]; if (!O || O.__quiet) return; var W = function(opt){ var c = opt === undefined ? new O() : new O(opt), rs = c.resume.bind(c), sp = c.suspend.bind(c); c.__gameOff = false;
+      c.resume = function(){ c.__gameOff = false; if (hid()) return Promise.resolve(); return rs(); };      /* うしろにいる間は 鳴らし始めない */
+      c.suspend = function(){ c.__gameOff = true; return sp(); };                                          /* ゲームが 自分で止めた (ポーズ) */
+      c.__rs = rs; c.__sp = sp; list.push(c); if (hid()){ try { sp(); } catch (e){} } return c; };
+    W.prototype = O.prototype; W.__quiet = true; try { Object.setPrototypeOf(W, O); } catch (e){} window[name] = W; }
+  var same = window.webkitAudioContext && window.webkitAudioContext === window.AudioContext; wrap('AudioContext'); if (same) window.webkitAudioContext = window.AudioContext; else wrap('webkitAudioContext');
+  var SS = window.speechSynthesis; if (SS && SS.speak){ var say = SS.speak.bind(SS); try { SS.speak = function(u){ if (hid()) return; say(u); }; } catch (e){} }   /* うしろにいる間は しゃべらない */
+  function apply(){ var h = hid(); for (var i = 0; i < list.length; i++){ var c = list[i]; try { if (c.state === 'closed') continue; if (h) c.__sp(); else if (!c.__gameOff) c.__rs(); } catch (e){} } if (h && SS){ try { SS.cancel(); } catch (e){} } }
+  document.addEventListener('visibilitychange', apply); addEventListener('pagehide', function(){ if (SS){ try { SS.cancel(); } catch (e){} } });
+})();
+</script>
+<!-- /quiet -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>みらい金道</title><!-- kindo_v2 -->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"BIZ UDPGothic","Yu Gothic UI","Hiragino Kaku Gothic ProN","Meiryo",sans-serif;user-select:none}
+#c{display:block;width:100vw;height:100vh}
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+#timer{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-size:34px;font-weight:700;text-shadow:0 2px 6px #000;letter-spacing:2px;white-space:nowrap}
+#obj{position:absolute;top:58px;left:50%;transform:translateX(-50%);font-size:17px;font-weight:700;color:#ffe9a8;text-shadow:0 2px 6px #000;white-space:nowrap}
+#alive{position:absolute;top:16px;right:18px;font-size:22px;font-weight:700;text-shadow:0 2px 6px #000;text-align:right}
+#mmwrap{position:absolute;top:12px;left:12px}
+#mm{display:block;border-radius:8px;border:2px solid rgba(255,255,255,.25)}
+#floor{position:absolute;top:6px;right:10px;font-size:24px;font-weight:800;text-shadow:0 1px 4px #000}
+#place{margin-top:6px;display:none;text-align:center;font-size:17px;font-weight:800;background:#1f3b63;border:2px solid #e8eef6;border-radius:6px;padding:3px 0;text-shadow:none}
+#stam{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);width:240px;height:12px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden}
+#stamfill{height:100%;width:100%;background:#7fd6ff}
+#cross{position:absolute;top:50%;left:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.7)}
+#acount{position:absolute;top:86px;left:50%;transform:translateX(-50%);font-size:26px;font-weight:800;color:#ffb347;text-shadow:0 0 8px #000;white-space:nowrap}
+#warn{position:absolute;top:max(22%,124px);left:50%;transform:translateX(-50%);font-size:30px;font-weight:800;color:#ff5a4a;text-shadow:0 0 10px #000;opacity:0;transition:opacity .2s;white-space:nowrap}
+#msg{position:absolute;top:36%;left:50%;transform:translateX(-50%);font-size:40px;font-weight:800;text-shadow:0 2px 10px #000;opacity:0;transition:opacity .4s;white-space:nowrap}
+#feed{position:absolute;right:18px;top:84px;text-align:right;font-size:18px}
+#feed div{background:rgba(0,0,0,.5);padding:4px 10px;border-radius:6px;margin-bottom:6px;transition:opacity 1s}
+#prompt{position:absolute;bottom:52px;left:50%;transform:translateX(-50%);font-size:20px;font-weight:700;background:rgba(0,0,0,.55);padding:6px 16px;border-radius:10px;display:none;white-space:nowrap}
+#inv{position:absolute;bottom:44px;left:18px;font-size:17px;font-weight:700;color:#ffe9a8;background:rgba(0,0,0,.5);padding:6px 12px;border-radius:10px;display:none;white-space:nowrap}
+#locker{position:fixed;inset:0;pointer-events:none;display:none;
+  background:linear-gradient(to bottom,#050506 0 28%,transparent 28% 66%,#050506 66%),
+             linear-gradient(to right,#050506 0 8%,transparent 8% 92%,#050506 92%),
+             repeating-linear-gradient(to bottom,rgba(5,5,6,.96) 0 14px,rgba(5,5,6,.12) 14px 30px)}
+#vign{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
+#red{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(160,0,0,.15) 30%,rgba(110,0,0,.9) 100%);opacity:0}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,6,12,.6);z-index:10;padding:16px}
+.screen.on{display:flex}
+.panel{max-width:660px;width:100%;background:rgba(18,20,30,.93);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.6);max-height:100%;overflow:auto}
+h1{margin:0 0 10px;font-size:34px;letter-spacing:2px;line-height:1.2}
+h1 small{display:block;font-size:14px;color:#f3a37b;letter-spacing:4px;margin-bottom:6px}
+h2{margin:0 0 10px;font-size:32px}
+p{line-height:1.7;margin:8px 0;color:#dfe3ee}
+ul{margin:6px 0 12px;padding-left:1.3em;line-height:1.8;color:#dfe3ee}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.row .lab{width:120px;color:#aab;font-size:15px}
+.opt{pointer-events:auto;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;padding:8px 14px;border-radius:999px;font-size:15px;cursor:pointer;font-family:inherit}
+.opt.sel{background:#f3a37b;border-color:#f3a37b;color:#1a1010;font-weight:700}
+.big{pointer-events:auto;display:block;width:100%;margin-top:16px;padding:14px;border:none;border-radius:12px;background:linear-gradient(180deg,#ff7a55,#d9432b);color:#fff;font-size:22px;font-weight:800;letter-spacing:4px;cursor:pointer;font-family:inherit}
+.sub{pointer-events:auto;display:block;width:100%;margin-top:10px;padding:10px;border:1px solid rgba(255,255,255,.25);border-radius:12px;background:transparent;color:#fff;font-size:16px;cursor:pointer;font-family:inherit}
+.keys{font-size:14px;color:#aab;line-height:1.8}
+kbd{display:inline-block;border:1px solid #667;border-bottom-width:2px;border-radius:4px;padding:0 6px;font-size:12px;color:#fff;background:#2a2d3a;margin:0 1px}
+#err{position:fixed;left:0;right:0;bottom:0;padding:12px;background:#a02020;color:#fff;text-align:center;display:none;z-index:20}
+a.sub{text-align:center;text-decoration:none}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .4s;z-index:5}
+#yen{position:absolute;left:14px;top:14px;background:rgba(12,16,34,.85);border:2px solid #d8b04a;border-radius:12px;padding:9px 15px;font-weight:800;font-size:18px;line-height:1.6;color:#ffe9a8}
+#tick{position:absolute;right:18px;top:18px;background:#fffdf4;color:#14214d;border:3px solid #14214d;border-radius:12px;padding:8px 18px;text-align:center;font-weight:900;font-size:16px;line-height:1.45;display:none}
+#tick b{display:block;font-size:38px;line-height:1.1}
+#tick.on{background:#c02818;color:#fff;border-color:#ffe08a;animation:tk .7s infinite alternate}
+@keyframes tk{to{background:#e8641e}}
+#yen small{display:block;color:#fff;font-size:14px}
+#yen .late{color:#ff9a8a}
+.ui .panel{max-width:760px;background:#f7f3e8;color:#1c2340;border:3px solid #c79a35}
+.ui h2{margin:0 0 4px;color:#14214d;font-size:24px}
+.ui p{margin:4px 0 10px;color:#3a4160}
+.ui button{font-family:inherit;font-weight:800;cursor:pointer;border-radius:10px;border:2px solid #b9b29a;background:#fff;color:#1c2340;font-size:17px;padding:9px 12px}
+.ui button:hover{background:#fff6d8;border-color:#c79a35}
+.ui button:disabled{opacity:.4;cursor:default}
+.ui button.go{background:#14214d;color:#ffe08a;border-color:#c79a35;font-size:20px;padding:12px 22px}
+.ui button.go:hover{background:#22347a}
+.ui .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#amt{font-size:46px;font-weight:900;text-align:right;background:#fff;border:3px solid #14214d;border-radius:12px;padding:4px 16px;color:#14214d;font-variant-numeric:tabular-nums}
+#note{min-height:24px;font-weight:800;color:#b03020;margin:6px 2px}
+.two{display:grid;grid-template-columns:228px 1fr;gap:16px;align-items:start}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.pad button{font-size:22px;padding:9px 0}
+.step{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.facts{width:100%;border-collapse:collapse;margin-top:10px;font-size:17px}
+.facts td{border-bottom:1px solid #d8d0b8;padding:6px 4px}
+.facts td:last-child{text-align:right;font-weight:900;font-variant-numeric:tabular-nums}
+.loan{background:#fff;border:2px solid #d8d0b8;border-radius:12px;padding:10px 14px;margin:8px 0}
+.loan b{font-size:20px}
+.loan.late{border-color:#c03a2a;background:#fff0ec}
+.drinks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.drinks button{display:flex;flex-direction:column;align-items:center;gap:3px}
+.drinks i{width:26px;height:44px;border-radius:6px;display:block;border:2px solid rgba(0,0,0,.25)}
+@media (max-width:640px){.two{grid-template-columns:1fr}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="fade"></div>
+<div id="hud">
+  <div id="yen"></div>
+  <div id="tick"></div>
+  <div id="msg"></div>
+  <div id="cross"></div>
+  <div id="prompt"></div>
+</div>
+
+<div class="screen on" id="title"><div class="panel">
+  <h1><small>お金を貸す会社</small>みらい金道</h1>
+  <p>ゲームの街で使う<b>円（所持金）</b>を貸してくれる会社。受付で、借りたい金額を言うと、その場で受け取れる。</p>
+  <ul>
+    <li><b>番号札</b>：入口の近くの機械で<b>番号札</b>を取る。番号を呼ばれたら、その窓口へ行く。呼ばれた窓口は、あなたが来るまで空けて待ってくれる</li>
+    <li><b>借りられる金額</b>：5,000円から1,000,000円まで。<b>一の位は、必ず0</b>になる</li>
+    <li><b>返す日</b>：5,000円で<b>1日</b>、1,000,000円で<b>7日</b>。金額が大きいほど、返すまでの日数も長くなる。日数は、<b>本物のカレンダー</b>で数える</li>
+    <li><b>返す時</b>：同じ受付で「返す」を選ぶ。少しずつ返してもいい</li>
+    <li><b>返す日までに、借りた金額と同じ金額を返せないと</b>、その借金を返し終わるまで<b>地下労働</b>行き</li>
+    <li>会社の中には、ほかのお客さんもいる。<b>自動販売機</b>で飲み物も買える</li>
+  </ul>
+  <div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>：移動　<kbd>シフト</kbd>：走る　<kbd>E</kbd>：番号札を取る・受付と話す・買う・外へ出る　マウス：見回す　<kbd>エスケープ</kbd>／<kbd>P</kbd>：一時停止<br>コントローラー：左スティック＝移動　右スティック＝見回す　A＝番号札を取る・話す・買う・決定　B＝とじる　ZL＝走る　＋＝一時停止</div>
+  <button class="big" id="startBtn">中に入る</button>
+  <a class="sub" href="街.html">街へもどる</a>
+</div></div>
+
+<div class="screen" id="pause"><div class="panel">
+  <h2>一時停止</h2>
+  <p>画面をクリックすると再開します。</p>
+  <button class="big" id="resumeBtn">再開する</button>
+  <a class="sub" href="街.html">街へもどる</a>
+</div></div>
+
+<div class="screen ui" id="desk"><div class="panel" id="deskIn"></div></div>
+<div class="screen ui" id="vend"><div class="panel" id="vendIn"></div></div>
+
+<div id="err">ゲームの部品を読みこめませんでした。インターネットにつないでから、もう一度ひらいてください。</div>
+<script>setTimeout(function(){if(!window.__ready)document.getElementById('err').style.display='block';},8000);</script>
+
+<!-- ===== みらい金道の 返す日を見張る部品 (kindo_due_snip.html) ===== -->
+<script>
+/* 2026-12-17 弟君「日数以内に借りた額と同じ額を返せないと その借金返済まで地下労働行き」。街・みらい金道・鉄骨渡り第一ゾーン (地下労働) の3つに 同じ物を入れる (KINDO_PAGE だけ ちがう)。
+   返す日を過ぎた借金 (w.loans) は おさいふから消して、localStorage の kindo_ug = { left, add, paid } へ移す (全部 イソ。10イソ = 1円)。
+     left = 返し終わるまでの のこり / add = まだ地下の借金 (S.debt) に 足していない分 / paid = 地下の外で 所持金で返した分 (次に地下へ入った時に S.debt から引く)
+   left が 0 になるまで 街と みらい金道には 入れない。地下では S.debt がへった分だけ left もへる (sync)。 */
+(function(){
+  var KEY = 'kindo_ug', PAGE = 'kindo', box = null, going = false, last = null;
+  function raw(){ try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e){ return null; } }
+  function put(k){ try { if (!k || (k.left <= 0 && !k.paid)) localStorage.removeItem(KEY); else localStorage.setItem(KEY, JSON.stringify(k)); } catch (e){} }
+  function lock(){ var k = raw(); return k && k.left > 0 ? k : null; }
+  function day0(){ var d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function loans(){ return (window.WALLET && WALLET.get().loans) || []; }
+  function check(){ var t = day0(), late = loans().filter(function(l){ return l.due < t; }); if (!late.length) return; var w = WALLET.get(), yen = 0; late.forEach(function(l){ yen += l.left; }); w.loans = w.loans.filter(function(l){ return l.due >= t; }); WALLET.save(w);
+    var k = raw() || { left: 0, add: 0, paid: 0 }; k.left += yen * 10; k.add = (k.add || 0) + yen * 10; put(k); }
+  var E = window.KINDO = { raw: raw, lock: lock, check: check,
+    /* 街の左上の 所持金の下に出す字 */
+    hud: function(){ var L = loans(); if (!L.length) return ''; var s = 0, n = L[0]; L.forEach(function(l){ s += l.left; if (l.due < n.due) n = l; }); var d = Math.round((n.due - day0()) / 864e5), e = new Date(n.due); return '<div style="color:#ffb0a0;font-size:13px;line-height:1.5">借金 ' + s.toLocaleString() + '円<br>返す日 ' + (e.getMonth() + 1) + '月' + e.getDate() + '日<br>' + (d > 0 ? 'あと' + d + '日' : '今日まで') + '</div>'; },
+    /* 地下に入る時: 記録 S に 借金を足す。had = 前からの地下の記録があったか。足したら true */
+    enter: function(S, had){ check(); var k = raw(); last = null; if (!k) return false; var add = k.add || 0; if (!had && add){ S.debt = 0; S.debtNew = 0; } S.debt = Math.max(0, (S.debt || 0) - (k.paid || 0)) + add; k.paid = 0; k.add = 0; if (S.debt < k.left) S.debt = k.left; put(k); last = S.debt; return add > 0; },
+    /* 地下の借金がへった分を 引く。返し終わった時に true */
+    sync: function(S){ if (last === null){ last = S.debt || 0; return false; } var p = last - (S.debt || 0); last = S.debt || 0; if (p <= 0) return false; var k = lock(); if (!k) return false; k.left -= p; if (k.left < 0) k.left = 0; put(k); return k.left <= 0; },
+    /* 所持金で返す (地下の外で) */
+    payYen: function(){ var k = lock(); if (!k) return 0; var w = WALLET.get(), n = Math.min(Math.floor(w.yen / 10) * 10, k.left / 10); n = Math.floor(n); if (n <= 0) return 0; w.yen -= n; w.log.unshift({ t: Date.now(), n: -n, why: 'みらい金道に返した（期限切れ）' }); w.log = w.log.slice(0, 60); WALLET.save(w); k.left -= n * 10; var a = Math.min(k.add || 0, n * 10); k.add = (k.add || 0) - a; k.paid = (k.paid || 0) + (n * 10 - a); put(k); return n; } };
+  function cover(html){ if (!box){ box = document.createElement('div'); box.id = 'kindoLate'; box.className = 'screen on'; box.style.cssText = 'position:fixed;inset:0;z-index:9600;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-family:"BIZ UDPGothic","Hiragino Sans",sans-serif;padding:20px'; document.body.appendChild(box); } box.innerHTML = '<div style="max-width:680px;line-height:1.9;font-size:18px">' + html + '</div>'; if (document.pointerLockElement) document.exitPointerLock(); }
+  function uncover(){ if (box){ box.remove(); box = null; } }
+  function amt(k){ return '<b style="color:#ffd23a;font-size:26px">' + k.left.toLocaleString() + 'イソ</b>（' + Math.ceil(k.left / 10).toLocaleString() + '円）'; }
+  var H = '<h2 style="font-size:32px;margin:0 0 12px;color:#ff8a7a">みらい金道の返す日を過ぎた…</h2>';
+  function ugCover(){ var k = lock(); if (!k) return; var y = WALLET.get().yen, can = y >= 10; cover(H + '<p>のこりの借金 ' + amt(k) + '<br>返し終わるまで、地下で働く。街へは、もどれない。</p><p><button class="big" id="klGo">地下で働く</button></p><p><button class="sub" id="klPay"' + (can ? '' : ' disabled style="opacity:.4"') + '>所持金で返す（持っているお金 ' + y.toLocaleString() + '円）</button></p>');
+    document.getElementById('klGo').onclick = function(){ uncover(); document.getElementById('ugBtn').click(); };
+    document.getElementById('klPay').onclick = function(){ var n = E.payYen(); if (lock()) ugCover(); else { cover('<h2 style="font-size:32px;color:#8affb0">借金を返し終わった！</h2><p>' + n.toLocaleString() + '円を返した。地上へもどれる。</p><p><a class="big" style="color:#ffd23a;font-size:22px" href="街.html">街へもどる</a></p>'); going = true; } }; }
+  function tick(){ if (going || !window.WALLET || !document.body) return; check(); var k = lock();
+    if (PAGE === 'ug'){ if (k && !(window.__UG && window.__UG.on)){ if (!box && window.__UG && document.getElementById('title').classList.contains('on')) ugCover(); } else if (box) uncover(); return; }
+    if (k){ going = true; cover(H + '<p>みらい金道の人が、あなたをむかえに来た。<br>のこりの借金 ' + amt(k) + '<br>返し終わるまで、<b>地下労働</b>だ。</p>'); setTimeout(function(){ location.href = '鉄骨渡り第一ゾーン.html'; }, 4500); } }
+  setInterval(tick, 1000); addEventListener('load', tick); setTimeout(tick, 300);
+})();
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ===== みらい金道 (kindo_v1。2026-12-17 弟君の注文。ゲームではなく 街の会社) =====
+   受付で 円 (WALLET の所持金) を借りる。※地下労働の「イソ」ではない (本人「※イソじゃないです」)。
+   5000円〜100万円。一の位は 必ず0。返すまでの日数 = 5000円で 1日 〜 100万円で 7日 (LOAN.STEP)。日数は 本物のカレンダー。
+   借りたお金は w.loans = [{ id, amt 借りた額, left のこり, t 借りた時, days, due 返す日の 0時 }] (おさいふ mirai_wallet_v1 の中)。 */
+const $ = id => document.getElementById(id);
+const R = (a, b) => a + (b - a) * Math.random(), RI = n => Math.floor(Math.random() * n);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const yenT = n => n.toLocaleString() + '円';
+const settings = { gore: 1 };
+let player = null;
+
+// ===================== 借りる・返す =====================
+const LOAN = {
+  MIN: 5000, MAX: 1000000,
+  STEP: [5000, 170000, 340000, 500000, 670000, 840000, 1000000],   /* 1日・2日…7日に なる金額。5000円で1日、100万円で7日 (弟君「最大金額100万円で最大日数7日」2026-12-17)。間は だいたい同じ はば */
+  daysFor: n => Math.max(1, LOAN.STEP.filter(s => n >= s).length),
+  fix: n => Math.floor(n / 10) * 10,   /* 一の位は 必ず 0 */
+  today: () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; },
+  dueOf: days => { const d = LOAN.today(); d.setDate(d.getDate() + days); return d.getTime(); },
+  list: () => (window.WALLET ? WALLET.get().loans : null) || [],
+  total: () => LOAN.list().reduce((s, l) => s + l.left, 0),
+  room: () => Math.max(0, LOAN.MAX - LOAN.total()),   /* 今 あと いくら借りられるか (全部あわせて 100万円まで) */
+  left: l => Math.round((l.due - LOAN.today().getTime()) / 864e5),
+  leftT: l => { const n = LOAN.left(l); return n > 0 ? `あと${n}日` : n === 0 ? '今日まで' : `期限を${-n}日過ぎている`; },
+  borrow(n){ n = LOAN.fix(n); if (!window.WALLET || n < LOAN.MIN || n > LOAN.room()) return null; const w = WALLET.get(), days = LOAN.daysFor(n), l = { id: Date.now(), amt: n, left: n, t: Date.now(), days, due: LOAN.dueOf(days) };
+    w.loans = w.loans || []; w.loans.push(l); w.yen += n; w.log.unshift({ t: Date.now(), n, why: 'みらい金道から借りた' }); w.log = w.log.slice(0, 60); WALLET.save(w); return l; },
+  repay(id, n){ const w = WALLET.get(), l = (w.loans || []).find(x => x.id === id); if (!l) return 0; n = LOAN.fix(Math.min(n, l.left, w.yen)); if (n <= 0) return 0;
+    l.left -= n; w.yen -= n; if (l.left <= 0) w.loans = w.loans.filter(x => x !== l); w.log.unshift({ t: Date.now(), n: -n, why: 'みらい金道に返した' }); w.log = w.log.slice(0, 60); WALLET.save(w); return n; }
+};
+const dayT = ms => { const d = new Date(ms); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`; };
+
+// ===================== 描画の準備 =====================
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0a0e1c);
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, .05, 120); camera.rotation.order = 'YXZ'; scene.add(camera);
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+const std = p => new THREE.MeshStandardMaterial(p), bas = c => new THREE.MeshBasicMaterial({ color: c });
+function mk(w, h){ const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+function tx(c, rep = true){
+  const t = new THREE.CanvasTexture(c);
+  if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+function speck(g, w, h, n, cols, s0, s1, al){
+  for (let i = 0; i < n; i++){ g.globalAlpha = al * Math.random(); g.fillStyle = cols[(Math.random()*cols.length)|0];
+    const s = s0 + Math.random()*(s1-s0); g.fillRect(Math.random()*w, Math.random()*h, s, s); }
+  g.globalAlpha = 1;
+}
+function blotch(g, w, h, n, col, r0, r1, al){
+  for (let i = 0; i < n; i++){ g.globalAlpha = al; g.fillStyle = col; g.beginPath();
+    g.arc(Math.random()*w, Math.random()*h, r0 + Math.random()*(r1-r0), 0, Math.PI*2); g.fill(); }
+  g.globalAlpha = 1;
+}
+const BLOOD_TEX = (() => { const [c, g] = mk(256, 256);
+  for (let i = 0; i < 46; i++){ const a = Math.random() * Math.PI * 2, r = Math.pow(Math.random(), 1.4) * 78, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r * .85, rr = 14 + Math.random() * 34 * (1 - r / 100);
+    g.fillStyle = `rgb(${70 + Math.random() * 25 | 0},${2 + Math.random() * 4 | 0},${4 + Math.random() * 4 | 0})`; g.beginPath(); g.arc(x, y, Math.max(4, rr), 0, 7); g.fill(); }
+  return tx(c, false); })();
+const walls = [], surfaces = [];
+const GRID = 4, grid = new Map();
+const gk = (i, j) => (i + 200) * 1000 + (j + 200);
+for (const w of walls){
+  for (let i = Math.floor(w.x0/GRID); i <= Math.floor(w.x1/GRID); i++)
+    for (let j = Math.floor(w.z0/GRID); j <= Math.floor(w.z1/GRID); j++){
+      const key = gk(i, j); if (!grid.has(key)) grid.set(key, []); grid.get(key).push(w);
+    }
+}
+let qstamp = 0;
+function queryWalls(x0, z0, x1, z1, out){
+  qstamp++; out.length = 0;
+  for (let i = Math.floor(x0/GRID); i <= Math.floor(x1/GRID); i++)
+    for (let j = Math.floor(z0/GRID); j <= Math.floor(z1/GRID); j++){
+      const list = grid.get(gk(i, j)); if (!list) continue;
+      for (const w of list) if (w._s !== qstamp){ w._s = qstamp; out.push(w); }
+    }
+  return out;
+}
+const tmpW = [], tmpL = [];
+function collideBody(b){
+  const p = b.pos, r = b.radius;
+  queryWalls(p.x - r, p.z - r, p.x + r, p.z + r, tmpW);
+  for (const w of tmpW){
+    if (w.y1 <= p.y + .35 || w.y0 >= p.y + 1.7) continue;
+    if (w.pass && w.pass === b) continue; // ニセ出口の門は選ばれた1人だけ通れる
+    if (w.npcBlock && (b === player || b.ev)) continue; // エレベーターに乗れるのはプレイヤーと、エレベーターを使うと決めたNPCだけ (鬼は乗れない)
+    const cx = clamp(p.x, w.x0, w.x1), cz = clamp(p.z, w.z0, w.z1);
+    const dx = p.x - cx, dz = p.z - cz, d2 = dx*dx + dz*dz;
+    if (d2 >= r*r) continue;
+    if (d2 > 1e-8){ const d = Math.sqrt(d2); p.x += dx/d*(r-d); p.z += dz/d*(r-d); }
+    else {
+      const l = p.x - w.x0, rr = w.x1 - p.x, t = p.z - w.z0, bb = w.z1 - p.z, m = Math.min(l, rr, t, bb);
+      if (m === l) p.x = w.x0 - r; else if (m === rr) p.x = w.x1 + r; else if (m === t) p.z = w.z0 - r; else p.z = w.z1 + r;
+    }
+  }
+}
+function surfH(s, x, z){
+  if (s.h0 === s.h1) return s.h0;
+  let t = ((s.axis === 'x' ? x : z) - s.p0) / (s.p1 - s.p0); t = clamp(t, 0, 1);
+  return s.h0 + (s.h1 - s.h0) * t;
+}
+function groundHeight(x, z, maxY){
+  let best = -Infinity;
+  for (const s of surfaces){
+    if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue;
+    const h = surfH(s, x, z); if (h <= maxY && h > best) best = h;
+  }
+  return best;
+}
+function moveBody(b, dx, dz, dt){
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .2));
+  for (let i = 0; i < n; i++){ b.pos.x += dx/n; b.pos.z += dz/n; collideBody(b); }
+  const h = groundHeight(b.pos.x, b.pos.z, b.pos.y + .6);
+  if (b.pos.y - h < .5){ b.pos.y = h; b.vy = 0; }
+  else { b.vy -= 22 * dt; b.pos.y += b.vy * dt; if (b.pos.y < h){ b.pos.y = h; b.vy = 0; } }
+}
+function segHitsBox(ax, az, bx, bz, w, m){
+  let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
+  const x0 = w.x0 - m, x1 = w.x1 + m, z0 = w.z0 - m, z1 = w.z1 + m;
+  if (Math.abs(dx) < 1e-9){ if (ax < x0 || ax > x1) return false; }
+  else { let ta = (x0 - ax)/dx, tb = (x1 - ax)/dx; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) return false; }
+  if (Math.abs(dz) < 1e-9){ if (az < z0 || az > z1) return false; }
+  else { let ta = (z0 - az)/dz, tb = (z1 - az)/dz; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) return false; }
+  return true;
+}
+function los(ax, az, bx, bz, yLo, yHi, m = 0){
+  queryWalls(Math.min(ax, bx) - m, Math.min(az, bz) - m, Math.max(ax, bx) + m, Math.max(az, bz) + m, tmpL);
+  for (const w of tmpL){
+    if (w.y1 <= yLo || w.y0 >= yHi || w.npcBlock) continue;
+    if (segHitsBox(ax, az, bx, bz, w, m)) return false;
+  }
+  return true;
+}
+const losEye = (a, b) => { const y = Math.max(a.pos.y, b.pos.y); return los(a.pos.x, a.pos.z, b.pos.x, b.pos.z, y + 1.3, y + 1.55, 0); };
+const losBody = (p, q, m = .2) => { const y = Math.max(p.y, q.y); return los(p.x, p.z, q.x, q.z, y + .45, y + 1.2, m); };
+
+const GEO = {
+  leg: new THREE.CapsuleGeometry(.085, .735, 4, 8), arm: new THREE.CapsuleGeometry(.06, .46, 4, 8),
+  torso: new THREE.CapsuleGeometry(.19, .36, 4, 10), head: new THREE.SphereGeometry(.135, 18, 14), neck: new THREE.CylinderGeometry(.062, .072, .17, 12), collarNeck: new THREE.CylinderGeometry(.08, .1, .09, 16),
+  hair: new THREE.SphereGeometry(.145, 18, 12, 0, Math.PI*2, 0, Math.PI*.52), eye: new THREE.SphereGeometry(.02, 8, 6),
+  hand: new THREE.SphereGeometry(.055, 10, 8), horn: new THREE.ConeGeometry(.035, .16, 10), shoe: new THREE.BoxGeometry(.12, .07, .24), xbar: new THREE.BoxGeometry(.055, .013, .012),
+  // 髪型・帽子・服・小物のパーツ
+  legUp: new THREE.CapsuleGeometry(.09, .3, 4, 8), legLow: new THREE.CapsuleGeometry(.075, .36, 4, 8),
+  hairBack: new THREE.CapsuleGeometry(.12, .2, 4, 10), tail: new THREE.CapsuleGeometry(.045, .2, 4, 8),
+  bun: new THREE.SphereGeometry(.075, 12, 10), spike: new THREE.ConeGeometry(.045, .13, 6), curl: new THREE.SphereGeometry(.055, 8, 6),
+  bob: new THREE.SphereGeometry(.158, 18, 12, 0, Math.PI*2, 0, Math.PI*.62),
+  capTop: new THREE.SphereGeometry(.15, 18, 10, 0, Math.PI*2, 0, Math.PI*.5), brim: new THREE.CylinderGeometry(.1, .1, .015, 16),
+  beanie: new THREE.SphereGeometry(.153, 18, 12, 0, Math.PI*2, 0, Math.PI*.55), pom: new THREE.SphereGeometry(.045, 10, 8),
+  strawBrim: new THREE.CylinderGeometry(.27, .27, .015, 24), strawTop: new THREE.CylinderGeometry(.12, .14, .11, 16), strawBand: new THREE.CylinderGeometry(.141, .141, .03, 16),
+  band: new THREE.TorusGeometry(.14, .016, 6, 24), phones: new THREE.TorusGeometry(.158, .015, 6, 20, Math.PI), cup: new THREE.CylinderGeometry(.05, .05, .045, 12),
+  bow: new THREE.ConeGeometry(.05, .09, 8), lens: new THREE.TorusGeometry(.037, .007, 6, 16), bridge: new THREE.BoxGeometry(.03, .008, .008),
+  hood: new THREE.TorusGeometry(.12, .055, 8, 16), pocket: new THREE.BoxGeometry(.22, .1, .03), ear: new THREE.ConeGeometry(.05, .1, 8),
+  collar: new THREE.BoxGeometry(.13, .24, .02), tie: new THREE.BoxGeometry(.04, .2, .02), line: new THREE.BoxGeometry(.02, .45, .02),
+  skirt: new THREE.CylinderGeometry(.2, .3, .26, 16, 1, true), dress: new THREE.CylinderGeometry(.2, .34, .5, 16, 1, true),
+  brooch: new THREE.OctahedronGeometry(.032, 0), pin: new THREE.BoxGeometry(.075, .014, .014), miniBow: new THREE.ConeGeometry(.032, .06, 8),
+  button: new THREE.SphereGeometry(.014, 8, 6), standCollar: new THREE.CylinderGeometry(.085, .1, .07, 14, 1, true),
+  sailorBack: new THREE.BoxGeometry(.34, .2, .02), sailorFront: new THREE.BoxGeometry(.05, .2, .02),
+  scarf: new THREE.TorusGeometry(.11, .045, 8, 16), scarfTail: new THREE.BoxGeometry(.07, .22, .03), pack: new THREE.BoxGeometry(.3, .36, .14),
+};
+function stripeTex(c1, c2){
+  const [c, g] = mk(8, 64); g.fillStyle = c1; g.fillRect(0, 0, 8, 64); g.fillStyle = c2;
+  for (let y = 0; y < 64; y += 16) g.fillRect(0, y, 8, 8);
+  const t = tx(c); t.repeat.set(1, 3); return t;
+}
+// 見た目が決まっていない人に、髪形・帽子などをつける (服の色から決めるので、同じ人はどのゲームでも同じ見た目)
+function personalize(o){
+  const L = Object.assign({}, o.look || {});
+  if (o.oni || L.plain || Object.keys(L).length) return L; // 名前つきで見た目が決まっている人は、そのまま
+  let s = (((o.shirt | 0) * 31 + (o.pants | 0) * 17 + (o.hair | 0) * 7 + Math.round((o.scale || 1) * 997)) >>> 0) || 1;
+  const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  const pk = a => a[Math.floor(rnd() * a.length)];
+  const r = rnd();
+  if (r < .55) return L; // 半分以上は、ひなたのような普通の見た目
+  L.hair = pk(['short', 'short', 'short', 'buzz', 'slick', 'long', 'pony', 'bob', 'bun']);
+  const x = rnd();
+  if (x < .18) L.glasses = true;
+  else if (x < .3){ L.hat = pk(['cap', 'cap', 'beanie', 'headband']); L.hatColor = pk([0x222222, 0x34495e, 0xc62828, 0x1e5aa8, 0xf4f4f4, 0x2e7d32]); }
+  else if (x < .34) L.scarf = pk([0xc0392b, 0x34495e, 0x8a6a4a]);
+  else if (x < .36) L.hair = pk(['spiky', 'twin']); // ちょっと目立つ髪形はたまに
+  if (rnd() < .06) L.dye = pk([0x8a5a2a, 0x6a4020, 0xc8a060]); // 茶色っぽく染めた髪 (たまに)
+  return L;
+}
+const XGEO = {}; // 新しい髪形・帽子の形
+function xg(k, f){ return XGEO[k] || (XGEO[k] = f()); }
+function makePerson(o){
+  const mats = [], L = personalize(o); if (!L.hairOK && (L.hair === 'mohawk' || L.hair === 'curly')) L.hair = 'short';   /* hair_ban (2026-12-02 弟君「モヒカンやめて パーマも絶対」): この2つの髪形は どこから指定されても ふつうの短い髪にする。例外は 映画のモヒカン君だけ (hairOK。同じ日 本人「モヒカン君の髪型はモヒカンでOK」)。アフロは 使ってよい (同じ日 本人「アフロは戻して」) */
+  const M = (c, extra = {}) => { const m = std({ color: c, roughness: .85, ...extra }); mats.push(m); return m; };
+  const g = new THREE.Group(); g.rotation.order = 'YXZ';
+  const mSkin = M(o.skin), mPants = M(o.pants), mHair = M(L.dye ?? o.hair), mShoe = M(0x222222);
+  const mShirt = L.stripe ? M(0xffffff, { map: stripeTex('#' + o.shirt.toString(16).padStart(6, '0'), '#f4f4f4') }) : M(o.shirt);
+  const add = (parent, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+  const limb = (x, y) => { const l = new THREE.Group(); l.position.set(x, y, 0); g.add(l); return l; };
+  const legL = limb(-.1, .86), legR = limb(.1, .86);
+  for (const l of [legL, legR]){
+    if (L.shorts){ add(l, GEO.legUp, mPants, 0, -.12, 0); add(l, GEO.legLow, mSkin, 0, -.55, 0); }
+    else add(l, GEO.leg, mPants, 0, -.3525, 0); // 脚の上の端は胴体の中まで
+    add(l, GEO.shoe, mShoe, 0, -.82, .04);
+  }
+  add(g, GEO.torso, mShirt, 0, 1.2, 0).scale.set(1, 1, .72);
+  const armL = limb(-.215, 1.42), armR = limb(.215, 1.42); // 腕のつけ根は肩にくっつける
+  armL.rotation.z = -.16; armR.rotation.z = .16; // 腕を少しハの字に開いて、脇の下にすき間をつくる
+  for (const l of [armL, armR]){
+    add(l, GEO.arm, mShirt, 0, -.27, 0); add(l, GEO.hand, mSkin, 0, -.57, 0);
+    if (L.track) add(l, GEO.line, M(0xffffff), l === armL ? -.055 : .055, -.27, 0);
+  }
+  add(g, GEO.head, mSkin, 0, 1.73, 0);
+  add(g, GEO.neck, mSkin, 0, 1.6, 0); // 首 (頭と体をつなぐ)
+  add(g, GEO.collarNeck, mShirt, 0, 1.55, 0); // 首の根元は服のえりで包む (肌が見えすぎないように)
+  // 髪型 (前側を持ち上げるように傾けて、目にかからないようにする)
+  const capHair = () => { const h = add(g, GEO.hair, mHair, 0, 1.745, -.01); h.rotation.x = -.45; return h; };
+  switch (L.hair || 'short'){
+    case 'short': capHair(); break;
+    case 'buzz': capHair(); break; /* 坊主は頭にうまってハゲに見えたので、短い髪と同じにする */
+    case 'long': capHair(); add(g, GEO.hairBack, mHair, 0, 1.58, -.085).scale.set(1.15, 1, .45); break;
+    case 'twin': capHair();
+      add(g, GEO.tail, mHair, -.16, 1.62, -.05).rotation.z = -.35; add(g, GEO.tail, mHair, .16, 1.62, -.05).rotation.z = .35; break;
+    case 'pony': capHair(); add(g, GEO.tail, mHair, 0, 1.64, -.17).rotation.x = .45; break;
+    case 'bun': capHair(); add(g, GEO.bun, mHair, 0, 1.9, -.04); break;
+    case 'slick': { // 整えた七三分け: 短い髪 + 横に流した前髪
+      const h = capHair(); h.scale.set(1, .92, 1);
+      const f = add(g, GEO.curl, mHair, .045, 1.855, .07); f.scale.set(1.9, .55, 1.1); f.rotation.set(-.35, 0, -.25);
+    } break;
+    case 'spiky': capHair();
+      for (let i = 0; i < 7; i++){ const a = i / 7 * Math.PI * 2, s = add(g, GEO.spike, mHair, Math.sin(a) * .08, 1.86, Math.cos(a) * .08 - .02); s.rotation.set(Math.cos(a) * .6, 0, -Math.sin(a) * .6); }
+      add(g, GEO.spike, mHair, 0, 1.9, -.01); break;
+    case 'bob': { const h = add(g, GEO.bob, mHair, 0, 1.74, -.012); h.scale.set(1, .95, 1); h.rotation.x = -.8; } break;
+    case 'afro': { const h = add(g, xg('afro', () => new THREE.IcosahedronGeometry(.2, 2)), mHair, 0, 1.8, -.03); h.scale.set(1.05, .95, 1.05); } break; // アフロ
+    case 'mohawk': { const h = add(g, GEO.hair, mHair, 0, 1.735, -.005); h.scale.set(.94, .78, .94); h.rotation.x = -.45; // モヒカン
+      for (let i = -3; i <= 3; i++){ const sp = add(g, GEO.spike, mHair, 0, 1.87 - Math.abs(i) * .012, i * .045 - .01); sp.scale.set(1.2, 1.3, .8); sp.rotation.x = i * .18; } } break;
+    case 'curly': capHair();
+      for (let i = 0; i < 10; i++){ const a = i / 10 * Math.PI * 2; add(g, GEO.curl, mHair, Math.sin(a) * .11, 1.81 + (i % 2) * .04, Math.cos(a) * .11 - .03); }
+      add(g, GEO.curl, mHair, 0, 1.88, -.02); break;
+  }
+  // 帽子・頭の小物
+  // 帽子はひとまとまりにしておく (やられたときに頭から落とすため)。hatBase = 帽子のいちばん下の高さ
+  let hat = null, hatBase = 0;
+  if (['cap', 'beanie', 'straw', 'tophat', 'party', 'helmet'].includes(L.hat)){ hat = new THREE.Group(); g.add(hat); }
+  if (L.hat === 'cap'){ const mc = M(L.hatColor); add(hat, GEO.capTop, mc, 0, 1.765, -.01).rotation.x = -.35; const b = add(hat, GEO.brim, mc, 0, 1.815, .13); b.scale.set(1, 1, 1.25); b.rotation.x = .12; hatBase = 1.745; }
+  if (L.hat === 'beanie'){ const mc = M(L.hatColor); const b = add(hat, GEO.beanie, mc, 0, 1.75, -.01); b.scale.set(1, 1.15, 1); b.rotation.x = -.5; add(hat, GEO.pom, M(0xf4f4f4), 0, 1.93, -.07); hatBase = 1.72; }
+  if (L.hat === 'straw'){ const mc = M(0xd9b56a); add(hat, GEO.strawBrim, mc, 0, 1.83, 0); add(hat, GEO.strawTop, mc, 0, 1.89, 0); add(hat, GEO.strawBand, M(0xc0392b), 0, 1.86, 0); hatBase = 1.822; }
+  if (L.hat === 'tophat'){ const mt = M(0x1c1c22); add(hat, xg('topBrim', () => new THREE.CylinderGeometry(.21, .21, .015, 20)), mt, 0, 1.84, 0); add(hat, xg('topCrown', () => new THREE.CylinderGeometry(.13, .135, .24, 18)), mt, 0, 1.965, 0); add(hat, xg('topBand', () => new THREE.CylinderGeometry(.137, .137, .04, 18)), M(L.hatColor), 0, 1.87, 0); } // シルクハット
+  if (L.hat === 'party'){ const c = add(hat, xg('party', () => new THREE.ConeGeometry(.1, .26, 14)), M(L.hatColor), .02, 1.97, 0); c.rotation.z = -.15; add(hat, GEO.pom, M(0xffe25a), .04, 2.1, 0); } // パーティー帽
+  if (L.hat === 'helmet'){ const hm = add(hat, xg('helmet', () => new THREE.SphereGeometry(.165, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)), M(L.hatColor, { roughness: .35 }), 0, 1.75, -.01); hm.scale.set(1.08, 1.05, 1.12); add(hat, xg('helmetLine', () => new THREE.BoxGeometry(.03, .02, .36)), M(0xf4f4f4), 0, 1.925, -.01); } // ヘルメット
+  if (L.hat === 'bandana'){ const mb = M(L.hatColor); const b = add(g, GEO.band, mb, 0, 1.8, -.005); b.rotation.x = Math.PI / 2 - .25; b.scale.set(1.06, 1.06, 2.2); for (const s of [-1, 1]){ const k = add(g, xg('knot', () => new THREE.BoxGeometry(.03, .1, .02)), mb, s * .03, 1.72, -.17); k.rotation.z = s * .4; } } // バンダナ
+  if (L.hat === 'flower'){ const mf = M(L.hatColor === 0x222222 ? 0xff6fa8 : L.hatColor); for (let i = 0; i < 5; i++){ const a = i / 5 * Math.PI * 2; add(g, xg('petal', () => new THREE.SphereGeometry(.028, 8, 6)), mf, -.12 + Math.cos(a) * .035, 1.83 + Math.sin(a) * .035, .06); } add(g, xg('petalC', () => new THREE.SphereGeometry(.022, 8, 6)), M(0xffe25a), -.12, 1.83, .075); } // 花かざり
+  // 帽子のいちばん下の高さは形から正確に計算する (床に置いたときにめり込まないように)
+  if (hat){ g.updateMatrixWorld(true); hatBase = new THREE.Box3().setFromObject(hat, true).min.y; }
+  if (L.hat === 'headband'){ const b = add(g, GEO.band, M(L.hatColor), 0, 1.815, -.005); b.rotation.x = Math.PI / 2 - .2; }
+  if (L.hat === 'phones'){ const mp = M(L.hatColor); add(g, GEO.phones, mp, 0, 1.745, 0); for (const s of [-1, 1]){ const c = add(g, GEO.cup, mp, s * .15, 1.73, 0); c.rotation.z = Math.PI / 2; } }
+  if (L.hat === 'ribbon'){ const mr = M(L.hatColor); for (const s of [-1, 1]){ const b = add(g, GEO.bow, mr, s * .045 + .1, 1.88, -.02); b.rotation.z = s * Math.PI / 2; } }
+  if (L.glasses){ const mg2 = M(0x222222); add(g, GEO.lens, mg2, -.05, 1.755, .13); add(g, GEO.lens, mg2, .05, 1.755, .13); add(g, GEO.bridge, mg2, 0, 1.755, .135); }
+  // 服・体の小物
+  if (L.hood){ const h = add(g, GEO.hood, mShirt, 0, 1.56, -.13); h.rotation.x = 1.1; add(g, GEO.pocket, mShirt, 0, 1.07, .135); }
+  if (L.catEars){ for (const s of [-1, 1]) add(g, GEO.ear, mShirt, s * .08, 1.9, -.01).rotation.z = -s * .35; }
+  if (L.blazer){ add(g, GEO.collar, M(0xf4f4f4), 0, 1.36, .128); add(g, GEO.tie, M(L.tieColor ?? 0xb03030), 0, 1.33, .14); }
+  if (L.skirt) add(g, GEO.skirt, M(L.skirt), 0, .88, 0).material.side = THREE.DoubleSide;
+  if (L.dress) add(g, GEO.dress, mShirt, 0, .82, 0).material.side = THREE.DoubleSide;
+  if (L.scarf){ const ms = M(L.scarf); const s = add(g, GEO.scarf, ms, 0, 1.57, 0); s.rotation.x = Math.PI / 2; add(g, GEO.scarfTail, ms, .07, 1.43, .13); }
+  if (L.pack) add(g, GEO.pack, M(L.pack), 0, 1.25, -.2);
+  if (L.briefcase){ // 左手に黒いカバン
+    const mb = M(0x1c1c1f, { roughness: .5 });
+    add(armL, new THREE.BoxGeometry(.09, .28, .36), mb, -.02, -.73, .02);
+    add(armL, new THREE.BoxGeometry(.03, .05, .12), M(0x777777, { metalness: .5 }), -.02, -.57, .02);
+  }
+  // 小さな個性 (ブローチ・ヘアピン・リボン・学生服)
+  if (L.brooch) add(g, GEO.brooch, M(L.brooch, { metalness: .5, roughness: .3, emissive: L.brooch, emissiveIntensity: .25 }), .08, 1.4, .145).scale.set(1, 1, .5);
+  if (L.hairpin){ const mp = M(L.hairpin, { roughness: .4 }); for (const dy of [0, .03]){ const p = add(g, GEO.pin, mp, .115, 1.8 - dy, .06); p.rotation.set(0, -.5, .5); } }
+  if (L.miniRibbon){ const mr = M(L.miniRibbon); for (const s of [-1, 1]){ const b = add(g, GEO.miniBow, mr, s * .03, 1.7, -.16); b.rotation.z = s * Math.PI / 2; } }
+  if (L.gakuran){
+    const mb = M(0x1b1d22); add(g, GEO.standCollar, mb, 0, 1.57, 0).material.side = THREE.DoubleSide;
+    const mg3 = M(0xd4af37, { metalness: .6, roughness: .3 });
+    for (let i = 0; i < 5; i++) add(g, GEO.button, mg3, 0, 1.46 - i * .1, .142);
+  }
+  if (L.sailor){
+    const mn = M(0x1f2a5a);
+    add(g, GEO.sailorBack, mn, 0, 1.47, -.13);
+    for (const s of [-1, 1]){ const f = add(g, GEO.sailorFront, mn, s * .07, 1.47, .12); f.rotation.z = s * .5; }
+    const mr = M(0xc62828); for (const s of [-1, 1]){ const b = add(g, GEO.miniBow, mr, s * .035, 1.38, .15); b.rotation.z = s * Math.PI / 2; }
+  }
+  const mEye = o.oni ? M(0xffcc33, { emissive: 0xffaa00, emissiveIntensity: 3 }) : M(0x111111);
+  const eyes = [add(g, GEO.eye, mEye, -.05, 1.75, .125), add(g, GEO.eye, mEye, .05, 1.75, .125)];
+  // やられたときの「×」の目 (ふだんは隠しておく)
+  const xEyes = [];
+  if (!o.oni){
+    const mx = M(0x111111);
+    for (const ex of [-.05, .05]) for (const rz of [.785, -.785]){ const b = add(g, GEO.xbar, mx, ex, 1.75, .133); b.rotation.z = rz; b.visible = false; xEyes.push(b); }
+  for (const [k, f] of [['deadHairTop', () => new THREE.SphereGeometry(.142, 18, 6, 0, Math.PI * 2, 0, Math.PI * .3)], ['deadHairBack', () => new THREE.SphereGeometry(.141, 14, 8, Math.PI * 1.08, Math.PI * .84, Math.PI * .2, Math.PI * .4)]]){ const bh = add(g, xg(k, f), mHair, 0, 1.73, -.004); bh.visible = false; xEyes.push(bh); } // 倒れた体の頭がはげて見えないように、てっぺん (目より上) と後頭部 (耳より上) に髪を足す。目が×になるときにいっしょに出る
+  }
+  let light = null;
+  if (o.oni){
+    const mh = M(0xe9e1c9);
+    add(g, GEO.horn, mh, -.07, 1.9, .02).rotation.z = .3;
+    add(g, GEO.horn, mh, .07, 1.9, .02).rotation.z = -.3;
+    light = new THREE.PointLight(0xff3a1a, 0, 8, 1.6); light.position.set(0, 1.7, .5); g.add(light);
+    // 右手のピストル (腕を上げると前を向く)
+    const mgun = M(0x2b2b2e, { metalness: .5, roughness: .4 });
+    add(armR, new THREE.BoxGeometry(.05, .26, .07), mgun, 0, -.69, .01);
+    add(armR, new THREE.BoxGeometry(.045, .07, .12), mgun, 0, -.6, -.07); // 握り (構えたとき下を向く)
+  }
+  g.scale.setScalar(o.scale || 1);
+  scene.add(g);
+  return { group: g, legL, legR, armL, armR, mats, scale: o.scale || 1, light, eyes, xEyes, hat, hatBase, look: L };
+}
+// 頭の上の名前 (近くにいるときだけ表示。壁のむこうは見えない)
+/* 名前を出さない (2026-10-07 弟君の指示): NPC の名札は出さず、文字の中の名前は「○番の人」に置きかえる */
+const NAME_LABEL = new Map(); let nameBatchT = -1e9, nameRe = null;
+function registerName(name){ const now = performance.now(); if (now - nameBatchT > 1500){ NAME_LABEL.clear(); } nameBatchT = now; if (!NAME_LABEL.has(name)){ NAME_LABEL.set(name, (NAME_LABEL.size + 1) + '番の人'); nameRe = null; } }
+function hideNames(s){
+  if (typeof s !== 'string' || !NAME_LABEL.size) return s;
+  if (!nameRe) nameRe = new RegExp('(^|[^ぁ-ゖ]|[とがはのもや])(' + [...NAME_LABEL.keys()].sort((a, b) => b.length - a.length).join('|') + ')(?=[がのはとにもをへでかま・「」：:（）()、。,！!？?…\\s　<]|$)', 'g');
+  return s.replace(nameRe, (m, pre, nm) => pre + NAME_LABEL.get(nm));
+}
+{ const ih = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML'); Object.defineProperty(Element.prototype, 'innerHTML', { get(){ return ih.get.call(this); }, set(v){ ih.set.call(this, hideNames(v)); }, configurable: true });
+  const tc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent'); Object.defineProperty(Node.prototype, 'textContent', { get(){ return tc.get.call(this); }, set(v){ tc.set.call(this, hideNames(v)); }, configurable: true });
+  const C2 = CanvasRenderingContext2D.prototype;
+  for (const k of ['fillText', 'strokeText', 'measureText']){ const f = C2[k]; C2[k] = function(t, ...a){ return f.call(this, hideNames(String(t)), ...a); }; } }
+function makeNameTag(name){
+  registerName(name); { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.Texture() })); Object.defineProperty(s, 'visible', { get(){ return false; }, set(){} }); scene.add(s); return s; } /* 名札は出さない */
+  const [c, g] = mk(256, 64);
+  g.font = 'bold 34px "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const w = Math.min(248, g.measureText(name).width + 36);
+  g.fillStyle = 'rgba(10,12,20,.6)'; g.beginPath(); g.roundRect(128 - w/2, 8, w, 48, 24); g.fill();
+  g.fillStyle = '#fff'; g.fillText(name, 128, 33);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx(c, false), transparent: true, depthWrite: false }));
+  s.scale.set(.9, .225, 1); s.visible = false; scene.add(s);
+  return s;
+}
+function turnTo(a, target, dt, rate = 10){
+  let d = target - a.heading; while (d > Math.PI) d -= Math.PI*2; while (d < -Math.PI) d += Math.PI*2;
+  a.heading += d * Math.min(1, dt * rate);
+}
+function animModel(a, dt){
+  const m = a.m, sp = a.speedNow;
+  a.phase += dt * (2 + sp * 2.2);
+  const amp = Math.min(1, sp / 4) * .75, s = Math.sin(a.phase) * amp;
+  m.legL.rotation.x = s; m.legR.rotation.x = -s;
+  if (a.reach){ m.armL.rotation.x = -1.35 + s*.2; m.armR.rotation.x = -1.35 - s*.2; }
+  else if (a.aim){ m.armL.rotation.x = -s*.8; m.armR.rotation.x = -1.57; } // ピストルを構える
+  else { m.armL.rotation.x = -s*.8; m.armR.rotation.x = s*.8; }
+  m.group.position.set(a.pos.x, a.pos.y + Math.abs(Math.cos(a.phase)) * amp * .05, a.pos.z);
+  m.group.rotation.set(0, a.heading, 0, 'YXZ');
+  if (a.tag){
+    a.tag.position.set(a.pos.x, a.pos.y + a.tagY, a.pos.z);
+    a.tag.visible = !!player && Math.hypot(a.pos.x - player.pos.x, a.pos.z - player.pos.z, (a.pos.y - player.pos.y) * 2) < 12;
+  }
+}
+
+// ===================== 音 (その場で合成) =====================
+let AC = null, master = null, noiseBuf = null;
+function initAudio(){
+  if (AC){ AC.resume(); return; }
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  master = AC.createGain(); master.gain.value = .8; master.connect(AC.destination);
+  noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1;
+  // 風の環境音
+  const src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260;
+  const g = AC.createGain(); g.gain.value = .06; src.connect(f).connect(g).connect(master); src.start();
+}
+function thump(freq, vol, dur, when = 0){
+  if (!AC || vol <= .001) return;
+  const t = AC.currentTime + when, o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * .55, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(master); o.start(t); o.stop(t + dur + .05);
+}
+function noiseHit(vol, dur, freq, when = 0){
+  if (!AC || vol <= .001) return;
+  const t = AC.currentTime + when, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + dur + .05);
+}
+function heartbeat(v){ thump(62, v, .16); thump(52, v * .75, .16, .2); }
+function sfxCatch(v){
+  if (!AC || v <= .01) return;
+  noiseHit(v * .6, .35, 900); thump(90, v * .7, .5);
+  const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(110, t + .6);
+  f.type = 'lowpass'; f.frequency.value = 1200;
+  g.gain.setValueAtTime(v * .18, t); g.gain.exponentialRampToValueAtTime(.0001, t + .6);
+  o.connect(f).connect(g).connect(master); o.start(t); o.stop(t + .65);
+}
+function beep(freq, vol = .15, dur = .12){
+  if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'square'; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(master); o.start(t); o.stop(t + dur + .02);
+}
+
+function rumble(){ for (let i = 0; i < 6; i++) thump(40 + i * 3, .25, .4, i * .2); }
+function crash(v){ thump(45, .9 * v, .8); noiseHit(.6 * v, .7, 700); noiseHit(.3 * v, .4, 3000, .05); }
+const SHIRTS = [0xd9534f,0x5bc0de,0xf0ad4e,0x5cb85c,0x9b59b6,0xecf0f1,0x34495e,0xe67e22,0x1abc9c,0xf06292,0x8d6e63,0x3f51b5];
+const PANTS = [0x2c3e50,0x34495e,0x4e342e,0x263238,0x37474f,0x1a237e];
+// 名前ごとの見た目 (毎回同じ子が同じ格好で出てくる)
+// 1人に目立つ特徴は1つだけ。みなと・ゆい・こうきは小さな個性 (ブローチ・学生服)、ひなたは最初のままの見た目
+const LOOKS = {
+  'ゆうと': { hat: 'cap', hatColor: 0xc62828, shirt: 0xf4f4f4, pants: 0x34495e, hairColor: 0x1a1210 },
+  'はると': { hair: 'slick', blazer: true, tieColor: 0x2e7d32, shirt: 0x1f2a44, pants: 0x1f2a44, hairColor: 0x0f0f0f }, // 緑のネクタイのサラリーマン
+  'そうた': { glasses: true, shirt: 0x9ec9e8, pants: 0xb8a58a, hairColor: 0x2a1a10 },
+  'みなと': { glasses: true, blazer: true, briefcase: true, shirt: 0x4a4f57, pants: 0x3a3e45, hairColor: 0x1a1210 }, // メガネのサラリーマン
+  'あおい': { hat: 'phones', hatColor: 0x333333, shirt: 0x9a9a9a, pants: 0x222222, hairColor: 0x3b2a1a },
+  'りこ': { hair: 'twin', shirt: 0xf3a6c0, pants: 0x3d5a80, hairColor: 0x2a1a10 },
+  'さくら': { hair: 'long', hairpin: 0xf2c230, shirt: 0xf4f1ea, pants: 0xb8a58a, hairColor: 0x1a1210 },
+  'ゆい': { sailor: true, skirt: 0x1f2a5a, shirt: 0xf4f4f4, pants: 0xe8b894, hairColor: 0x3b2a1a },
+  'こうき': { gakuran: true, shirt: 0x1b1d22, pants: 0x1b1d22, hairColor: 0x111111 },
+  'れん': { hat: 'straw', pack: 0x2e7d32, shirt: 0xe67e22, pants: 0x3d5a80, hairColor: 0x2a1a10 },
+  'めい': { hair: 'pony', miniRibbon: 0xe53935, shirt: 0xa8d08d, pants: 0x55595e, hairColor: 0x4a3020 },
+  'たくみ': { hat: 'headband', hatColor: 0xf4f4f4, shirt: 0x3b6fb6, pants: 0x2c2c2c, hairColor: 0x111111 },
+  'かいと': { hood: true, shirt: 0x8a8f96, pants: 0x3d5a80, hairColor: 0x2a1a10 },
+  'いつき': { hair: 'short', shirt: 0x6a4c93, pants: 0x55595e, hairColor: 0x3b2a1a },
+  'ことね': { hair: 'bob', hairpin: 0x4fc3f7, shirt: 0xf6c9a0, pants: 0x5d4037, hairColor: 0x2a1a10 },
+  'ひまり': { hair: 'bun', shirt: 0xf8bbd0, pants: 0x3d5a80, hairColor: 0x3b2a1a },
+  'そら': { hat: 'cap', hatColor: 0x1e5aa8, shirt: 0xe8e2d0, pants: 0x4e5a3a, hairColor: 0x1a1210 },
+};
+const HAIRS = [0x1a1210,0x2a1a10,0x3b2a1a,0x0f0f0f,0x5a3a20];
+
+// ===================== 建物の中 =====================
+const HX = 13, ZF = 21, HY = 4.4;   /* 部屋: x ±13、z 0 (おく) 〜 21 (入口)、高さ 4.4 */
+const blk = [];                     /* 通れない四角 { x0, x1, z0, z1 } */
+function mesh(geo, mat, x, y, z, par, sh = true){ const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = sh; m.receiveShadow = true; (par || scene).add(m); return m; }
+const box = (x0, y0, z0, x1, y1, z1, mat, par) => mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, par);
+const solid = (x0, y0, z0, x1, y1, z1, mat) => { blk.push({ x0, x1, z0, z1 }); return mat ? box(x0, y0, z0, x1, y1, z1, mat) : null; };
+const FONT = '"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif';
+function canvasTex(w, h, f, rx = 1, ry = 1, rep = true){ const [c, g] = mk(w, h); f(g, w, h); const t = tx(c, rep); if (rep) t.repeat.set(rx, ry); return t; }
+/* 字や絵の板。draw(g, w, h) を もう一度 呼ぶと 書きかわる */
+function board(w, h, px, x, y, z, ry, draw){ const [c, g] = mk(px, Math.round(px * h / w)); draw(g, c.width, c.height); const t = tx(c, false), m = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), x, y, z, null, false); m.rotation.y = ry; return { m, redraw(d2){ (d2 || draw)(g, c.width, c.height); t.needsUpdate = true; } }; }
+const txt = (g, s, x, y, size, col, al = 'center', wt = 900) => { g.fillStyle = col; g.font = `${wt} ${size}px ${FONT}`; g.textAlign = al; g.textBaseline = 'middle'; g.fillText(s, x, y); };
+const M = {
+  floor: std({ map: canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#d9d2c2'; g.fillRect(0, 0, w, h); for (let k = 0; k < 4; k++){ const x = (k % 2) * 256, y = (k >> 1) * 256; g.fillStyle = k === 0 || k === 3 ? '#ddd6c8' : '#d2cab8'; g.fillRect(x, y, 256, 256); g.save(); g.beginPath(); g.rect(x, y, 256, 256); g.clip(); for (let i = 0; i < 9; i++){ g.strokeStyle = `rgba(120,104,80,${R(.05, .2)})`; g.lineWidth = R(.6, 2.4); g.beginPath(); let px = x + R(-20, 256), py = y + R(-20, 60); g.moveTo(px, py); for (let j = 0; j < 6; j++){ px += R(-40, 70); py += R(20, 70); g.lineTo(px, py); } g.stroke(); } g.restore(); } g.strokeStyle = '#a89c84'; g.lineWidth = 3; g.strokeRect(0, 0, 256, 256); g.strokeRect(256, 256, 256, 256); }, 8, 6.5), roughness: .28, metalness: .05 }),
+  wall: std({ color: 0xece6d8, roughness: .85 }), navy: std({ color: 0x1c2e68, roughness: .6, emissive: 0x14214d, emissiveIntensity: .5 }), gold: std({ color: 0xd0a03a, roughness: .3, metalness: .7 }), ceil: std({ color: 0xf4f2ec, roughness: .95, emissive: 0xf4f2ec, emissiveIntensity: .42 }),
+  wood: std({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#6e4526'; g.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++){ g.fillStyle = `rgba(${RI(2) ? '40,20,8' : '160,110,66'},${R(.05, .2)})`; g.fillRect(0, R(0, h), w, R(1, 4)); } }, 2, 1), roughness: .45 }),
+  top: std({ color: 0x23252c, roughness: .18, metalness: .1 }), glass: std({ color: 0xcfe6f2, transparent: true, opacity: .2, roughness: .05, depthWrite: false, side: THREE.DoubleSide }), dark: std({ color: 0x23262e, roughness: .5 }), metal: std({ color: 0xb8bec8, roughness: .3, metalness: .7 }),
+  sofa: std({ color: 0x3a539c, roughness: .75, emissive: 0x22346e, emissiveIntensity: .35 }), pot: std({ color: 0xf0ece0, roughness: .5 }), leaf: std({ color: 0x3a7a3a, roughness: .9, side: THREE.DoubleSide }), leafB: std({ color: 0x57a04a, roughness: .9, side: THREE.DoubleSide }), soil: std({ color: 0x3a2a1c, roughness: 1 }), paper: std({ color: 0xfdfcf6, roughness: .9 }), rug: std({ color: 0x7a1f2b, roughness: 1 }) };
+/* 床・かべ・天井 */
+{ const f = mesh(new THREE.PlaneGeometry(HX * 2, ZF), M.floor, 0, 0, ZF / 2, null, false); f.rotation.x = -Math.PI / 2; const c = mesh(new THREE.PlaneGeometry(HX * 2, ZF), M.ceil, 0, HY, ZF / 2, null, false); c.rotation.x = Math.PI / 2; }
+solid(-HX - .3, 0, -.3, HX + .3, HY, 0, M.navy).castShadow = false; solid(-HX - .3, 0, 0, -HX, HY, ZF, M.wall).castShadow = false; solid(HX, 0, 0, HX + .3, HY, ZF, M.wall).castShadow = false;
+for (const s of [-1, 1]){ box(s * HX - (s > 0 ? .05 : 0), 0, 0, s * HX + (s < 0 ? .05 : 0), 1.0, ZF, M.wood); box(s * HX - (s > 0 ? .08 : 0), 1.0, 0, s * HX + (s < 0 ? .08 : 0), 1.07, ZF, M.gold); }
+box(-HX, HY - .28, 0, HX, HY - .2, .12, M.gold);
+/* 天井の あかり */
+const lampM = bas(0xfffbef);
+for (const x of [-8.6, 0, 8.6]) for (const z of [3.2, 8, 13, 18]){ mesh(new THREE.BoxGeometry(2.6, .06, .7), lampM, x, HY - .03, z, null, false); box(x - 1.36, HY - .05, z - .41, x + 1.36, HY - .005, z - .35, M.metal).castShadow = false; }
+scene.add(new THREE.HemisphereLight(0xfffaf0, 0xb09878, 1.35)); { const d = new THREE.DirectionalLight(0xfff4e0, 1.25); d.position.set(4, 15, 15); d.target.position.set(0, 0, 10); d.castShadow = true; d.shadow.mapSize.set(2048, 2048); Object.assign(d.shadow.camera, { left: -16, right: 16, top: 15, bottom: -15, near: 1, far: 34 }); d.shadow.bias = -.0005; d.shadow.normalBias = .03; scene.add(d, d.target); }
+for (const [x, z] of [[-6, 2.2], [6, 2.2], [11, 11]]){ const l = new THREE.PointLight(0xffe2b0, 14, 12, 1.6); l.position.set(x, 3.5, z); scene.add(l); }
+
+/* 入口がわの ガラスと 自動とびら、外の夜の街 */
+for (const s of [-1, 1]){ const a = s < 0 ? -HX : 2.1, b = s < 0 ? -2.1 : HX; blk.push({ x0: a, x1: b, z0: ZF - .1, z1: ZF + .2 }); const gl = box(a, .35, ZF + .02, b, 3.4, ZF + .06, M.glass); gl.castShadow = false; box(a, 0, ZF - .06, b, .35, ZF + .14, M.navy); for (let x = a; x <= b + .01; x += (b - a) / 4) box(x - .05, 0, ZF - .06, x + .05, 3.4, ZF + .14, M.dark); }
+box(-HX, 3.4, ZF - .08, HX, HY, ZF + .16, M.navy); blk.push({ x0: -2.2, x1: 2.2, z0: ZF, z1: ZF + .3 });
+const doorL = new THREE.Group(), doorR = new THREE.Group(); scene.add(doorL, doorR);
+for (const [g, s] of [[doorL, -1], [doorR, 1]]){ const gl = box(s < 0 ? -1.98 : .02, .06, ZF - .02, s < 0 ? -.02 : 1.98, 3.34, ZF + .02, M.glass, g); gl.castShadow = false; box(s < 0 ? -2.0 : 0, 0, ZF - .04, s < 0 ? 0 : 2.0, .12, ZF + .04, M.metal, g); box(s < 0 ? -.08 : .0, .1, ZF - .04, s < 0 ? 0 : .08, 3.34, ZF + .04, M.metal, g); }
+board(40, 12, 1024, 0, 5, 33, Math.PI, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#060a1a'); q.addColorStop(1, '#1c2444'); g.fillStyle = q; g.fillRect(0, 0, w, h); for (let i = 0; i < 34; i++){ const x = R(-20, w), bw = R(34, 90), bh = R(90, h * .95); g.fillStyle = ['#0c1226', '#10182e', '#0a0e1e'][i % 3]; g.fillRect(x, h - bh, bw, bh); for (let y = h - bh + 8; y < h - 14; y += 13) for (let xx = x + 5; xx < x + bw - 7; xx += 11) if (Math.random() < .3){ g.fillStyle = ['#ffe6a0', '#cfe0ff', '#ffd070'][RI(3)]; g.fillRect(xx, y, 5, 7); } } });
+{ const st = mesh(new THREE.PlaneGeometry(44, 12), std({ color: 0x2a2c34, roughness: .9 }), 0, -.02, ZF + 6, null, false); st.rotation.x = -Math.PI / 2; }
+{ const r = mesh(new THREE.BoxGeometry(3.6, .02, 2), M.rug, 0, .01, 19.7, null, false); }
+
+/* おくの かべ: 会社の名前 */
+board(8.1, 1.31, 1024, 0, 3.5, .06, 0, (g, w, h) => { g.fillStyle = '#14214d'; g.fillRect(0, 0, w, h); const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#fff0b0'); q.addColorStop(.5, '#e0b040'); q.addColorStop(1, '#a87818'); g.save(); g.translate(112, h / 2); g.strokeStyle = q; g.lineWidth = 11; g.beginPath(); g.arc(0, 0, 58, 0, 7); g.stroke(); txt(g, '金', 0, 4, 70, '#f0c450'); g.restore(); txt(g, 'みらい金道', 596, h * .42, 116, '#f0c450'); txt(g, '5,000円 から 1,000,000円 まで', 596, h * .84, 32, '#ffffff', 'center', 700); });
+
+/* 受付の カウンター (窓口 4つ)。番号札式 (2026-12-17 弟君「受け付けれるタイミングがないから番号札式にして」)。番号を呼ばれた窓口は mine になり、あなたが来て 話し終わるまで ほかの人は呼ばれない */
+const WX = [-6.9, -2.3, 2.3, 6.9], WIN = WX.map((x, i) => ({ i, x, npc: null, staff: null, mine: false }));
+solid(-9.4, 0, 4.1, 9.4, 1.02, 5.1, M.wood); box(-9.5, 1.02, 4.0, 9.5, 1.09, 5.25, M.top); box(-9.42, .12, 5.1, 9.42, .2, 5.13, M.gold); box(-9.42, .86, 5.1, 9.42, .92, 5.13, M.gold); solid(-HX, 0, 4.1, -9.4, 2.2, 4.3, M.navy); solid(9.4, 0, 4.1, HX, 2.2, 4.3, M.navy);
+for (const x of [-9.2, -4.6, 0, 4.6, 9.2]) box(x - .04, 1.09, 4.05, x + .04, 2.0, 5.4, M.glass).castShadow = false;
+for (const w of WIN){ w.sign = board(1.9, .46, 384, w.x, 2.24, 4.62, 0, (g, W, H) => { }); box(w.x - .97, 1.99, 4.5, w.x + .97, 2.49, 4.6, M.dark); for (const s of [-.9, .9]) box(w.x + s - .02, 2.49, 4.53, w.x + s + .02, HY, 4.57, M.metal).castShadow = false;
+  box(w.x + .5, 1.09, 4.18, w.x + .98, 1.12, 4.42, M.dark); box(w.x + .7, 1.1, 4.24, w.x + .78, 1.3, 4.3, M.dark); box(w.x + .42, 1.26, 4.24, w.x + 1.06, 1.68, 4.28, M.dark);   /* 係の パソコン */
+  box(w.x - .3, 1.09, 4.75, w.x + .3, 1.115, 5.08, M.sofa); box(w.x - .95, 1.09, 4.8, w.x - .73, 1.1, 5.1, M.paper); }
+function drawWin(w){ w.sign.redraw((g, W, H) => { g.fillStyle = w.mine ? '#c02818' : w.npc ? '#3a1a1a' : '#0c2a18'; g.fillRect(0, 0, W, H); txt(g, (w.i + 1) + '番', 54, H / 2, 46, '#ffe08a'); txt(g, w.mine ? me.no + '番の方 どうぞ' : w.npc ? w.npc.no + '番の方 受付中' : 'お待ちください', W * .62, H / 2, w.npc || w.mine ? 30 : 32, w.mine ? '#ffffff' : w.npc ? '#ffb0a0' : '#a0ffb8'); }); }
+
+/* 待合の いす (2列)。前 = -z (受付の方) を向く */
+const SEATS = [];
+for (const z of [10.4, 13.2]) for (const s of [-1, 1]){ const x0 = s < 0 ? -6.2 : 1.4, x1 = x0 + 4.8; solid(x0, .22, z - .3, x1, .46, z + .35, M.sofa); box(x0, .46, z + .22, x1, .98, z + .4, M.sofa); for (const x of [x0 + .2, x1 - .2]) box(x - .04, 0, z - .22, x + .04, .24, z + .28, M.metal); for (let k = 0; k < 4; k++){ SEATS.push({ x: x0 + .6 + k * 1.2, z: z + .02, lane: z - .86, npc: null }); if (k) box(x0 + k * 1.2 - .03, .46, z - .26, x0 + k * 1.2 + .03, .68, z + .25, M.metal); } }
+
+/* 番号札の機械・自動販売機・植木・机・時計・日数の表 */
+solid(3.0, 0, 17.4, 3.7, 1.25, 17.9, M.navy); box(3.05, 1.25, 17.42, 3.65, 1.6, 17.5, M.dark); { const b = board(.54, .3, 256, 3.35, 1.43, 17.4, Math.PI, (g, w, h) => { g.fillStyle = '#0c2a48'; g.fillRect(0, 0, w, h); txt(g, '番号札', w / 2, h / 2, 60, '#fff'); }); const c = board(.54, .3, 256, 3.35, 1.43, 17.505, 0, (g, w, h) => { g.fillStyle = '#0c2a48'; g.fillRect(0, 0, w, h); txt(g, '番号札', w / 2, h / 2, 60, '#fff'); }); for (const z of [17.395, 17.905]) board(.5, .8, 200, 3.35, .72, z, z > 17.6 ? 0 : Math.PI, (g, w, h) => { g.fillStyle = '#ffe08a'; g.fillRect(0, 0, w, h); txt(g, 'ここで', w / 2, 66, 46, '#14214d'); txt(g, '番号札を', w / 2, 130, 46, '#c02818'); txt(g, 'お取り', w / 2, 194, 46, '#14214d'); txt(g, 'ください', w / 2, 258, 46, '#14214d'); }); for (const ry of [0, Math.PI]) board(2.3, .62, 512, 3.35, 2.5, 17.65 + (ry ? -.04 : .04), ry, (g, w, h) => { g.fillStyle = '#c02818'; g.fillRect(0, 0, w, h); txt(g, '▼ 番号札はこちら ▼', w / 2, h / 2 + 2, 50, '#fff'); }); box(2.18, 2.17, 17.62, 4.52, 2.83, 17.68, M.dark); for (const x of [2.5, 4.2]) box(x - .015, 2.83, 17.63, x + .015, HY, 17.67, M.metal); }
+const DRINKS = [['緑茶', 120, '#3a8a3a'], ['麦茶', 110, '#9a5a20'], ['りんごジュース', 130, '#d83a3a'], ['オレンジジュース', 130, '#f08a20'], ['ぶどうジュース', 130, '#7a3aa0'], ['レモンジュース', 140, '#f0d020'], ['スポーツドリンク', 150, '#4aa0e8'], ['紅茶', 140, '#b8662a'], ['いちごドリンク', 160, '#f07aa0']];
+const VEND = [8.9, 10.5, 12.1].map((z, i) => ({ z, i }));
+for (const v of VEND){ const col = [0xc03030, 0x2a5ab8, 0xf0f0f0][v.i], m = std({ color: col, roughness: .35 }); solid(HX - .95, 0, v.z - .62, HX - .02, 2.05, v.z + .62, m);
+  board(1.12, 1.86, 384, HX - .957, 1.06, v.z, -Math.PI / 2, (g, w, h) => { g.fillStyle = ['#c03030', '#2a5ab8', '#e8e8e8'][v.i]; g.fillRect(0, 0, w, h); g.fillStyle = '#f8fbff'; g.fillRect(18, 18, w - 36, h * .66); for (let k = 0; k < 18; k++){ const d = DRINKS[(k + v.i * 4) % 9], x = 30 + (k % 6) * 55, y = 32 + ((k / 6) | 0) * 134; g.fillStyle = d[2]; g.beginPath(); g.roundRect(x, y, 42, 84, 8); g.fill(); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(x + 4, y + 26, 34, 26); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 5, y + 4, 6, 76); txt(g, d[1] + '円', x + 21, y + 98, 15, '#222'); g.fillStyle = '#48d060'; g.fillRect(x + 8, y + 108, 26, 8); } g.fillStyle = '#16181e'; g.fillRect(34, h * .82, w * .58, h * .13); g.fillStyle = '#30343c'; g.fillRect(w * .78, h * .74, 48, 80); g.fillStyle = '#0a0a0a'; g.fillRect(w * .78 + 10, h * .76, 28, 6); txt(g, 'つめた〜い', w * .36, h * .755, 26, v.i === 2 ? '#2a5ab8' : '#fff'); }); }
+{ mesh(new THREE.CylinderGeometry(.24, .2, .75, 18), M.metal, HX - .4, .375, 13.2); blk.push({ x0: HX - .7, x1: HX, z0: 12.95, z1: 13.45 }); mesh(new THREE.CylinderGeometry(.1, .1, .02, 14), M.dark, HX - .4, .76, 13.2); }
+function plant(x, z, s = 1){ blk.push({ x0: x - .28, x1: x + .28, z0: z - .28, z1: z + .28 }); mesh(new THREE.CylinderGeometry(.3 * s, .22 * s, .5 * s, 18), M.pot, x, .25 * s, z); mesh(new THREE.CylinderGeometry(.27 * s, .27 * s, .03, 16), M.soil, x, .49 * s, z); for (let i = 0; i < 14; i++){ const a = i * 2.4, g = new THREE.PlaneGeometry(.2 * s, 1.15 * s, 1, 5), P = g.attributes.position; for (let k = 0; k < P.count; k++){ const t = P.getY(k) / (1.15 * s) + .5; P.setX(k, P.getX(k) * Math.sin(Math.PI * (.12 + t * .86)) * 1.2); P.setZ(k, t * t * .45 * s * (.5 + (i % 4) * .25)); P.setY(k, t * 1.15 * s * (.75 + (i % 3) * .18)); } g.computeVertexNormals(); mesh(g, i % 3 ? M.leaf : M.leafB, x, .46 * s, z).rotation.y = a; } }
+plant(-12.3, 20.2, 1.15); plant(12.3, 20.2, 1.15); plant(-12.3, 5.2); plant(12.3, 5.2); plant(-7.1, 13.3, .9); plant(7.1, 13.3, .9);
+solid(-HX + .1, .72, 11.6, -HX + .95, .78, 15.2, M.wood); box(-HX + .15, 0, 11.7, -HX + .9, .72, 11.76, M.wood); box(-HX + .15, 0, 15.04, -HX + .9, .72, 15.1, M.wood); for (const z of [12.2, 13.4, 14.6]){ box(-HX + .35, .78, z - .15, -HX + .65, .785, z + .15, M.paper); const p = mesh(new THREE.CylinderGeometry(.012, .012, .2, 8), M.dark, -HX + .72, .86, z + .22); p.rotation.x = .35; }
+board(1.9, .4, 384, -HX + .07, 1.5, 13.4, Math.PI / 2, (g, w, h) => { g.fillStyle = '#14214d'; g.fillRect(0, 0, w, h); txt(g, '書類を書く机', w / 2, h / 2, 42, '#ffe08a'); });
+board(3.4, 2.3, 768, -HX + .06, 2.45, 8.6, Math.PI / 2, (g, w, h) => { g.fillStyle = '#fffaf0'; g.fillRect(0, 0, w, h); g.fillStyle = '#14214d'; g.fillRect(0, 0, w, 84); txt(g, '返すまでの日数', w / 2, 44, 48, '#ffe08a'); LOAN.STEP.forEach((n, i) => { const y = 122 + i * 55; if (i % 2 === 0){ g.fillStyle = '#f0e8d0'; g.fillRect(16, y - 26, w - 32, 52); } txt(g, yenT(n) + (i === 6 ? '' : 'から'), 490, y, 38, '#14214d', 'right'); txt(g, LOAN.daysFor(n) + '日', w - 60, y, 40, '#b03020', 'right'); }); });
+board(2.1, 2.8, 512, HX - .06, 2.35, 16.4, -Math.PI / 2, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#f8dc90'); q.addColorStop(1, '#fff8e0'); g.fillStyle = q; g.fillRect(0, 0, w, h); g.strokeStyle = '#14214d'; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12); txt(g, '計画を立てて', w / 2, 96, 58, '#14214d'); txt(g, '借りましょう', w / 2, 170, 58, '#14214d'); for (let i = 0; i < 6; i++){ g.fillStyle = i % 2 ? '#d0a03a' : '#e8c050'; g.beginPath(); g.ellipse(w / 2, 430 - i * 26, 110, 30, 0, 0, 7); g.fill(); g.strokeStyle = '#8a6418'; g.lineWidth = 3; g.stroke(); } txt(g, '円', w / 2, 300, 40, '#8a6418'); txt(g, '返す日を', w / 2, 540, 46, '#b03020'); txt(g, '過ぎたら地下労働', w / 2, 600, 46, '#b03020'); });
+box(-HX + .02, 2.0, 16.9, -HX + .06, 3.0, 19.1, M.dark);
+const clockB = board(2.1, .92, 512, -HX + .07, 2.5, 18, Math.PI / 2, () => {});
+function drawClock(){ clockB.redraw((g, w, h) => { const d = new Date(); g.fillStyle = '#0a1020'; g.fillRect(0, 0, w, h); txt(g, `${d.getMonth() + 1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`, w / 2, 52, 44, '#ffe08a'); txt(g, `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`, w / 2, 148, 104, '#8affb0'); }); }
+/* ポスター (2026-12-17 弟君の注文「ポスターを増やしてくれ」)。左の かべ 4まい・右の かべ 5まい + 自動販売機の上 1まい。絵も 全部 ここで描く */
+const coin = (g, x, y, r, t = '円') => { g.fillStyle = '#a87818'; g.beginPath(); g.arc(x, y + r * .09, r, 0, 7); g.fill(); g.fillStyle = '#f2c84a'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.strokeStyle = '#a87818'; g.lineWidth = r * .08; g.beginPath(); g.arc(x, y, r * .8, 0, 7); g.stroke(); txt(g, t, x, y + r * .05, r * .95, '#8a5a10'); };
+const burst = (g, x, y, n, r0, r1, c) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < n * 2; i++){ const a = i * Math.PI / n, r = i % 2 ? r0 : r1; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); g.fill(); };
+const bgG = (g, w, h, a, b) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, w, h); };
+const POST = {
+  desk: (g, w, h) => { bgG(g, w, h, '#0f6a8a', '#7ed0e0'); txt(g, '初めに', w / 2, 70, 56, '#fff'); txt(g, '番号札をどうぞ', w / 2, 146, 62, '#ffe86a'); for (let i = 0; i < 4; i++){ const x = 76 + i * 120; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - 50, 220, 100, 130, 14); g.fill(); txt(g, (i + 1) + '', x, 282, 84, '#0f5a7a'); txt(g, '番', x, 334, 24, '#0f5a7a'); g.fillStyle = '#1c2e68'; g.beginPath(); g.arc(x, 432, 27, 0, 7); g.fill(); g.beginPath(); g.ellipse(x, 520, 44, 56, 0, Math.PI, 0); g.fill(); g.fillStyle = '#f1c7a5'; g.beginPath(); g.arc(x, 438, 21, 0, 7); g.fill(); } g.fillStyle = '#6e4526'; g.fillRect(0, 510, w, 40); txt(g, '呼ばれた窓口へ', w / 2, 622, 58, '#123a5a'); },
+  mine: (g, w, h) => { bgG(g, w, h, '#1a1210', '#4a2c18'); for (let i = 0; i < 60; i++){ g.fillStyle = `rgba(${RI(2) ? '120,84,54' : '20,12,8'},.4)`; g.beginPath(); g.ellipse(R(0, w), R(190, h), R(14, 60), R(10, 34), R(0, 3), 0, 7); g.fill(); } const q = g.createRadialGradient(256, 330, 20, 256, 330, 230); q.addColorStop(0, 'rgba(255,200,90,.85)'); q.addColorStop(1, 'rgba(255,180,60,0)'); g.fillStyle = q; g.fillRect(0, 90, w, 480); g.strokeStyle = '#0c0806'; g.lineCap = 'round'; g.lineWidth = 34; g.beginPath(); g.moveTo(226, 470); g.lineTo(240, 350); g.lineTo(300, 310); g.stroke(); g.lineWidth = 26; g.beginPath(); g.moveTo(226, 470); g.lineTo(190, 560); g.moveTo(226, 470); g.lineTo(272, 560); g.stroke(); g.fillStyle = '#0c0806'; g.beginPath(); g.arc(250, 292, 33, 0, 7); g.fill(); g.fillStyle = '#e0b030'; g.beginPath(); g.ellipse(250, 276, 41, 26, 0, Math.PI, 0); g.fill(); g.strokeStyle = '#8a5a2a'; g.lineWidth = 13; g.beginPath(); g.moveTo(292, 330); g.lineTo(372, 218); g.stroke(); g.strokeStyle = '#b8c0c8'; g.lineWidth = 17; g.beginPath(); g.moveTo(312, 196); g.quadraticCurveTo(388, 196, 420, 270); g.stroke(); txt(g, '返す日を過ぎたら', w / 2, 66, 54, '#fff'); txt(g, '地下労働', w / 2, 142, 92, '#ff5a3a'); txt(g, '返し終わるまで帰れない', w / 2, 644, 43, '#ffd860'); },
+  days: (g, w, h) => { bgG(g, w, h, '#fff6d8', '#ffd98a'); txt(g, '5,000円で', w / 2, 80, 70, '#14214d'); txt(g, '1日', w / 2, 190, 140, '#c02818'); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(66, 290, 380, 260, 18); g.fill(); g.fillStyle = '#c02818'; g.beginPath(); g.roundRect(66, 290, 380, 58, 18); g.fill(); txt(g, 'カレンダー', 256, 320, 34, '#fff'); for (let i = 0; i < 7; i++){ const x = 110 + (i % 4) * 97, y = 398 + ((i / 4) | 0) * 98; g.strokeStyle = '#c02818'; g.lineWidth = 7; g.beginPath(); g.arc(x, y, 37, 0, 7); g.stroke(); txt(g, i + 1 + '', x, y + 2, 48, '#14214d'); } txt(g, '1,000,000円で 7日', w / 2, 630, 50, '#14214d'); },
+  rule: (g, w, h) => { bgG(g, w, h, '#1c2e68', '#3a56a8'); txt(g, '借りる前の', w / 2, 66, 52, '#fff'); txt(g, '三つの確認', w / 2, 136, 76, '#ffd860'); [['返せる金額か', '#ffd860'], ['返す日はいつか', '#8affb0'], ['何に使うか', '#ffb0a0']].forEach(([t, c], i) => { const y = 260 + i * 150; g.fillStyle = 'rgba(255,255,255,.96)'; g.beginPath(); g.roundRect(34, y - 58, 444, 116, 22); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(96, y, 42, 0, 7); g.fill(); txt(g, '一二三'[i], 96, y + 3, 50, '#14214d'); txt(g, t, 306, y + 2, 43, '#14214d'); }); },
+  yoko: (g, w, h) => { bgG(g, w, h, '#14102a', '#5a2418'); for (let i = 0; i < 9; i++){ const x = 30 + i * 57, y = 206 + Math.sin(i / 8 * Math.PI) * 34, q = g.createRadialGradient(x, y, 4, x, y, 46); q.addColorStop(0, 'rgba(255,150,60,.8)'); q.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = q; g.fillRect(x - 50, y - 50, 100, 100); g.fillStyle = i % 2 ? '#ff6a3a' : '#ffe2a8'; g.beginPath(); g.ellipse(x, y, 20, 26, 0, 0, 7); g.fill(); g.fillStyle = '#1a0a06'; g.fillRect(x - 9, y - 30, 18, 6); g.fillRect(x - 9, y + 24, 18, 6); } txt(g, 'みらい横丁', w / 2, 92, 88, '#ffd860'); g.fillStyle = '#8a1a14'; g.beginPath(); g.ellipse(256, 430, 170, 46, 0, 0, 7); g.fill(); g.fillStyle = '#f6f6f0'; g.beginPath(); g.ellipse(170, 410, 62, 30, 0, 0, 7); g.fill(); g.beginPath(); g.arc(170, 398, 52, Math.PI, 0); g.fill(); g.fillStyle = '#2a4a9a'; g.beginPath(); g.moveTo(108, 410); g.quadraticCurveTo(170, 490, 232, 410); g.fill(); g.fillStyle = '#b9813e'; g.beginPath(); g.ellipse(346, 408, 58, 20, 0, 0, 7); g.fill(); g.fillStyle = '#17110f'; g.beginPath(); g.moveTo(288, 410); g.quadraticCurveTo(346, 488, 404, 410); g.quadraticCurveTo(346, 440, 288, 410); g.fill(); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 7; for (const x of [150, 190, 330, 366]){ g.beginPath(); g.moveTo(x, 340); g.bezierCurveTo(x - 20, 316, x + 20, 300, x, 272); g.stroke(); } txt(g, '定食屋・射的・屋台・骨董品', w / 2, 560, 38, '#fff'); txt(g, '街のAS地点', w / 2, 638, 62, '#ffe2a8'); },
+  rich: (g, w, h) => { bgG(g, w, h, '#7a1020', '#e0402a'); burst(g, 256, 350, 22, 300, 620, 'rgba(255,220,90,.28)'); txt(g, '最高', w / 2, 72, 66, '#fff'); txt(g, '1,000,000円', w / 2, 158, 80, '#ffe86a'); for (let k = 0; k < 5; k++) for (let i = 0; i < 5 - k; i++) coin(g, 256 + (i - (4 - k) / 2) * 92, 530 - k * 66, 48); txt(g, '受付ですぐにお渡し', w / 2, 646, 48, '#fff'); },
+  drink: (g, w, h) => { bgG(g, w, h, '#d8f4ff', '#58b8e8'); for (let i = 0; i < 26; i++){ g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(R(0, w), R(150, h), R(5, 20), 0, 7); g.fill(); } txt(g, '自動販売機', w / 2, 70, 74, '#0a4a8a'); [['#3a8a3a', '茶'], ['#f08a20', '橙'], ['#7a3aa0', '葡']].forEach(([c, t], i) => { const x = 116 + i * 140; g.fillStyle = c; g.beginPath(); g.roundRect(x - 46, 226, 92, 300, 22); g.fill(); g.fillStyle = '#f4f4f4'; g.fillRect(x - 22, 178, 44, 50); g.fillStyle = 'rgba(255,255,255,.88)'; g.fillRect(x - 46, 316, 92, 100); txt(g, t, x, 368, 66, c); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x - 34, 240, 13, 270); }); txt(g, 'つめたい飲み物', w / 2, 592, 56, '#0a3a6a'); txt(g, '110円から', w / 2, 656, 50, '#c02818'); },
+  mall: (g, w, h) => { bgG(g, w, h, '#fff', '#ffd0e0'); txt(g, 'みらいモール', w / 2, 76, 74, '#c0306a'); g.fillStyle = '#e8eef6'; g.fillRect(56, 250, 400, 250); g.fillStyle = '#2a6ac0'; g.fillRect(56, 250, 400, 34); for (let y = 0; y < 3; y++) for (let x = 0; x < 6; x++){ g.fillStyle = (x + y) % 3 ? '#9ac8ee' : '#ffe08a'; g.fillRect(76 + x * 62, 304 + y * 48, 48, 34); } g.fillStyle = '#5a8ab0'; g.fillRect(206, 440, 100, 60); for (const [x, c] of [[120, '#ff8a3a'], [390, '#3ab07a']]){ g.fillStyle = c; g.beginPath(); g.roundRect(x - 42, 470, 84, 92, 8); g.fill(); g.strokeStyle = c; g.lineWidth = 8; g.beginPath(); g.arc(x, 472, 22, Math.PI, 0); g.stroke(); } txt(g, '買い物・食事・遊び', w / 2, 172, 48, '#5a2a44'); txt(g, '街のAD地点', w / 2, 636, 60, '#c0306a'); },
+  mascot: (g, w, h) => { bgG(g, w, h, '#ffe9a0', '#ffc04a'); burst(g, 256, 360, 16, 190, 480, 'rgba(255,255,255,.4)'); coin(g, 256, 340, 160, ''); for (const s of [-1, 1]){ g.fillStyle = '#3a2408'; g.beginPath(); g.ellipse(256 + s * 52, 316, 14, 24, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(256 + s * 52 + 5, 308, 6, 0, 7); g.fill(); g.fillStyle = 'rgba(240,90,70,.5)'; g.beginPath(); g.ellipse(256 + s * 92, 366, 22, 14, 0, 0, 7); g.fill(); g.strokeStyle = '#a87818'; g.lineWidth = 20; g.lineCap = 'round'; g.beginPath(); g.moveTo(256 + s * 152, 360); g.quadraticCurveTo(256 + s * 214, 330, 256 + s * 204, 262); g.stroke(); g.beginPath(); g.moveTo(256 + s * 56, 492); g.lineTo(256 + s * 60, 548); g.stroke(); } g.strokeStyle = '#3a2408'; g.lineWidth = 10; g.beginPath(); g.arc(256, 356, 46, .25, Math.PI - .25); g.stroke(); txt(g, '利子は なし！', w / 2, 92, 80, '#b02818'); txt(g, '借りた分だけ返せばいい', w / 2, 632, 43, '#14214d'); },
+  safe: (g, w, h) => { bgG(g, w, h, '#e4f4e0', '#8acb90'); txt(g, '少しずつ', w / 2, 74, 68, '#14502a'); txt(g, '返してもいい', w / 2, 148, 68, '#14502a'); for (let i = 0; i < 4; i++){ const bh = 250 - i * 66, x = 92 + i * 110; g.fillStyle = ['#c0402a', '#e08a2a', '#e8c030', '#3a9a4a'][i]; g.beginPath(); g.roundRect(x - 40, 510 - bh, 80, bh, 10); g.fill(); coin(g, x, 510 - bh - 36, 30); } g.strokeStyle = '#14502a'; g.lineWidth = 12; g.beginPath(); g.moveTo(40, 520); g.lineTo(472, 520); g.stroke(); txt(g, '返した分だけ、へっていく', w / 2, 590, 40, '#14502a'); txt(g, '受付へどうぞ', w / 2, 650, 46, '#b02818'); } };
+function poster(k, left, z, y, w = 1.36){ const h = w * 704 / 512, x = left ? -HX : HX, d = left ? 1 : -1, b = std({ color: 0x2a2018, roughness: .5 }); box(Math.min(x, x + d * .05), y - h / 2 - .05, z - w / 2 - .05, Math.max(x, x + d * .05), y + h / 2 + .05, z + w / 2 + .05, b).castShadow = false; board(w, h, 512, x + d * .058, y, z, left ? Math.PI / 2 : -Math.PI / 2, POST[k]); }
+poster('desk', true, 5.7, 2.35); poster('rule', true, 11.35, 2.55); poster('mascot', true, 13.1, 2.75, 1.2); poster('mine', true, 15.6, 2.4);
+poster('days', false, 5.5, 2.35); poster('safe', false, 7.2, 2.35); poster('drink', false, 10.5, 3.15, 1.3); poster('rich', false, 8.85, 3.15, 1.3); poster('yoko', false, 14.3, 2.35); poster('mall', false, 18.6, 2.35);
+/* 受付の上の 番号の表示 */
+box(10.0, 2.5, 4.3, 12.6, 3.7, 4.4, M.dark); const callB = board(2.5, 1.1, 512, 11.3, 3.1, 4.42, 0, () => {}); let callNo = 0, callWin = 0;
+function drawCall(){ callB.redraw((g, w, h) => { g.fillStyle = '#12080a'; g.fillRect(0, 0, w, h); txt(g, 'お呼び出し', w / 2, 40, 38, '#fff'); txt(g, callNo ? callNo + '番' : '---', w * .36, 142, 96, '#ff7a50'); txt(g, callNo ? (callWin + 1) + '番窓口へ' : '', w * .78, 150, 34, '#ffe08a'); }); }
+/* 借りた お札のたば (受付の台に出る) */
+const billM = std({ map: canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#d8dcc0'; g.fillRect(0, 0, w, h); g.strokeStyle = '#6a7a50'; g.lineWidth = 5; g.strokeRect(8, 8, w - 16, h - 16); txt(g, 'みらい', 78, h / 2, 34, '#4a5a38'); g.beginPath(); g.arc(188, h / 2, 34, 0, 7); g.stroke(); txt(g, '円', 188, h / 2 + 2, 38, '#4a5a38'); }, 1, 1, false), roughness: .9 });
+const cash = new THREE.Group(); scene.add(cash); cash.visible = false; let cashT = 0;
+function showCash(n, w){ cash.clear(); const k = clamp(Math.ceil(n / 50000), 1, 20); for (let i = 0; i < k; i++){ const c = (i % 4), m = mesh(new THREE.BoxGeometry(.3, .03, .15), [M.paper, M.paper, billM, M.paper, M.paper, M.paper], (c - Math.min(k - 1, 3) / 2) * .33, 1.135 + ((i / 4) | 0) * .033, 0, cash); m.rotation.y = R(-.04, .04); } cash.position.set(w.x, 0, 4.92); cash.visible = true; cashT = 5; }
+
+// ===================== 立体のチケットが 画面を流れる (2026-12-17 弟君の注文「貰うときチケット（3D）が画面に流れるように」) =====================
+/* 5000円チケットが 借りた額の分だけ (100万円なら 200枚)。はんぱな分は その額のチケット 1枚。部屋の物に かくれないように、別の場面 (fxS) を 上から重ねて描く */
+const fxS = new THREE.Scene(), fxC = new THREE.PerspectiveCamera(60, 1, .05, 30), TK = { on: false, t: 0, end: 0, list: [], odd: null }; fxS.add(new THREE.HemisphereLight(0xffffff, 0xc8a060, 1.7)); { const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(2, 4, 5); fxS.add(d); }
+const TW = .62, TH = .28, tkGeo = (() => { const sh = new THREE.Shape(), n = 14, r = .035; sh.moveTo(-TW / 2, -TH / 2); for (let i = 1; i <= n; i++) sh.lineTo(-TW / 2 + TW * i / n, -TH / 2); sh.lineTo(TW / 2, -r); sh.absarc(TW / 2, 0, r, -Math.PI / 2, Math.PI / 2, true); sh.lineTo(TW / 2, TH / 2); for (let i = n - 1; i >= 0; i--) sh.lineTo(-TW / 2 + TW * i / n, TH / 2); sh.lineTo(-TW / 2, r); sh.absarc(-TW / 2, 0, r, Math.PI / 2, -Math.PI / 2, true); sh.lineTo(-TW / 2, -TH / 2);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: .012, bevelEnabled: false, curveSegments: 8 }), P = g.attributes.position, U = g.attributes.uv, N = g.attributes.normal; for (let i = 0; i < P.count; i++){ const x = P.getX(i), back = N.getZ(i) < -.5; U.setXY(i, back ? .5 - x / TW : x / TW + .5, P.getY(i) / TH + .5); P.setZ(i, P.getZ(i) + Math.sin(x / TW * Math.PI * 1.5) * .045); } g.computeVertexNormals(); return g; })();   /* 厚みのある紙。両はしに 半円の切りこみ、ゆるく波うつ */
+const tkTex = n => canvasTex(512, 232, (g, w, h) => { const q = g.createLinearGradient(0, 0, w, h); q.addColorStop(0, '#fff3b8'); q.addColorStop(.5, '#f6cf55'); q.addColorStop(1, '#e8ae30'); g.fillStyle = q; g.fillRect(0, 0, w, h); g.strokeStyle = '#14214d'; g.lineWidth = 7; g.strokeRect(14, 14, w - 28, h - 28); g.lineWidth = 2; g.strokeRect(24, 24, w - 48, h - 48); g.setLineDash([9, 8]); g.lineWidth = 4; g.beginPath(); g.moveTo(400, 26); g.lineTo(400, h - 26); g.stroke(); g.setLineDash([]); txt(g, 'みらい金道', 214, 56, 34, '#14214d'); txt(g, yenT(n), 214, 122, 72, '#b03020'); txt(g, 'チケット', 214, 186, 34, '#14214d'); g.strokeStyle = '#b03020'; g.lineWidth = 5; g.beginPath(); g.arc(444, h / 2, 34, 0, 7); g.stroke(); txt(g, '金', 444, h / 2 + 2, 42, '#b03020'); }, 1, 1, false);
+const tkSide = std({ color: 0xfff6d8, roughness: .8 }), tkMat = n => [std({ map: tkTex(n), roughness: .45, metalness: .08 }), tkSide], tkM = new THREE.InstancedMesh(tkGeo, tkMat(5000), 200), tkO = new THREE.Object3D(); tkM.frustumCulled = false; fxS.add(tkM);
+function flowTickets(n, done){ const full = Math.floor(n / 5000), odd = n % 5000, N = full + (odd ? 1 : 0), spread = clamp(N * .16, 0, 3.4); if (TK.odd){ fxS.remove(TK.odd); TK.odd.material[0].map.dispose(); TK.odd.material[0].dispose(); TK.odd = null; } if (odd){ TK.odd = new THREE.Mesh(tkGeo, tkMat(odd)); TK.odd.frustumCulled = false; fxS.add(TK.odd); }
+  TK.list = []; for (let i = 0; i < N; i++) TK.list.push({ d: N < 2 ? 0 : spread * i / (N - 1), T: R(2.1, 3), z: N < 9 ? R(1.5, 2.3) : R(1.5, 5), y: N < 2 ? 0 : R(-.8, .8), a: R(.05, .16), f: R(2, 4), ph: R(0, 6), rx: R(-.5, .5), ry: R(-.5, .5), wx: R(1.2, 3) * (RI(2) ? 1 : -1), rz: R(-.3, .3) }); tkM.count = full; TK.on = true; TK.t = 0; TK.end = spread + 3; TK.done = done; for (let k = 0; k < Math.min(14, N + 2); k++) noiseHit(.05, .09, 2600 + k * 60, k * spread / 14 + .15); stepTickets(0); }
+function stepTickets(dt){ if (!TK.on) return; TK.t += dt; const asp = innerWidth / innerHeight, tan = Math.tan(Math.PI / 6); TK.list.forEach((q, i) => { const k = (TK.t - q.d) / q.T, hw = q.z * tan * asp + .5, u = k * q.T; if (k <= 0 || k >= 1) tkO.scale.setScalar(.0001); else tkO.scale.setScalar(1); tkO.position.set(hw - 2 * hw * clamp(k, 0, 1), q.y * q.z * tan + Math.sin(u * q.f + q.ph) * q.a * q.z * .5, -q.z); tkO.rotation.set(q.rx + Math.sin(u * q.wx + q.ph) * .9, q.ry + Math.sin(u * 1.7 + q.ph) * .7, q.rz + Math.sin(u * q.f + q.ph) * .25); tkO.updateMatrix(); if (i < tkM.count) tkM.setMatrixAt(i, tkO.matrix); else if (TK.odd){ TK.odd.position.copy(tkO.position); TK.odd.quaternion.copy(tkO.quaternion); TK.odd.scale.copy(tkO.scale); } }); tkM.instanceMatrix.needsUpdate = true; if (TK.t >= TK.end){ TK.on = false; const f = TK.done; TK.done = null; if (f) f(); } }
+function draw(){ renderer.autoClear = true; renderer.render(scene, camera); if (TK.on){ fxC.aspect = innerWidth / innerHeight; fxC.updateProjectionMatrix(); renderer.autoClear = false; renderer.clearDepth(); renderer.render(fxS, fxC); renderer.autoClear = true; } }
+
+// ===================== 人 =====================
+const LK = [{ hair: 'short' }, { hair: 'long' }, { hair: 'slick', blazer: true }, { hair: 'pony' }, { hair: 'buzz' }, { hair: 'short', glasses: true, blazer: true }, { hair: 'long', glasses: true }, { hair: 'spiky' }, { hair: 'short', hat: 'cap', hatColor: 0x34495e }, { hair: 'pony', blazer: true }, { hair: 'slick', glasses: true }, { hair: 'short', hood: true }];
+let lkN = RI(12); const npcs = [], staff = [];
+function person(look, o = {}){ const k = lkN++; const m = makePerson(Object.assign({ shirt: SHIRTS[(k * 7) % SHIRTS.length], pants: PANTS[(k * 3) % PANTS.length], hair: HAIRS[(k * 5) % HAIRS.length], skin: [0xf1c7a5, 0xe8b894, 0xd9a47f][k % 3], scale: 1 + ((k * 37) % 10) / 100, look: Object.assign({}, look) }, o)); m.group.traverse(q => { if (q.isMesh) q.castShadow = true; }); return { pos: new THREE.Vector3(), heading: 0, speedNow: 0, phase: R(0, 6), m, path: null, st: '', t: 0, say: null }; }
+for (const w of WIN){ const a = person([{ hair: 'short', blazer: true }, { hair: 'pony', blazer: true }, { hair: 'slick', glasses: true, blazer: true }, { hair: 'long', blazer: true }][w.i], { shirt: 0x1e2c5c, pants: 0x1a2240 }); a.pos.set(w.x - .1, 0, 3.35); a.home = w; w.staff = a; staff.push(a); }
+{ const a = person({ hair: 'buzz', hat: 'cap', hatColor: 0x1a2a50 }, { shirt: 0x3a5a9a, pants: 0x1a2240 }); a.pos.set(-3.1, 0, 20.1); a.heading = Math.PI; a.guard = true; staff.push(a); }   /* 入口の 警備の人 */
+/* ふきだし (近くにいる時だけ 読める) */
+function say(a, s, dur = 4){ if (a.say){ scene.remove(a.say); a.say.material.map.dispose(); a.say.material.dispose(); a.say = null; } if (!s) return; const [c, g] = mk(16, 16); g.font = `800 34px ${FONT}`; const w = Math.ceil(g.measureText(s).width) + 44; c.width = w; c.height = 66; g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.roundRect(2, 2, w - 4, 62, 18); g.fill(); g.strokeStyle = '#14214d'; g.lineWidth = 3; g.stroke(); txt(g, s, w / 2, 34, 34, '#14214d', 'center', 800);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx(c, false), depthTest: false, transparent: true, toneMapped: false })); sp.scale.set(w / 66 * .3, .3, 1); sp.renderOrder = 9; scene.add(sp); a.say = sp; a.sayT = dur; }
+/* 通り道: 場所ごとの横の道 (lane) → まん中の通路 (x = 0) → 行き先の横の道 */
+const AT = { door: { x: 0, z: 22.2, lane: 15.9 }, ticket: { x: 3.35, z: 16.95, lane: 15.9 }, win: i => ({ x: WX[i], z: 5.85, lane: 7.7 }), vend: i => ({ x: 11.4, z: VEND[i].z, lane: 7.7 }) };
+function go(a, to, done){ const f = a.at || AT.door, ax = R(-.65, .65), p = []; if (f === AT.door) p.push([R(-.6, .6), 20.2]); if (f.lane !== to.lane) p.push([f === AT.door ? ax : f.x, f.lane], [ax, f.lane], [ax, to.lane]); else p.push([f.x, f.lane]); if (to === AT.door) p.push([ax, 19.5]); else p.push([to.x, to.lane]); p.push([to.x, to.z]); a.path = p; a.at = to; a.done = done; a.sit = false; }
+let tno = 20 + RI(60); const queue = [];
+/* あなたの番号札。me.no = 番号 (0 = 持っていない)、me.win = 呼ばれた窓口 */
+const me = { me: true, no: 0, win: null, st: 'wait' }, ahead = () => queue.slice(0, queue.indexOf(me)).filter(a => !a.me).length;
+const tkC = mk(256, 320), tkT = tx(tkC[0], false), tkCard = new THREE.Mesh(new THREE.PlaneGeometry(.105, .131), new THREE.MeshBasicMaterial({ map: tkT, side: THREE.DoubleSide, toneMapped: false })); tkCard.position.set(.2, -.15, -.36); tkCard.rotation.set(-.2, -.3, -.08); tkCard.visible = false; camera.add(tkCard);   /* 手に持っている番号札 */
+function drawTick(){ const e = $('tick'); e.style.display = me.no ? 'block' : 'none'; tkCard.visible = !!me.no; e.className = me.win ? 'on' : ''; if (me.no) e.innerHTML = me.win ? `あなたの番です<b>${me.win.i + 1}番窓口へ</b>番号札 ${me.no}番` : `あなたの番号札<b>${me.no}番</b>${ahead() ? `あと${ahead()}人` : '次に呼ばれます'}`; }
+function takeTicket(){ me.no = ++tno; me.win = null; queue.push(me); const g = tkC[1]; g.fillStyle = '#fffdf4'; g.fillRect(0, 0, 256, 320); g.strokeStyle = '#14214d'; g.lineWidth = 8; g.strokeRect(8, 8, 240, 304); txt(g, 'みらい金道', 128, 48, 34, '#14214d'); txt(g, me.no + '', 128, 160, 130, '#c02818'); txt(g, '番でお待ちください', 128, 266, 25, '#14214d'); tkT.needsUpdate = true; noiseHit(.12, .22, 3200); setTimeout(() => beep(1175, .07, .1), 220); showMsg(`番号札 ${me.no}番を取った`, 2.2); drawTick(); }
+function callMe(w){ me.win = w; w.mine = true; callNo = me.no; callWin = w.i; drawCall(); drawWin(w); for (let k = 0; k < 2; k++){ setTimeout(() => beep(988, .12, .16), k * 620); setTimeout(() => beep(784, .12, .26), k * 620 + 190); } say(w.staff, `${me.no}番の方、どうぞ`, 6); showMsg(`${me.no}番の方、${w.i + 1}番窓口へどうぞ`, 4); ringM.position.set(w.x, .012, 6.1); ringM.visible = true; drawTick(); }
+function endTicket(){ const w = me.win; me.no = 0; me.win = null; ringM.visible = false; if (w){ w.mine = false; w.nt = clockT + 2.5; drawWin(w); } drawTick(); }
+const ringM = new THREE.Mesh(new THREE.RingGeometry(.42, .62, 40), new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: .8, depthWrite: false })); ringM.rotation.x = -Math.PI / 2; ringM.visible = false; scene.add(ringM);   /* 呼ばれた窓口の前の 光る輪 */
+const AMTS = [5000, 8000, 10000, 20000, 30000, 50000, 70000, 100000, 150000, 300000];
+function freeSeat(a){ if (a.seat){ a.seat.npc = null; a.seat = null; } }
+function enterNpc(a, quick){ a.hid = false; a.m.group.visible = true; a.at = AT.door; a.pos.set(R(-.5, .5), 0, 22.2); a.st = 'in'; a.amt = AMTS[RI(AMTS.length)]; a.back = Math.random() < .3;
+  const toSeat = () => { a.no = ++tno; const s = SEATS.filter(q => !q.npc); const seat = s[RI(s.length)]; seat.npc = a; a.seat = seat; queue.push(a); a.st = 'toSeat'; const fin = () => { a.st = 'wait'; a.sit = true; a.heading = Math.PI; }; if (quick){ a.at = seat; a.pos.set(seat.x, 0, seat.z); fin(); } else go(a, seat, fin); };
+  if (quick) toSeat(); else { beep(1047, .05, .1); setTimeout(() => beep(1319, .05, .14), 110); go(a, AT.ticket, () => { a.st = 'ticket'; a.heading = 0; a.t = 1.4; a.next = toSeat; }); } }
+function toDesk(a, w){ freeSeat(a); w.npc = a; a.win = w; a.st = 'toDesk'; callNo = a.no; callWin = w.i; drawCall(); drawWin(w); beep(988, .06, .14); setTimeout(() => beep(784, .06, .2), 170);
+  go(a, AT.win(w.i), () => { a.heading = Math.PI; a.st = 'desk'; const S = w.staff; a.line = 0; a.lines = a.back ? [[S, 'いらっしゃいませ'], [a, `${yenT(a.amt)}を返しに来ました`], [S, 'お預かりします'], [S, 'ありがとうございました']] : [[S, 'いらっしゃいませ'], [a, `${yenT(a.amt)}を借りたいです`], [S, `返す日は、${LOAN.daysFor(a.amt)}日後です`], [S, '過ぎたら、地下労働ですよ'], [a, '分かりました'], [S, 'こちらがお金です']]; a.t = .6; }); }
+function leaveNpc(a){ a.st = 'out'; go(a, AT.door, () => { a.st = 'gone'; a.hid = true; a.m.group.visible = false; a.t = R(3, 14); say(a, ''); }); }
+for (let i = 0; i < 9; i++){ const a = person(LK[i]); npcs.push(a); if (i < 5) enterNpc(a, true); else { a.st = 'gone'; a.hid = true; a.m.group.visible = false; a.t = 2 + (i - 5) * 5; } }
+function pose(a, dt){ if (a.sit){ a.m.group.position.set(a.pos.x, -.38, a.pos.z + .05); a.m.group.rotation.set(0, a.heading, 0, 'YXZ'); a.m.legL.rotation.x = a.m.legR.rotation.x = -1.5; a.m.armL.rotation.x = a.m.armR.rotation.x = -.5; } else animModel(a, dt);
+  if (a.say){ a.sayT -= dt; a.say.position.set(a.pos.x, (a.sit ? 1.6 : 2.08) * a.m.scale, a.pos.z); a.say.visible = !player || Math.hypot(a.pos.x - player.pos.x, a.pos.z - player.pos.z) < 9; if (a.sayT <= 0) say(a, ''); } }
+function stepNpc(a, dt){ a.t -= dt; if (a.hid){ if (a.t <= 0 && SEATS.some(s => !s.npc)) enterNpc(a, false); return; }
+  if (a.path){ const q = a.path[0], dx = q[0] - a.pos.x, dz = q[1] - a.pos.z, d = Math.hypot(dx, dz), sp = 1.55;
+    /* あなたが すぐ前に立っていたら 止まる */ const bl = player && d > .05 && Math.hypot(player.pos.x - a.pos.x - dx / d * .6, player.pos.z - a.pos.z - dz / d * .6) < .5;
+    if (bl && (a.blT = (a.blT || 0) + dt) < 2.5) a.speedNow = 0; else { if (!bl) a.blT = 0; const m = Math.min(d, sp * dt); if (d > .02){ a.pos.x += dx / d * m; a.pos.z += dz / d * m; let h = Math.atan2(dx, dz) - a.heading; while (h > Math.PI) h -= 6.2832; while (h < -Math.PI) h += 6.2832; a.heading += h * Math.min(1, dt * 9); } a.speedNow = sp; if (d - m < .06){ a.path.shift(); if (!a.path.length){ a.path = null; a.speedNow = 0; const f = a.done; a.done = null; if (f) f(); } } } }
+  else if (a.st === 'ticket'){ a.reach = a.t > .5; if (a.t <= 0){ a.reach = false; a.next(); } }
+  else if (a.st === 'desk'){ if (a.t <= 0){ if (a.line < a.lines.length){ const [w, s] = a.lines[a.line++]; say(w, s, 2.3); a.t = 2.6; } else { const w = a.win; w.npc = null; a.win = null; drawWin(w); if (Math.random() < .45){ const v = VEND.filter(v => !v.npc); if (v.length){ const k = v[RI(v.length)]; k.npc = a; a.st = 'toVend'; go(a, AT.vend(k.i), () => { a.heading = Math.PI / 2; a.st = 'vend'; a.vend = k; a.t = 4; }); return; } } leaveNpc(a); } } }
+  else if (a.st === 'vend'){ a.reach = a.t > 1.2; if (a.t <= 0){ a.reach = false; a.vend.npc = null; a.vend = null; thump(90, .15, .12); leaveNpc(a); } } }
+function stepStaff(a, dt){ if (!a.guard){ const w = a.home, near1 = w.mine && player && player.pos.z < 8.6 && Math.abs(player.pos.x - w.x) < 1.8; a.heading = 0; a.reach = !near1 && !w.npc && Math.sin(clockT * .5 + w.i * 2) > -.2; if (near1 && !a.met){ a.met = true; a.bow = 1.2; say(a, 'いらっしゃいませ。ご用件をどうぞ', 4); } if (!w.mine) a.met = false; }
+  pose(a, dt); if (a.bow > 0){ a.bow -= dt; a.m.group.rotation.x = Math.sin(clamp(a.bow / 1.2, 0, 1) * Math.PI) * .42; } }
+
+// ===================== あなた・画面の表示 =====================
+const keys = {}; let state = 'title', paused = false, locked = false, ui = null, yaw = 0, pitch = 0, bob = 0, msgT = 0, eTap = false, clockT = 0, secT = 0, leaving = false;
+function showMsg(t, d){ $('msg').textContent = t; $('msg').style.opacity = 1; msgT = d; }
+function drawYen(){ if (!window.WALLET) return; const L = LOAN.list(); let h = '所持金 ' + yenT(WALLET.get().yen); if (L.length){ const n = L.reduce((a, b) => a.due < b.due ? a : b); h += `<small>借りているお金 ${yenT(LOAN.total())}</small><small class="${LOAN.left(n) < 0 ? 'late' : ''}">次に返す日 ${dayT(n.due).slice(5)}（${LOAN.leftT(n)}）</small>`; } $('yen').innerHTML = h; }
+const near = () => { const p = player.pos; if (p.z > 19.1 && Math.abs(p.x) < 2) return { k: 'door' }; if (Math.hypot(p.x - 3.35, p.z - 17.65) < 1.45) return { k: 'tick' }; if (p.z < 7.2) for (const w of WIN) if (Math.abs(p.x - w.x) < 1.5) return { k: 'desk', w }; if (p.x > 10.6) for (const v of VEND) if (Math.abs(p.z - v.z) < .78) return { k: 'vend', v }; return null; };
+function update(dt){ clockT += dt; if ((secT -= dt) <= 0){ secT = 1; drawClock(); drawYen(); if (me.no) drawTick(); } if (ringM.visible) ringM.material.opacity = .55 + Math.sin(clockT * 5) * .35;
+  for (const w of WIN) if (!w.npc && !w.mine && queue.length){ const i = queue.findIndex(a => a.st === 'wait'); if (i >= 0 && clockT > (w.nt || 0)){ const a = queue.splice(i, 1)[0]; w.nt = clockT + 3; if (a.me) callMe(w); else toDesk(a, w); drawTick(); break; } }
+  for (const a of npcs){ stepNpc(a, dt); if (!a.hid) pose(a, dt); } for (const a of staff) stepStaff(a, dt);
+  const op = npcs.some(a => !a.hid && a.pos.z > 18.6) || (player && player.pos.z > 18.2), dx = clamp((op ? 1.9 : 0) - doorR.position.x, -dt * 3.2, dt * 3.2); doorR.position.x += dx; doorL.position.x = -doorR.position.x;
+  stepTickets(dt); if (cash.visible && (cashT -= dt) <= 0) cash.visible = false; if (msgT > 0 && (msgT -= dt) <= 0) $('msg').style.opacity = 0;
+  if (!player) return; const p = player.pos;
+  if (!ui){ const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0); let x = -Math.sin(yaw) * f + Math.cos(yaw) * s, z = -Math.cos(yaw) * f - Math.sin(yaw) * s; const l = Math.hypot(x, z), sp = keys.ShiftLeft || keys.ShiftRight ? 5.2 : 3; if (l){ const ox = p.x, oz = p.z; p.x += x / l * sp * dt; p.z += z / l * sp * dt;
+      for (const b of blk){ const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1), ex = p.x - cx, ez = p.z - cz, d = Math.hypot(ex, ez); if (d < .3){ if (d > 1e-5){ p.x = cx + ex / d * .3; p.z = cz + ez / d * .3; } else { p.x = ox; p.z = oz; } } }
+      for (const a of [...npcs, ...staff]) if (!a.hid && !a.sit){ const ex = p.x - a.pos.x, ez = p.z - a.pos.z, d = Math.hypot(ex, ez); if (d < .5 && d > 1e-5){ p.x = a.pos.x + ex / d * .5; p.z = a.pos.z + ez / d * .5; } }
+      p.x = clamp(p.x, -HX + .3, HX - .3); p.z = clamp(p.z, 5.4, ZF - .35); bob += Math.hypot(p.x - ox, p.z - oz) * 3; } }
+  camera.position.set(p.x, 1.6 + Math.sin(bob) * .025, p.z); camera.rotation.set(pitch, yaw, 0);
+  const q = ui || leaving ? null : near(); let t = ''; if (q){ if (q.k === 'door') t = 'E（コントローラーは A）：外へ出る（街へもどる）'; else if (q.k === 'vend') t = q.v.npc ? 'ほかのお客さんが使っている' : 'E（コントローラーは A）：飲み物を買う'; else if (q.k === 'tick') t = me.no ? `番号札 ${me.no}番を持っている` : 'E（コントローラーは A）：番号札を取る'; else t = q.w.mine ? `E（コントローラーは A）：${q.w.i + 1}番の受付と話す（借りる・返す）` : me.win ? `あなたの番号は、${me.win.i + 1}番窓口で呼ばれている` : me.no ? `番号を呼ばれるまで待つ（あなたは ${me.no}番・${ahead() ? `あと${ahead()}人` : '次に呼ばれます'}）` : '先に、入口の近くの機械で番号札を取る'; }
+  $('prompt').style.display = t ? 'block' : 'none'; $('prompt').textContent = t;
+  if (eTap && q){ if (q.k === 'door'){ leaving = true; $('fade').style.opacity = 1; beep(784, .1, .15); setTimeout(() => { location.href = '街.html'; }, 450); } else if (q.k === 'vend' && !q.v.npc) openVend(); else if (q.k === 'tick'){ if (!me.no) takeTicket(); } else if (q.k === 'desk' && q.w.mine) openDesk(q.w); }
+  eTap = false; }
+
+// ===================== 受付の画面 =====================
+let raw = 0, first = true, deskW = WIN[1];   /* first = 最初の1字は 打ち直し */
+function openUI(id){ ui = id; for (const k in keys) keys[k] = false; $(id).classList.add('on'); if (document.pointerLockElement) document.exitPointerLock(); }
+function closeUI(){ if (!ui) return; $(ui).classList.remove('on'); if (ui === 'desk') endTicket(); ui = null; for (const k in keys) keys[k] = false; drawYen(); if (!lockFailed) tryLock(); }
+const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
+function openDesk(w){ deskW = w; openUI('desk'); deskTop(); }
+function deskTop(msg){ const L = LOAN.list(), tot = LOAN.total(); $('deskIn').innerHTML = `<h2>${deskW.i + 1}番窓口</h2><p>${msg || 'いらっしゃいませ。どちらにしますか？'}</p><table class="facts"><tr><td>所持金</td><td>${yenT(WALLET.get().yen)}</td></tr><tr><td>借りているお金</td><td>${yenT(tot)}</td></tr><tr><td>あと借りられるお金</td><td>${yenT(LOAN.room())}</td></tr></table><div class="row"><button class="go" id="dB" ${LOAN.room() < LOAN.MIN ? 'disabled' : ''}>お金を借りる</button><button class="go" id="dR" ${L.length ? '' : 'disabled'}>お金を返す</button><button id="dC">とじる</button></div>`;
+  on('dB', () => { raw = LOAN.MIN; deskBorrow(); }); on('dR', () => deskRepay()); on('dC', closeUI); }
+const eff = () => LOAN.fix(raw);
+function deskBorrow(){ first = true; $('deskIn').innerHTML = `<h2>いくら借りますか？</h2><div id="amt"></div><div id="note"></div><div class="two"><div class="pad">${[7, 8, 9, 4, 5, 6, 1, 2, 3].map(n => `<button data-n="${n}">${n}</button>`).join('')}<button data-n="c" style="font-size:15px">全部消す</button><button data-n="0">0</button><button data-n="b" style="font-size:15px">1字消す</button></div><div><div class="step">${[1000, 10000, 100000, -1000, -10000, -100000].map(n => `<button data-s="${n}">${n > 0 ? '＋' : '−'}${Math.abs(n).toLocaleString()}</button>`).join('')}</div><table class="facts"><tr><td>返すまでの日数</td><td id="fD"></td></tr><tr><td>返す日</td><td id="fT"></td></tr><tr><td>返すお金（利子なし）</td><td id="fB"></td></tr></table></div></div><div class="row"><button class="go" id="bN">この金額にする</button><button id="bC">もどる</button></div>`;
+  $('deskIn').querySelectorAll('[data-n]').forEach(b => b.onclick = () => padKey(b.dataset.n)); $('deskIn').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { raw = clamp(eff() + +b.dataset.s, LOAN.MIN, LOAN.room()); first = true; beep(880, .04, .05); drawAmt(); }); on('bN', deskSign); on('bC', () => deskTop()); drawAmt(); }
+function padKey(k){ if (!$('amt')) return; beep(760, .04, .04); if (first && /\d/.test(k)) raw = 0; first = false; if (k === 'c') raw = 0; else if (k === 'b') raw = Math.floor(raw / 10); else { const v = raw * 10 + +k; if (v <= 9999999) raw = v; } drawAmt(); }
+function bad(){ const n = eff(); return n < LOAN.MIN ? `${yenT(LOAN.MIN)}から借りられます` : n > LOAN.MAX ? `一番多くて${yenT(LOAN.MAX)}までです` : n > LOAN.room() ? `今借りられるのは、あと${yenT(LOAN.room())}までです` : ''; }
+function drawAmt(){ if (!$('amt')) return; const n = eff(), b = bad(); $('amt').textContent = yenT(raw); $('note').textContent = b || (raw % 10 ? `一の位は0になります → ${yenT(n)}` : ''); $('fD').textContent = b ? '−' : LOAN.daysFor(n) + '日'; $('fT').textContent = b ? '−' : dayT(LOAN.dueOf(LOAN.daysFor(n))); $('fB').textContent = b ? '−' : yenT(n); $('bN').disabled = !!b; }
+function deskSign(){ if (bad()) return; raw = eff(); const d = LOAN.daysFor(raw); $('deskIn').innerHTML = `<h2>この内容でいいですか？</h2><table class="facts"><tr><td>借りるお金</td><td style="font-size:26px">${yenT(raw)}</td></tr><tr><td>返すお金（利子なし）</td><td>${yenT(raw)}</td></tr><tr><td>返す日</td><td>${dayT(LOAN.dueOf(d))}（${d}日後）</td></tr><tr><td>返す日までに返せないと</td><td style="color:#b03020">返し終わるまで地下労働</td></tr><tr><td>借りた後の所持金</td><td>${yenT(WALLET.get().yen + raw)}</td></tr></table><div class="row"><button class="go" id="sN">借りる</button><button id="sC">もどる</button></div>`;
+  on('sN', () => { const l = LOAN.borrow(raw); if (!l) return deskTop('手続きができませんでした。'); showCash(l.amt, deskW); beep(1047, .08, .1); setTimeout(() => beep(1319, .08, .16), 110); deskTop(`${yenT(l.amt)}をお渡ししました。返す日は、${dayT(l.due)}（${l.days}日後）です。`); drawYen(); $('desk').classList.remove('on'); showMsg(`${yenT(l.amt)}を受け取った！`, 3); flowTickets(l.amt, () => { if (ui === 'desk') $('desk').classList.add('on'); }); }); on('sC', deskBorrow); }
+function deskRepay(msg){ const L = LOAN.list(), y = WALLET.get().yen; if (!L.length) return deskTop(msg || '借りているお金は、ありません。');
+  $('deskIn').innerHTML = `<h2>どれを返しますか？</h2><p>${msg || ''}所持金 ${yenT(y)}</p>${[...L].sort((a, b) => a.due - b.due).map(l => `<div class="loan ${LOAN.left(l) < 0 ? 'late' : ''}"><b>のこり ${yenT(l.left)}</b>（借りたお金 ${yenT(l.amt)}）<br>返す日 ${dayT(l.due)}　${LOAN.leftT(l)}<div class="row">${[[l.left, '全部返す'], [10000, '1万円返す'], [1000, '1,000円返す']].filter(([n], i) => !i || n < l.left).map(([n, t]) => `<button data-id="${l.id}" data-p="${n}" ${y < n ? 'disabled' : ''}>${t}</button>`).join('')}</div></div>`).join('')}<div class="row"><button id="rC">もどる</button></div>`;
+  $('deskIn').querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const n = LOAN.repay(+b.dataset.id, +b.dataset.p); beep(988, .08, .12); drawYen(); deskRepay(n ? `${yenT(n)}を受け取りました。` : 'お金が足りません。'); }); on('rC', () => deskTop()); }
+// ===================== 自動販売機 =====================
+function openVend(){ openUI('vend'); drawVend(); }
+function drawVend(msg){ const y = WALLET.get().yen; $('vendIn').innerHTML = `<h2>自動販売機</h2><p>${msg || '飲み物をえらんでください。'}　所持金 ${yenT(y)}</p><div class="drinks">${DRINKS.map((d, i) => `<button data-d="${i}" ${y < d[1] ? 'disabled' : ''}><i style="background:${d[2]}"></i>${d[0]}<span>${d[1]}円</span></button>`).join('')}</div><div class="row"><button id="vC">とじる</button></div>`;
+  $('vendIn').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const d = DRINKS[+b.dataset.d]; if (!WALLET.spend(d[1], { name: d[0], shop: '飲み物', t: Date.now() })) return drawVend('お金が足りません。'); beep(1320, .07, .08); setTimeout(() => thump(80, .4, .2), 260); drawYen(); drawVend(`「${d[0]}」を買った。持ち物に入った（街やみらいモールで I を押すと飲める）。`); }); on('vC', closeUI); }
+
+// ===================== 始め方・操作 =====================
+let lockFailed = false;
+function tryLock(){ try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e){} }
+function startGame(){ initAudio(); player = { pos: new THREE.Vector3(0, 0, 18.9), isPlayer: true }; yaw = 0; pitch = 0; state = 'play'; paused = false; $('title').classList.remove('on'); $('hud').style.display = 'block'; drawYen(); showMsg('先に、番号札を取ってください', 3.5); if (!lockFailed) tryLock(); }
+function setPaused(p){ paused = p; $('pause').classList.toggle('on', p); if (p) for (const k in keys) keys[k] = false; else clock.getDelta(); }
+$('startBtn').onclick = startGame; const resume = () => { setPaused(false); if (!lockFailed) tryLock(); }; $('resumeBtn').onclick = resume; $('pause').onclick = e => { if (e.target === $('pause')) resume(); };
+document.addEventListener('pointerlockerror', () => { lockFailed = true; });
+canvas.addEventListener('click', () => { if (state === 'play' && !locked && !ui) tryLock(); });
+document.addEventListener('pointerlockchange', () => { const was = locked; locked = document.pointerLockElement === canvas; if (state !== 'play' || ui || leaving) return; if (was && !locked) setPaused(true); else if (locked && paused) setPaused(false); });
+document.addEventListener('mousemove', e => { if (state !== 'play' || paused || ui) return; const k = locked ? .0022 : e.buttons & 1 ? .005 : 0; yaw -= e.movementX * k; pitch = clamp(pitch - e.movementY * k, -1.3, 1.3); });
+addEventListener('keydown', e => {
+  if (ui){ if (e.code === 'Escape'){ const b = $(ui).querySelector('#bC,#sC,#rC,#dC,#vC'); if (b) b.click(); e.preventDefault(); } else if ($('amt') && ui === 'desk'){ const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code); if (m) padKey(m[1]); else if (e.code === 'Backspace') padKey('b'); else if (e.code === 'Enter' && !e.repeat){ e.preventDefault(); deskSign(); } } return; }
+  if ((e.code === 'Escape' || e.code === 'KeyP') && state === 'play' && !locked){ setPaused(!paused); e.preventDefault(); return; } if (e.code === 'KeyP' && state === 'play' && locked){ document.exitPointerLock(); return; }
+  if (state === 'play' && !paused && !e.repeat && e.code === 'KeyE') eTap = true; keys[e.code] = true; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+// ===================== ループ =====================
+const clock = new THREE.Clock(); let titleT = 0, lastTick = 0;
+for (const w of WIN) drawWin(w); drawCall(); drawClock();
+function loop(){ requestAnimationFrame(loop); tick(); } setInterval(() => { if (performance.now() - lastTick > 120) tick(); }, 33);
+function tick(){ lastTick = performance.now(); const real = Math.min(.25, clock.getDelta()), n = Math.max(1, Math.ceil(real / .04)), dt = real / n; if (!paused && dt > 0) for (let i = 0; i < n; i++) update(dt);
+  if (state === 'title'){ titleT += real; camera.position.set(Math.sin(titleT * .12) * 5, 2.6, 18.6); camera.lookAt(0, 1.7, 5); } draw(); }
+window.__ready = true;
+window.__game = { get state(){ return state; }, get player(){ return player; }, get ui(){ return ui; }, get paused(){ return paused; }, set paused(p){ paused = p; }, npcs, staff, WIN, SEATS, queue, me, blk, keys, LOAN, DRINKS, near, setView(y, p){ yaw = y; pitch = p; }, tapE(){ eTap = true; }, sim(sec, render){ const n = Math.round(sec / .0333); for (let i = 0; i < n; i++) update(.0333); if (render) draw(); }, TK };
+loop();
+</script>
+<!-- ===== 実績 (全ゲーム共通。ブラウザに保存される) ===== -->
+<style>
+#achToast{position:fixed;left:50%;top:70px;transform:translate(-50%,-20px);background:linear-gradient(180deg,#ffe08a,#e9b400);color:#1a1200;font-weight:800;font-size:20px;padding:10px 22px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.5);opacity:0;transition:opacity .4s,transform .4s;z-index:60;pointer-events:none;white-space:nowrap}
+#achToast.on{opacity:1;transform:translate(-50%,0)}
+#achToast small{display:block;font-size:13px;font-weight:700;opacity:.8}
+#achBook{z-index:40}
+#achBook .ach{display:flex;gap:12px;align-items:center;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px 12px;margin:8px 0;background:rgba(255,255,255,.04)}
+#achBook .ach .no{font-size:13px;color:#aab;width:34px;text-align:center}
+#achBook .ach .ic{font-size:26px;width:36px;text-align:center}
+#achBook .ach .nm{font-size:19px;font-weight:800}
+#achBook .ach .how{font-size:14px;color:#cfd6e4;line-height:1.5}
+#achBook .ach .dt{font-size:12px;color:#9ab}
+#achBook .ach.lock{opacity:.75}
+#achBook .ach.lock .nm{color:#8a8f9e;letter-spacing:4px}
+#achBook .ach.got{border-color:#e9b400;background:rgba(233,180,0,.1)}
+#achCount{color:#ffe08a;font-weight:700;margin:4px 0 6px}
+</style>
+<div id="achToast"></div>
+<div class="screen" id="achBook"><div class="panel">
+  <h2>実績図鑑</h2>
+  <div id="achCount"></div>
+  <div id="achList"></div>
+  <button class="big" id="achClose">とじる</button>
+  <button class="sub" id="achReborn">リボーン（実績を0個からやり直す）</button>
+</div></div>
+<script>
+(function(){
+  var KEY = 'deathgame_achievements_v1';
+  var LIST = [
+    { id: '01', name: '当り屋',     how: 'おみくじデスゲームで、自分から火矢に当たりに行って死亡する' },
+    { id: '02', name: 'プロ',       how: '全ゲームを20回ずつクリアする' },
+    { id: '03', name: '裏切り者',   how: '首輪マーク当てゲームで、3人だまして殺す' },
+    { id: '04', name: 'ディーラー', how: '地下ブラックジャックを15回クリアする' },
+    { id: '05', name: '知ってた',   how: 'トンネル逃亡ゲームを10回クリアする' },
+    { id: '06', name: '騙された人', how: '首輪マーク当てゲームで、20回マークをまちがえて死亡する' },
+    { id: '07', name: '猛獣ハンター', how: '猛獣ハンターで、猛獣を合計20匹たおす' },
+    { id: '08', name: '運動音痴',   how: 'ドローンレーザーで10回死亡する' },
+    { id: '09', name: '爆弾マニア', how: '缶蹴りで5回死亡する' },
+    { id: '10', name: 'やらかしくん', how: 'L字マンション鬼ごっこで、3回エレベーターを落とす' },
+    { id: '11', name: '連帯責任', how: 'L字マンション鬼ごっこで、自分でグループを作り、仲間が1人以上欠けた状態で死亡する' }
+  ];
+  var GAMES = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'hunter', 'kankeri', 'drone', 'quiz', 'snow', 'survey', 'tower', 'footprint', 'shopping', 'balance', 'disaster', 'labyrinth', 'survival', 'royale', 'rope', 'hotel', 'steel', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio', 'park', 'wash'];
+  function fresh(){ return { unlocked: {}, clears: {}, stats: {} }; }
+  function load(){ try { var d = JSON.parse(localStorage.getItem(KEY)); if (d && d.unlocked) return d; } catch (e){} return fresh(); }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e){} }
+  var D = load();
+  var byId = function(id){ for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; };
+  var toastQ = [], toastOn = false;
+  function toast(a){ toastQ.push(a); if (!toastOn) nextToast(); }
+  function nextToast(){
+    var a = toastQ.shift(), el = document.getElementById('achToast'); if (!a){ toastOn = false; return; }
+    toastOn = true; el.innerHTML = '<small>実績解除！</small>' + a.id + '　' + a.name; el.classList.add('on');
+    setTimeout(function(){ el.classList.remove('on'); setTimeout(nextToast, 500); }, 3200);
+  }
+  function unlock(id){ D = load(); if (D.unlocked[id]) return; D.unlocked[id] = Date.now(); save(); var a = byId(id); if (a) toast(a); }
+  function check(){
+    var c = D.clears, s = D.stats;
+    if (GAMES.every(function(g){ return (c[g] || 0) >= 20; })) unlock('02');
+    if ((s.tricked || 0) >= 3) unlock('03');
+    if ((c.bj || 0) >= 15) unlock('04');
+    if ((c.tunnel || 0) >= 10) unlock('05');
+    if ((s.wrongDeaths || 0) >= 20) unlock('06');
+    if ((s.beastKills || 0) >= 20) unlock('07');
+    if ((s.droneDeaths || 0) >= 10) unlock('08');
+    if ((s.canDeaths || 0) >= 5) unlock('09');
+    if ((s.elevDrops || 0) >= 3) unlock('10');
+  }
+  function render(){
+    D = load();
+    var got = LIST.filter(function(a){ return D.unlocked[a.id]; }).length;
+    document.getElementById('achCount').textContent = '解除した実績：' + got + ' ／ ' + LIST.length;
+    document.getElementById('achList').innerHTML = LIST.map(function(a){
+      var t = D.unlocked[a.id];
+      if (t){ var d = new Date(t); return '<div class="ach got"><div class="no">' + a.id + '</div><div class="ic">🏆</div><div><div class="nm">' + a.name + '</div><div class="how">' + a.how + '</div><div class="dt">' + (d.getMonth() + 1) + '月' + d.getDate() + '日に解除</div></div></div>'; }
+      return '<div class="ach lock"><div class="no">' + a.id + '</div><div class="ic">🔒</div><div><div class="nm">？？？</div><div class="how">解除方法：' + a.how + '</div></div></div>';
+    }).join('');
+  }
+  function open(){ render(); document.getElementById('achBook').classList.add('on'); }
+  /* おさいふ (みらいモールで使えるお金。ゲームをクリアするとチケットがもらえる。実績のリボーンでは消えない) */
+  var WKEY = 'mirai_wallet_v1';
+  function wload(){ try { var w = JSON.parse(localStorage.getItem(WKEY)); if (w && typeof w.yen === 'number'){ w.items = w.items || []; w.log = w.log || []; return w; } } catch (e){} return { yen: 0, items: [], log: [] }; }
+  function wsave(w){ try { localStorage.setItem(WKEY, JSON.stringify(w)); } catch (e){} }
+  function wtoast(t){ var el = document.getElementById('walletToast'); if (!el){ el = document.createElement('div'); el.id = 'walletToast'; el.style.cssText = 'position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:99998;background:linear-gradient(#fff8d0,#f4d060);color:#5a3a00;font:bold 20px "BIZ UDPGothic","Hiragino Sans",sans-serif;padding:12px 24px;border-radius:12px;border:3px solid #c08a10;box-shadow:0 6px 20px rgba(0,0,0,.45);opacity:0;transition:opacity .4s;pointer-events:none;text-align:center;line-height:1.5'; document.body.appendChild(el); } el.innerHTML = t; el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(function(){ el.style.opacity = 0; }, 4500); }
+  /* 着られる物 (名前 → どこに着るか・見た目の変化)。同じ場所の物は1つだけ */
+  var WEAR = {
+    '白いTシャツ': { at: '服', set: { shirt: 0xf4f4f4 } }, '恐竜のTシャツ': { at: '服', set: { shirt: 0x3a9a4a } }, 'しましまTシャツ': { at: '服', set: { shirt: 0x2e5aa8, stripe: true } },
+    'ワイシャツ': { at: '服', set: { shirt: 0xf8f8f8 } }, 'ジャケット': { at: '服', set: { shirt: 0x2a2e3a, blazer: true } }, 'ワンピース': { at: '服', set: { shirt: 0xd06a8a, dress: true } },
+    'ブラウス': { at: '服', set: { shirt: 0xf4e4ee } }, 'カーディガン': { at: '服', set: { shirt: 0xc8a878 } }, 'パーカー': { at: '服', set: { shirt: 0x6a6a72, hood: true } },
+    'トレーナー': { at: '服', set: { shirt: 0x3a5aa0 } }, 'ダウンコート': { at: '服', set: { shirt: 0x1e2a3a } }, 'レインコート': { at: '服', set: { shirt: 0xf4c430, hood: true } },
+    'ダッフルコート': { at: '服', set: { shirt: 0x8a6a4a } }, 'パジャマ': { at: '服', set: { shirt: 0x9ac0e8, pants: 0x9ac0e8 } }, '着ぐるみパジャマ': { at: '服', set: { shirt: 0xf0c8a0, pants: 0xf0c8a0, hood: true, catEars: true } },
+    '半ズボン': { at: 'ズボン', set: { shorts: true } },
+    'キャップ': { at: 'ぼうし', set: { hat: 'cap', hatColor: 0xc62828 } }, '麦わらぼうし': { at: 'ぼうし', set: { hat: 'straw' } }, 'ニット帽': { at: 'ぼうし', set: { hat: 'beanie', hatColor: 0x2e7d32 } },
+    'めがね': { at: '顔', set: { glasses: true } }, 'サングラス': { at: '顔', set: { glasses: true } },
+    'ネクタイ': { at: '首', set: { blazer: true, tieColor: 0xb03030 } }, 'マフラー': { at: '首', set: { scarf: 0xc62828 } }, 'リュック': { at: 'せなか', set: { pack: 0x2a4a8a } }, 'ショルダーバッグ': { at: 'せなか', set: { pack: 0x8a5a3a } }
+  };
+  window.WALLET = {
+    get: function(){ return wload(); },
+    add: function(n, why){ var w = wload(); w.yen += n; w.log.unshift({ t: Date.now(), n: n, why: why || '' }); w.log = w.log.slice(0, 60); wsave(w); wtoast('🎫 ' + n.toLocaleString() + '円チケットをもらった！<br><small>みらいモールで使える（所持金 ' + w.yen.toLocaleString() + '円）</small>'); },
+    spend: function(n, item){ var w = wload(); if (w.yen < n) return false; w.yen -= n; if (item) w.items.push(item); w.log.unshift({ t: Date.now(), n: -n, why: item ? item.name : '' }); w.log = w.log.slice(0, 60); wsave(w); return true; },
+    save: wsave, toast: wtoast,
+    /* スキン: 基本 (肌・髪型・色) + 着ている服や小物 (モールで買った物) */
+    WEAR: WEAR,
+    skin: function(){ var s = wload().skin; return s && s.base ? s : { base: { skin: 0xf1c7a5, hairStyle: 'short', hair: 0x1a1210, shirt: 0x3a7bd5, pants: 0x2c3e50 }, equip: [] }; },
+    setSkin: function(s){ var w = wload(); w.skin = s; wsave(w); },
+    lookOf: function(s){ var b = s.base, o = { shirt: b.shirt, pants: b.pants, hair: b.hair, skin: b.skin, look: { hair: b.hairStyle || 'short' } };
+      (s.equip || []).forEach(function(n){ var p = WEAR[n]; if (!p) return; for (var k in p.set){ if (k === 'shirt' || k === 'pants') o[k] = p.set[k]; else o.look[k] = p.set[k]; } }); return o; },
+    skinLook: function(){ var w = wload(); return w.skin && w.skin.base ? window.WALLET.lookOf(w.skin) : {}; }
+  };
+  window.ACH = {
+    clear: function(g, opt){ D = load(); D.clears[g] = (D.clears[g] || 0) + 1; save(); check(); var pay = opt && typeof opt.pay === 'number' ? opt.pay : 5000; if (pay > 0 && window.WALLET) WALLET.add(pay, g); },
+    add: function(k, n){ D = load(); D.stats[k] = (D.stats[k] || 0) + (n || 1); save(); check(); },
+    unlock: unlock, open: open, data: function(){ return load(); }
+  };
+  check(); // ひらいたときにも、条件を満たしている実績がないか確かめる
+  // タイトル画面に「実績図鑑」ボタン
+  var sb = document.getElementById('startBtn');
+  if (sb){ var b = document.createElement('button'); b.className = 'sub'; b.id = 'achBtn'; b.textContent = '🏆 実績図鑑'; b.onclick = open; sb.parentNode.insertBefore(b, sb.nextSibling); }
+  document.getElementById('achClose').onclick = function(){ document.getElementById('achBook').classList.remove('on'); };
+  document.getElementById('achReborn').onclick = function(){
+    if (!confirm('リボーンすると、解除した実績とクリア回数などの記録がすべて0になります。いいですか？')) return;
+    D = fresh(); save(); render(); document.getElementById('achToast').classList.remove('on');
+  };
+})();
+</script>
+<!-- ===== コントローラー (プロコンなど) でも操作できる。キーボードとマウスの操作はそのまま ===== -->
+<style>
+.gp-focus{outline:4px solid #ffd400!important;outline-offset:3px!important;box-shadow:0 0 0 8px rgba(255,212,0,.35)!important}
+#gpHelp{position:fixed;right:10px;bottom:10px;z-index:99999;background:rgba(10,14,24,.9);color:#fff;font:12px/1.55 "BIZ UDPGothic","Hiragino Sans",sans-serif;padding:10px 13px;border-radius:10px;border:1px solid rgba(255,255,255,.25);pointer-events:none;display:none;max-width:275px;text-align:left}
+#gpHelp b{color:#ffd400}
+#gpToast{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99999;background:rgba(10,14,24,.9);color:#fff;font:bold 15px "BIZ UDPGothic",sans-serif;padding:8px 16px;border-radius:20px;pointer-events:none;opacity:0;transition:opacity .4s}
+</style>
+<div id="gpHelp"><b>コントローラーの操作</b><br>
+左スティック：移動（スティックを押しこむ か ZL：走る）<br>
+右スティック：見回す<br>
+B：スペース（ジャンプ）　A：E<br>
+Y：Q　X：C（かがむ）<br>
+R：F　L：R　ZR：マウスのクリック<br>
+＋：ポーズ　－：M<br>
+十字キー：← 1　↑ 2　→ 3　↓ エンター<br>
+メニューでは、十字キーで選んで <b>A で決定</b>、B でもどる</div>
+<div id="gpToast"></div>
+<script>
+(() => {
+  const DEAD = .18, STICK = .45, LOOK_X = 2.6, LOOK_Y = 1.9;   /* 右スティックをいっぱいに倒すと、1秒で約150°回る */
+  const held = {};   /* コントローラーが押しているキー */
+  let blocked = {}, wasMenu = false, used = false, zrOn = false, helpT = 0, focus = null, prev = [], navHold = '', navT = 0, last = performance.now(), toastT = 0, dragOn = false, vx = innerWidth / 2, vy = innerHeight / 2;
+  const $h = document.getElementById('gpHelp'), $t = document.getElementById('gpToast');
+  const keyName = c => c.startsWith('Key') ? c.slice(3).toLowerCase() : c.startsWith('Digit') ? c.slice(5) : c === 'Space' ? ' ' : c === 'ShiftLeft' ? 'Shift' : c;
+  function key(code, down){ if (!!held[code] === down) return; held[code] = down; document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: keyName(code), bubbles: true, cancelable: true })); }
+  const tap = code => { key(code, true); setTimeout(() => key(code, false), 60); };
+  const releaseAll = () => { for (const c in held) if (held[c]) key(c, false); if (dragOn) endDrag(); if (zrOn){ zrOn = false; mouse('mouseup', 0); } };
+  const cv = () => document.querySelector('canvas') || document.body;
+  function mouse(type, button){ cv().dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button, buttons: type === 'mouseup' || type === 'click' ? 0 : button === 2 ? 2 : 1, clientX: vx, clientY: vy, view: window })); }
+  const DRAGGAME = $h.dataset.mode === 'drag';   /* てんびん: 画面をドラッグして見回すゲーム */
+  function startUsing(){ if (used) return; used = true; /* マウスを画面に閉じこめない遊び方にする (ゲームに「閉じこめられなかった」と知らせる) */ if (!document.pointerLockElement) document.dispatchEvent(new Event('pointerlockerror')); }
+  function endDrag(){ dragOn = false; cv().dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, buttons: 0, clientX: vx, clientY: vy })); }
+  function toast(t){ $t.textContent = t; $t.style.opacity = 1; toastT = 3; }
+  addEventListener('gamepadconnected', () => { toast('コントローラーがつながりました'); helpT = 8; });
+  addEventListener('gamepaddisconnected', () => { releaseAll(); toast('コントローラーがはずれました'); });
+
+  // ---------- メニュー (タイトル・ポーズ・終わりの画面) のボタン選び ----------
+  const SEL = 'button, a[href], .opt, select, [onclick], [data-gp]';
+  const inScroller = el => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement){ const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight + 4){ const r = p.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; } } return false; };
+  const scrollable = () => document.documentElement.scrollHeight > innerHeight + 4;
+  /* ゲームの画面では、タイトル・ポーズ・終わりなどの「画面いっぱいのメニュー」の中のボタンだけを選ぶ (ゲーム中に出ているボタンで歩けなくならないように) */
+  const menuSel = () => !document.querySelector('canvas') || $h.dataset.menu === 'all' ? null : '.screen' + ($h.dataset.menu ? ', ' + $h.dataset.menu : '');
+  function clickables(){
+    const out = [], ms = menuSel();
+    for (const el of document.querySelectorAll(SEL)){
+      if (el.disabled || el.closest('#gpHelp') || (ms && !el.closest(ms))) continue; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) continue;
+      const on = r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+      if (on){ const hit = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2))); if (!hit || !(hit === el || el.contains(hit) || hit.contains(el))) continue; }
+      else if (!(scrollable() || inScroller(el)) || !(el.checkVisibility ? el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : true)) continue;
+      out.push(el); }
+    return out;
+  }
+  function setFocus(el){ if (focus === el) return; if (focus) focus.classList.remove('gp-focus'); focus = el; if (el){ el.classList.add('gp-focus'); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }
+  function firstFocus(list){ return list.find(e => /startBtn|resumeBtn|retryBtn/.test(e.id)) || list.find(e => e.classList.contains('sel')) || list[0]; }
+  function move(list, dir){
+    if (!focus || !list.includes(focus)){ setFocus(firstFocus(list)); return; }
+    const a = focus.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, bs = 1e9;
+    for (const el of list){ if (el === focus) continue; const b = el.getBoundingClientRect(), dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay;
+      const main = dir === 'L' ? -dx : dir === 'R' ? dx : dir === 'U' ? -dy : dy, side = dir === 'L' || dir === 'R' ? Math.abs(dy) : Math.abs(dx); if (main < 4) continue; const s = main + side * 2.2; if (s < bs){ bs = s; best = el; } }
+    if (best) setFocus(best);
+  }
+
+  // 右スティックで見回す (マウスを動かしたのと同じにする)
+  function look(rx, ry, dt){
+    if (rx || ry){
+      if (!DRAGGAME && document.querySelector('canvas')){ const k = document.pointerLockElement ? .0022 : .005; document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, movementX: rx * LOOK_X * dt / k, movementY: ry * LOOK_Y * dt / k, buttons: document.pointerLockElement ? 0 : 1, clientX: vx, clientY: vy, view: window })); }
+      else if (DRAGGAME){ if (!dragOn){ dragOn = true; vx = innerWidth / 2; vy = innerHeight / 2; cv().dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, buttons: 1, clientX: vx, clientY: vy })); } vx += rx * LOOK_X * dt / .005; vy += ry * LOOK_Y * dt / .005; dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 1, clientX: vx, clientY: vy })); }
+      else { vx = Math.min(innerWidth, Math.max(0, vx + rx * 700 * dt)); vy = Math.min(innerHeight, Math.max(0, vy + ry * 500 * dt)); dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: vx, clientY: vy })); }
+    } else if (dragOn) endDrag();
+  }
+  function loop(){ requestAnimationFrame(loop); step(performance.now()); }
+  setInterval(() => { if (performance.now() - last > 120) step(performance.now()); }, 33);   /* 画面が隠れていても止まらないように */
+  function step(now){
+    const dt = Math.min(.1, (now - last) / 1000); last = now;
+    if (toastT > 0 && (toastT -= dt) <= 0) $t.style.opacity = 0;
+    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; const gp = pads[0];
+    if (!gp){ if (Object.values(held).some(Boolean)) releaseAll(); $h.style.display = 'none'; if (focus){ focus.classList.remove('gp-focus'); focus = null; } return; }
+    const raw = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > .5)); for (const i in blocked) if (!raw(i)) delete blocked[i]; const B = i => raw(i) && !blocked[i], ax = i => { const v = gp.axes[i] || 0; return Math.abs(v) < DEAD ? 0 : v; };
+    const now_ = gp.buttons.map((b, i) => B(i)), was = prev, down = i => now_[i] && !was[i]; prev = now_;
+    const lx = ax(0), ly = ax(1), rx = ax(2), ry = ax(3);
+    if (now_.some(Boolean) || lx || ly || rx || ry) startUsing();
+    if (helpT > 0) helpT -= dt;
+    const list = clickables(), menu = list.length > 0;
+    $h.style.display = used && (menu || helpT > 0) ? 'block' : 'none';
+    // ＋ はいつでもポーズ (マウスが閉じこめられていたら外す。外れるとゲームがポーズになる)
+    if (down(9)){ if (document.pointerLockElement) document.exitPointerLock(); else tap('KeyP'); }
+
+    if (menu !== wasMenu){ wasMenu = menu; gp.buttons.forEach((b, i) => { if (raw(i)) blocked[i] = true; }); }   /* メニューとゲームが切りかわったら、押しっぱなしのボタンは一度はなすまで効かない */
+    if (menu){
+      for (const c in held) if (held[c]) key(c, false); if (zrOn){ zrOn = false; mouse('mouseup', 0); }
+      if (!focus || !list.includes(focus)) setFocus(firstFocus(list));
+      const dir = B(12) || ly < -STICK ? 'U' : B(13) || ly > STICK ? 'D' : B(14) || lx < -STICK ? 'L' : B(15) || lx > STICK ? 'R' : '';
+      if (dir && (dir !== navHold || (navT -= dt) <= 0)){ move(list, dir); navT = dir !== navHold ? .38 : .14; } navHold = dir;
+      if (down(1) && focus) focus.click();
+      if (down(0)){ const back = list.find(e => /もどる|戻る|とじる|閉じる|再開|キャンセル/.test(e.textContent)); if (back) back.click(); }
+      if (ry && scrollable()) scrollBy(0, ry * 900 * dt);
+      else if (document.querySelector('canvas')) look(rx, ry, dt);   /* ボタンが出ていても、右スティックで見回せる */
+      if (down(8)) tap('KeyM');
+      return;
+    }
+    if (focus){ focus.classList.remove('gp-focus'); focus = null; } navHold = '';
+
+    // ---------- ゲーム中 ----------
+    key('KeyW', ly < -STICK); key('KeyS', ly > STICK); key('KeyA', lx < -STICK); key('KeyD', lx > STICK);
+    key('ShiftLeft', B(6) || B(10));
+    key('Space', B(0)); key('KeyE', B(1)); key('KeyQ', B(2)); key('KeyC', B(3)); key('KeyR', B(4)); key('KeyF', B(5)); key('KeyM', B(8));
+    key('Digit1', B(14)); key('Digit2', B(12)); key('Digit3', B(15)); key('Enter', B(13));
+    if (B(7) && !zrOn) mouse('mousedown', 0); if (!B(7) && zrOn){ mouse('mouseup', 0); mouse('click', 0); } zrOn = B(7);
+    look(rx, ry, dt);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+<!-- /gamepad -->
+</body>
+</html>
