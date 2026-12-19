@@ -875,7 +875,18 @@ loop();
     { id: '08', name: '運動音痴',   how: 'ドローンレーザーで10回死亡する' },
     { id: '09', name: '爆弾マニア', how: '缶蹴りで5回死亡する' },
     { id: '10', name: 'やらかしくん', how: 'L字マンション鬼ごっこで、3回エレベーターを落とす' },
-    { id: '11', name: '連帯責任', how: 'L字マンション鬼ごっこで、自分でグループを作り、仲間が1人以上欠けた状態で死亡する' }
+    { id: '11', name: '連帯責任', how: 'L字マンション鬼ごっこで、自分でグループを作り、仲間が1人以上欠けた状態で死亡する' },
+    { id: '12', name: 'どこかの破壊神', how: '暴走レースで、最高の巻き添えを7台以上にする' },
+    { id: '13', name: '遊園地マニア？', how: 'どつかの遊園地を3回、猛獣ハンターを3回クリアする' },
+    { id: '14', name: '射的上手いね～', how: 'みらい横丁の射的の景品を、全種類取る' },
+    { id: '15', name: '借金生活の始まり始まり～', how: 'みらい金道から20万円以上借りて、地下強制労働に行く' },
+    { id: '16', name: '何でそうなった？？？', how: 'みらいモール4階のゲームセンターのレースゲームで、5回連続で4位になる' },
+    { id: '17', name: 'ちょっとヤバいかも', how: '自然災害の第4ゾーンで、雪崩で3回死亡する' },
+    { id: '18', name: '死亡RTA', how: '死ぬことができる全ゲームで死亡する' },
+    { id: '19', name: '何押してんの', how: 'ロープで、ロープに飛びつくのを5回失敗するか、敵に3回ロープから落とされる' },
+    { id: '20', name: 'アホな奴やね', how: 'アンケートで、人をだまして合計5人落とす' },
+    { id: '21', name: '誰が死ぬねん', how: '毎回ちがうゲームで（同じゲームなし）、1回も死なずに10連勝する' },
+    { id: '22', name: 'クレーマー第1歩', how: 'みらいモールの横の商店街の全部の店に、だれが見ても「は？」と思うクソレビューを書く（星1つの口コミ。または星5つなのに悪口）' }
   ];
   var GAMES = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'hunter', 'kankeri', 'drone', 'quiz', 'snow', 'survey', 'tower', 'footprint', 'shopping', 'balance', 'disaster', 'labyrinth', 'survival', 'royale', 'rope', 'hotel', 'steel', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio', 'park', 'wash'];
   function fresh(){ return { unlocked: {}, clears: {}, stats: {} }; }
@@ -902,6 +913,14 @@ loop();
     if ((s.droneDeaths || 0) >= 10) unlock('08');
     if ((s.canDeaths || 0) >= 5) unlock('09');
     if ((s.elevDrops || 0) >= 3) unlock('10');
+    /* ach_v2: 12・14・15・22 は その場で unlock する */
+    if ((c.park || 0) >= 3 && (c.hunter || 0) >= 3) unlock('13');
+    if ((s.arc4 || 0) >= 5) unlock('16');
+    if ((s.avaDeaths || 0) >= 3) unlock('17');
+    if (s.died && DIE.every(function(g){ return s.died[g]; })) unlock('18');
+    if ((s.ropeMiss || 0) >= 5 || (s.ropePushed || 0) >= 3) unlock('19');
+    if ((s.surveyFooled || 0) >= 5) unlock('20');
+    if (Array.isArray(s.streak) && s.streak.length >= 10) unlock('21');
   }
   function render(){
     D = load();
@@ -917,7 +936,9 @@ loop();
   /* おさいふ (みらいモールで使えるお金。ゲームをクリアするとチケットがもらえる。実績のリボーンでは消えない) */
   var WKEY = 'mirai_wallet_v1';
   function wload(){ try { var w = JSON.parse(localStorage.getItem(WKEY)); if (w && typeof w.yen === 'number'){ w.items = w.items || []; w.log = w.log || []; return w; } } catch (e){} return { yen: 0, items: [], log: [] }; }
-  function wsave(w){ try { localStorage.setItem(WKEY, JSON.stringify(w)); } catch (e){} }
+  function wsave(w){ try { lateLoan(w); } catch (e){} try { localStorage.setItem(WKEY, JSON.stringify(w)); } catch (e){} }
+  /* ach_v2: 返す日を過ぎた借金が おさいふから消える時 (= 地下労働行き。kindo_due_snip.html の check) に、その借金の 借りた額の合計が 20万円以上なら 実績15 */
+  function lateLoan(w){ var old = wload().loans || [], now = w.loans || [], t = new Date(), sum = 0; t.setHours(0, 0, 0, 0); t = t.getTime(); old.forEach(function(l){ if (l && l.due < t && !now.some(function(n){ return n.id === l.id; })) sum += l.amt || 0; }); if (sum >= 200000) unlock('15'); }
   function wtoast(t){ var el = document.getElementById('walletToast'); if (!el){ el = document.createElement('div'); el.id = 'walletToast'; el.style.cssText = 'position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:99998;background:linear-gradient(#fff8d0,#f4d060);color:#5a3a00;font:bold 20px "BIZ UDPGothic","Hiragino Sans",sans-serif;padding:12px 24px;border-radius:12px;border:3px solid #c08a10;box-shadow:0 6px 20px rgba(0,0,0,.45);opacity:0;transition:opacity .4s;pointer-events:none;text-align:center;line-height:1.5'; document.body.appendChild(el); } el.innerHTML = t; el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(function(){ el.style.opacity = 0; }, 4500); }
   /* 着られる物 (名前 → どこに着るか・見た目の変化)。同じ場所の物は1つだけ */
   var WEAR = {
@@ -945,10 +966,26 @@ loop();
     skinLook: function(){ var w = wload(); return w.skin && w.skin.base ? window.WALLET.lookOf(w.skin) : {}; }
   };
   window.ACH = {
-    clear: function(g, opt){ D = load(); D.clears[g] = (D.clears[g] || 0) + 1; save(); check(); var pay = opt && typeof opt.pay === 'number' ? opt.pay : 5000; if (pay > 0 && window.WALLET) WALLET.add(pay, g); },
+    clear: function(g, opt){ poll(); D = load(); D.clears[g] = (D.clears[g] || 0) + 1; win(g); save(); check(); var pay = opt && typeof opt.pay === 'number' ? opt.pay : 5000; if (pay > 0 && window.WALLET) WALLET.add(pay, g); },
     add: function(k, n){ D = load(); D.stats[k] = (D.stats[k] || 0) + (n || 1); save(); check(); },
+    mark: function(k, v){ D = load(); var o = D.stats[k]; if (!o || typeof o !== 'object') o = D.stats[k] = {}; o[v] = 1; save(); check(); return o; },   /* ach_v2: 種類を集める物 */
+    set: function(k, v){ D = load(); D.stats[k] = v; save(); check(); },   /* ach_v2: 連続の回数など */
     unlock: unlock, open: open, data: function(){ return load(); }
   };
+  /* ach_v2 (2026-12-19 実績 12〜22): あなたの死亡と連勝を見る。
+     死亡 = __game.player.alive (ブラックジャックは seats の自分) が true から false になった時。stats.died = { ゲームの番号: 回数 }。
+     連勝 stats.streak = 死なずにクリアしたゲームの番号を ならべた物 (同じゲームが出たら、前のそのゲームまでを消す)。死ぬと空になる。
+     DIE = 死ぬことができるゲーム (GAMES から 裏カジノ・ドリル戦車・豪華客船 をのぞいた物。暴走レースは 元から GAMES にない) */
+  var FILE_ID = { '27人の三番勝負': 'trio', 'おみくじデスゲーム': 'omikuji', 'てんびん': 'balance', 'どつかの遊園地': 'park', 'ぶら下がり耐久': 'hang', 'アンケート': 'survey', 'サバイバル': 'survival', 'トンネル逃亡': 'tunnel', 'ドローンレーザー': 'drone', 'バトルロワイアル': 'royale', 'ビル': 'hotel', 'ブラックジャック': 'bj', 'ミニゲームホール': 'hall', 'ラビリンス': 'labyrinth', 'ロープ': 'rope', '上陸作戦': 'war', '二択問題': 'quiz', '人生のレール': 'rail', '四つの試練': 'quad', '回転寿司サバイバル': 'sushi', '多数派ゲーム': 'majority', '実験ゲーム': 'ar', '巨大洗濯機': 'wash', '巨大草園かくれんぼ': 'hide', '東京ビンゴタワー': 'tower', '熱湯スタジアム': 'stadium', '熱湯スタジアム崩壊': 'stadium', '猛獣ハンター': 'hunter', '空中ケンパ': 'kenpa', '緑のタイル': 'metro', '缶蹴り': 'kankeri', '自然災害': 'disaster', '買い物競争': 'shopping', '足跡かくれんぼ': 'footprint', '鉄骨渡り': 'steel', '雪合戦': 'snow', '魔女狩り': 'snow', '首輪マーク当て': 'collar', '鬼ごっこマンション': 'mansion' };
+  var DIE = GAMES.filter(function(g){ return g !== 'casino2' && g !== 'tank' && g !== 'ship'; });
+  var gid = null; try { gid = FILE_ID[decodeURIComponent((location.pathname.split('/').pop() || '').replace(/\+/g, ' ')).replace(/\.html$/, '')] || null; } catch (e){}
+  var wasAlive = false, deadNow = false;
+  function meOf(){ var g = window.__game, p, a, i; if (!g) return null; try { p = g.player; } catch (e){} if (p && typeof p === 'object' && typeof p.alive === 'boolean') return p; try { a = g.seats; } catch (e){} if (Array.isArray(a)) for (i = 0; i < a.length; i++) if (a[i] && a[i].isPlayer && typeof a[i].alive === 'boolean') return a[i]; return null; }
+  function poll(){ if (!gid) return; var p = meOf(), st; if (!p) return; try { st = window.__game.state; } catch (e){}
+    if (p.alive){ wasAlive = true; deadNow = false; } else if (wasAlive && !deadNow){ deadNow = true; if (st !== 'title') died(gid); } }
+  function died(g){ D = load(); var o = D.stats.died; if (!o || typeof o !== 'object') o = D.stats.died = {}; o[g] = (o[g] || 0) + 1; D.stats.streak = []; save(); check(); }
+  function win(g){ var s = D.stats.streak, i; if (!Array.isArray(s)) s = []; if (deadNow) s = []; else { i = s.indexOf(g); if (i >= 0) s = s.slice(i + 1); s.push(g); } D.stats.streak = s; }
+  setInterval(poll, 400);
   check(); // ひらいたときにも、条件を満たしている実績がないか確かめる
   // タイトル画面に「実績図鑑」ボタン
   var sb = document.getElementById('startBtn');
