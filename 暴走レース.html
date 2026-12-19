@@ -121,7 +121,7 @@ table.rec b.new{color:#ffe14d;font-size:13px;margin-left:6px}
     <li>吹っ飛んだ先に別の車がいると、その車も<b>巻き添え</b>で吹っ飛ぶ。たくさん巻きこむほど、点が高い</li>
     <li>道の横には<b>家やビル</b>がならんでいる。そこへ車を吹っ飛ばすと、<b>建物もこわれる</b>。高いビルは、何台か当てるか、重い車を当てないとこわれない</li>
     <li>あなたの車が建物にぶつかっても、<b>建物だけがこわれる</b></li>
-    <li>相手の車は9種類。<b>トラックやバス</b>は重くて飛びにくいが、当たった時の力が強い。<b>タンクローリー</b>は、何かに当たると<b>大爆発</b>して、まわりを全部吹っ飛ばす</li>
+    <li>相手の車は13種類（軽自動車だけで5種類）。<b>トラックやバス</b>は重くて飛びにくいが、当たった時の力が強い。<b>タンクローリー</b>は、何かに当たると<b>大爆発</b>して、まわりを全部吹っ飛ばす</li>
     <li>吹っ飛ばすと<b>ニトロ</b>がたまる。使っている間は、速くなって、吹っ飛ばす力も強くなる</li>
     <li>走っていくと、<b>住宅街・商店街・ビル街・超高層ビル街・工場地帯</b>と、街が変わっていく</li>
     <li>やめた時に、記録に合わせて、みらいモールで使える<b>チケット</b>（最大5000円）がもらえる</li>
@@ -579,16 +579,29 @@ const SHAPES = {
   truck(L = 7.6, W = 2.4){ const c = -L / 2 + .95, bl = L - 2.2, bz = -L / 2 + 2.1 + bl / 2; return { L, W, H: 3.1, body: [pb(W, 1.6, 1.9, 0, 1.5, c)], det: [db(W + .02, .62, .9, 0, 1.86, c - .46, GLASS), db(W * .8, .3, L, 0, .62, 0, 0x2a2b31), db(W, 2.35, bl, 0, 1.95, bz, 0xe9e8e2), db(W + .02, .25, bl, 0, 1.2, bz, 0x3d6fd0), ...wheels(L, W, .5, [-L * .36, L * .2, L * .36], .36), ...lamps(L, W, 1.0)] }; },
   bus(L = 11, W = 2.5){ return { L, W, H: 3.1, body: [pb(W, 2.6, L, 0, 1.75, 0)], det: [db(W + .03, .9, L - .7, 0, 2.2, 0, GLASS), db(W * .9, 1.0, .06, 0, 2.15, -L / 2 - .02, GLASS), db(W + .04, .22, L + .02, 0, 1.25, 0, 0xffffff), db(W * .6, .3, .06, 0, 2.86, -L / 2 - .02, 0xffb020), ...wheels(L, W, .5, [-L * .34, L * .32], .36), ...lamps(L, W, .9)] }; },
   tanker(L = 9.5, W = 2.5){ const c = -L / 2 + .95, tl = L - 2.5, tz = -L / 2 + 2.25 + tl / 2; return { L, W, H: 3.2, body: [pb(W, 1.6, 1.9, 0, 1.5, c)], det: [db(W + .02, .62, .9, 0, 1.86, c - .46, GLASS), db(W * .8, .3, L, 0, .62, 0, 0x2a2b31), dc(1.2, tl, 0, 1.98, tz, 'z', 0xcfd3d9, 16), dc(1.23, .6, 0, 1.98, tz - tl * .28, 'z', 0xff7a1a, 16), dc(1.23, .6, 0, 1.98, tz + tl * .28, 'z', 0xff7a1a, 16), db(.9, .9, .06, 0, 1.98, L / 2 - .2, 0xffd21a), ...wheels(L, W, .5, [-L * .36, L * .2, L * .36], .36), ...lamps(L, W, 1.0)] }; },
+  /* 軽自動車は 5種類 (2026-12-19 弟君「軽自動車の種類1種類かよ」)。kei = ワゴン、keivan = バン (後ろは荷物室で 横の窓がない)、keitruck = トラック、keisuv = 四輪駆動車、keisports = オープンカー */
+  keivan(L = 3.4, W = 1.5){ return { L, W, H: 1.9, body: [pb(W, 1.0, L, 0, .85, 0), pb(W * .94, .08, L * .94, 0, 1.86, .05), pb(W * .96, .5, L * .36, 0, 1.58, L * .29)], det: [db(W * .95, .5, L * .92, 0, 1.58, .05, GLASS), ...wheels(L, W, .29, [-L * .33, L * .33]), ...lamps(L, W, .9)] }; },
+  keitruck(L = 3.4, W = 1.48){ const c = -L / 2 + .55, bz = .575; return { L, W, H: 1.8, body: [pb(W, 1.16, 1.1, 0, 1.2, c), pb(W, .38, L - 1.15, 0, .82, bz)], det: [db(W + .02, .46, .62, 0, 1.46, c - .26, GLASS), db(W * .85, .25, L, 0, .5, 0, 0x2a2b31), db(W - .16, .03, L - 1.33, 0, 1.01, bz, 0x74777d), ...wheels(L, W, .27, [-L * .33, L * .33]), ...lamps(L, W, .8)] }; },
+  keisuv(L = 3.4, W = 1.5){ return { L, W, H: 1.8, body: [pb(W, .75, L, 0, .9, 0), pb(W * .92, .08, L * .6, 0, 1.77, .3)], det: [db(W * .93, .46, L * .6, 0, 1.5, .3, GLASS), db(W * .96, .3, .12, 0, .62, -L / 2 - .06, 0x30323a), db(.6, .6, .18, 0, 1.1, L / 2 + .09, TIRE), ...wheels(L, W, .37, [-L * .32, L * .32], .32), ...lamps(L, W, 1.02)] }; },
+  keisports(L = 3.4, W = 1.48){ return { L, W, H: 1.15, body: [pb(W, .44, L, 0, .5, 0), pb(.08, .3, .1, -.34, .9, .72), pb(.08, .3, .1, .34, .9, .72)], det: [db(W * .86, .3, .07, 0, .87, -.38, GLASS), db(W * .8, .03, 1.1, 0, .73, .2, 0x1c1c20), db(.4, .34, .36, -.34, .86, .42, 0x3a2a22), db(.4, .34, .36, .34, .86, .42, 0x3a2a22), ...wheels(L, W, .28, [-L * .32, L * .33]), ...lamps(L, W, .56)] }; },
   /* ここから下は あなたの車 */
   suv(L = 4.7, W = 2.0){ return { L, W, H: 2.0, body: [pb(W, .9, L, 0, .98, 0), pb(W * .9, .08, L * .6, 0, 1.98, .2)], det: [db(W * .92, .56, L * .6, 0, 1.68, .2, GLASS), db(W * .96, .5, .14, 0, .86, -L / 2 - .08, 0x30323a), db(.9, .7, .2, 0, 1.2, L / 2 + .1, TIRE), ...wheels(L, W, .46, [-L * .31, L * .31], .38), ...lamps(L, W, 1.12)] }; },
   monster(L = 4.9, W = 2.7){ return { L, W, H: 3.1, body: [pb(W * .78, .8, L, 0, 2.0, 0), pb(W * .72, .08, L * .4, 0, 3.02, -.2)], det: [db(W * .74, .6, L * .42, 0, 2.7, -.2, GLASS), db(W * .5, .5, L * .7, 0, 1.35, 0, 0x2a2b31), db(.14, .9, .14, -.6, 2.8, 1.6, 0xc8ccd2), db(.14, .9, .14, .6, 2.8, 1.6, 0xc8ccd2), ...wheels(L, W, .95, [-L * .3, L * .3], .72), ...lamps(L, W * .78, 2.1)] }; },
   dump(L = 7.4, W = 2.7){ const c = -L / 2 + 1.0; return { L, W, H: 3.3, body: [pb(W, 1.7, 2.0, 0, 1.75, c), pb(W, 1.5, L - 2.3, 0, 2.15, 1.1), pb(W, .2, 1.4, 0, 3.0, c + .9)], det: [db(W + .02, .66, .9, 0, 2.15, c - .5, GLASS), db(W * .8, .4, L, 0, .82, 0, 0x2a2b31), db(W * 1.04, .6, .3, 0, .9, -L / 2 - .1, 0x30323a), ...wheels(L, W, .62, [-L * .36, L * .14, L * .36], .5), ...lamps(L, W, 1.3)] }; },
   rocket(L = 5.8, W = 1.7){ return { L, W, H: 1.3, body: [pb(W, .46, L * .8, 0, .52, .3), pb(W * .5, .06, 1.2, 0, 1.02, 0), pb(.1, .8, 1.1, 0, 1.1, L / 2 - .8)], det: [dc(.52, 1.6, 0, .52, -L / 2 + .65, 'z', 0xe9e8e2, 14, .05), db(W * .52, .34, 1.3, 0, .88, 0, GLASS), dc(.3, 1.7, -.45, .7, L / 2 - .5, 'z', 0x8a8f99, 12), dc(.3, 1.7, .45, .7, L / 2 - .5, 'z', 0x8a8f99, 12), ...wheels(L, W, .34, [-L * .24, L * .34], .36)] }; },
 };
-const geoCache = {}; function carGeo(k){ if (!geoCache[k]){ const s = SHAPES[k](); geoCache[k] = { L: s.L, W: s.W, H: s.H, body: mergeGeometries(s.body), det: mergeGeometries(s.det) }; } return geoCache[k]; }
-/* 相手の車 9種類。w = 出やすさ、mass = 重さ (重いほど 飛びにくい)、dmg = 建物に当たった時の力、sp = 速さ (秒速)、boom = 当たると爆発 */
+/* ナンバープレート (2026-12-19 弟君「数字とかはいらない。軽自動車なら黄色ってだけでいい」)。前と後ろに 1まいずつ。軽自動車だけ 黄色、ほかは 白。
+   PLATE[車] = [前の高さ, 前の出っぱり, 後ろの高さ, 後ろの出っぱり, 前の横ずれ] (書かない所は 前の高さと同じ・0) */
+const PLATE = { kei: [.5], keivan: [.58], keitruck: [.5], keisuv: [.62, .12, .64], keisports: [.42], sedan: [.46], taxi: [.46], police: [.46], sports: [.4], van: [.58], truck: [.62], bus: [.65], tanker: [.62], suv: [.84, .15, .66], monster: [1.78], dump: [.9, .25, .82], rocket: [.52, -.88, .34, .37, -.56] };
+function plates(k, L){ const [yf, ef = 0, yr = yf, er = 0, xf = 0] = PLATE[k], col = k.startsWith('kei') ? 0xffd21a : 0xf6f6f2, o = []; for (const [x, y, z, d] of [[xf, yf, -L / 2 - ef, -1], [0, yr, L / 2 + er, 1]]) o.push(db(.48, .27, .04, x, y, z + d * .02, 0x26282e), db(.42, .21, .07, x, y, z + d * .035, col)); return o; }
+const geoCache = {}; function carGeo(k){ if (!geoCache[k]){ const s = SHAPES[k](); geoCache[k] = { L: s.L, W: s.W, H: s.H, body: mergeGeometries(s.body), det: mergeGeometries([...s.det, ...plates(k, s.L)]) }; } return geoCache[k]; }
+/* 相手の車 13種類 (軽自動車が 5種類)。w = 出やすさ、mass = 重さ (重いほど 飛びにくい)、dmg = 建物に当たった時の力、sp = 速さ (秒速)、boom = 当たると爆発 */
 const NPCS = [
-  { k: 'kei', n: '軽自動車', w: 16, mass: .7, dmg: 1, sp: [22, 30], col: [0xffd9e0, 0xbfe8ff, 0xfff2b0, 0xd8f0c8, 0xf4f4f0] },
+  { k: 'kei', n: '軽自動車（ワゴン）', w: 6, mass: .7, dmg: 1, sp: [22, 30], col: [0xffd9e0, 0xbfe8ff, 0xfff2b0, 0xd8f0c8, 0xf4f4f0] },
+  { k: 'keivan', n: '軽自動車（バン）', w: 4, mass: .75, dmg: 1, sp: [22, 29], col: [0xf4f4f0, 0xc8ccd2, 0xe8e0c8, 0x9ab0c4] },
+  { k: 'keitruck', n: '軽トラック', w: 4, mass: .7, dmg: 1, sp: [22, 28], col: [0xf4f4f0, 0xf4f4f0, 0xc8ccd2, 0xa8c8e8] },
+  { k: 'keisuv', n: '軽自動車（四輪駆動車）', w: 3, mass: .75, dmg: 1, sp: [23, 30], col: [0x4a6a3a, 0xb8a878, 0xf4f4f0, 0x2b2f38, 0x7fb0d0] },
+  { k: 'keisports', n: '軽自動車（オープンカー）', w: 3, mass: .6, dmg: 1, sp: [28, 36], col: [0xe02a2a, 0xffd21a, 0xf4f4f0, 0x2a6fd0] },
   { k: 'sedan', n: '乗用車', w: 26, mass: 1, dmg: 1, sp: [25, 36], col: [0xd8dbe0, 0x2b2f38, 0x9a1f24, 0x1f4c9a, 0x8c8f96, 0xf2f2ee] },
   { k: 'taxi', n: 'タクシー', w: 10, mass: 1, dmg: 1, sp: [25, 34], col: [0xffc21a, 0x2f8f4a, 0x1d2026] },
   { k: 'sports', n: 'スポーツカー', w: 8, mass: .9, dmg: 1, sp: [34, 40], col: [0xe02a2a, 0xffd21a, 0x1a8fe0, 0xff7a1a] },
@@ -818,6 +831,7 @@ function tick(){ lastTick = performance.now(); const real = Math.min(.25, clock.
 window.__ready = true;
 window.__game = { get state(){ return state; }, get player(){ return me && { pos: { get x(){ return me.x; }, set x(v){ me.x = v; }, get z(){ return me.z; }, set z(v){ me.z = v; } } }; }, get me(){ return me; }, cars, chunks, stats, keys, MYCARS, NPCS, setView(){}, set auto(v){ auto = v; }, get paused(){ return paused; }, finish, setPaused,
   /* 試し用: 自動運転で sec 秒 進める (絵は かかない)。返すのは 記録 */
+  add(k, x, dz){ const c = addCar(NPCS.find(a => a.k === k), 0, me.z + dz, 34); c.x = x; c.lane = -9; return c; },   /* 試し用: 好きな車を 好きな所に出す */
   sim(sec, car){ if (car != null){ myCar = car; } if (state !== 'play') startGame(); const a0 = auto; auto = true; const n = Math.round(sec / .033); for (let i = 0; i < n; i++) update(.033); auto = a0; return JSON.stringify(Object.assign({ cars_now: cars.length, chunks: chunks.size, z: Math.round(me.z), sp: Math.round(me.sp) }, stats, { dist: Math.round(stats.dist), top: Math.round(stats.top) })); } };
 loop();
 </script>
