@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<!-- ===== うしろでは静かに (全ページ共通。2026-12-01 弟君「なんかずっと音楽流れてんだけど」「知らねぇ奴の声も聞こえんだけど」) -->
+<script>
+/* エクスプローラーから ゲームを開くと、前のゲームのタブが うしろに残る。ゲームは うしろでも動きつづけるので、音楽や 読み上げの声が ずっと鳴っていた。
+   → このページが 見えなくなったら (ほかのタブを開いた・Chrome を小さくした・ほかのウィンドウの下になった)、音 (AudioContext) を止めて、声 (speechSynthesis) を出さない。
+     見えるようになったら 元にもどす。ゲームが自分で 音を止めている時 (ポーズ中) は、もどさない。ゲームの進み方は 変えない (音だけ) */
+(function(){ if (window.__QUIET) return; var list = [], hid = function(){ return document.hidden; }; window.__QUIET = { list: list };
+  function wrap(name){ var O = window[name]; if (!O || O.__quiet) return; var W = function(opt){ var c = opt === undefined ? new O() : new O(opt), rs = c.resume.bind(c), sp = c.suspend.bind(c); c.__gameOff = false;
+      c.resume = function(){ c.__gameOff = false; if (hid()) return Promise.resolve(); return rs(); };      /* うしろにいる間は 鳴らし始めない */
+      c.suspend = function(){ c.__gameOff = true; return sp(); };                                          /* ゲームが 自分で止めた (ポーズ) */
+      c.__rs = rs; c.__sp = sp; list.push(c); if (hid()){ try { sp(); } catch (e){} } return c; };
+    W.prototype = O.prototype; W.__quiet = true; try { Object.setPrototypeOf(W, O); } catch (e){} window[name] = W; }
+  var same = window.webkitAudioContext && window.webkitAudioContext === window.AudioContext; wrap('AudioContext'); if (same) window.webkitAudioContext = window.AudioContext; else wrap('webkitAudioContext');
+  var SS = window.speechSynthesis; if (SS && SS.speak){ var say = SS.speak.bind(SS); try { SS.speak = function(u){ if (hid()) return; say(u); }; } catch (e){} }   /* うしろにいる間は しゃべらない */
+  function apply(){ var h = hid(); for (var i = 0; i < list.length; i++){ var c = list[i]; try { if (c.state === 'closed') continue; if (h) c.__sp(); else if (!c.__gameOff) c.__rs(); } catch (e){} } if (h && SS){ try { SS.cancel(); } catch (e){} } }
+  document.addEventListener('visibilitychange', apply); addEventListener('pagehide', function(){ if (SS){ try { SS.cancel(); } catch (e){} } });
+})();
+</script>
+<!-- /quiet -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>暴走レース</title><!-- race_v1 -->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"BIZ UDPGothic","Yu Gothic UI","Hiragino Kaku Gothic ProN","Meiryo",sans-serif;user-select:none}
+#c{display:block;width:100vw;height:100vh}
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+#timer{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-size:34px;font-weight:700;text-shadow:0 2px 6px #000;letter-spacing:2px;white-space:nowrap}
+#obj{position:absolute;top:58px;left:50%;transform:translateX(-50%);font-size:17px;font-weight:700;color:#ffe9a8;text-shadow:0 2px 6px #000;white-space:nowrap}
+#alive{position:absolute;top:16px;right:18px;font-size:22px;font-weight:700;text-shadow:0 2px 6px #000;text-align:right}
+#mmwrap{position:absolute;top:12px;left:12px}
+#mm{display:block;border-radius:8px;border:2px solid rgba(255,255,255,.25)}
+#floor{position:absolute;top:6px;right:10px;font-size:24px;font-weight:800;text-shadow:0 1px 4px #000}
+#place{margin-top:6px;display:none;text-align:center;font-size:17px;font-weight:800;background:#1f3b63;border:2px solid #e8eef6;border-radius:6px;padding:3px 0;text-shadow:none}
+#stam{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);width:240px;height:12px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden}
+#stamfill{height:100%;width:100%;background:#7fd6ff}
+#cross{position:absolute;top:50%;left:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.7)}
+#acount{position:absolute;top:86px;left:50%;transform:translateX(-50%);font-size:26px;font-weight:800;color:#ffb347;text-shadow:0 0 8px #000;white-space:nowrap}
+#warn{position:absolute;top:max(22%,124px);left:50%;transform:translateX(-50%);font-size:30px;font-weight:800;color:#ff5a4a;text-shadow:0 0 10px #000;opacity:0;transition:opacity .2s;white-space:nowrap}
+#msg{position:absolute;top:36%;left:50%;transform:translateX(-50%);font-size:40px;font-weight:800;text-shadow:0 2px 10px #000;opacity:0;transition:opacity .4s;white-space:nowrap}
+#feed{position:absolute;right:18px;top:84px;text-align:right;font-size:18px}
+#feed div{background:rgba(0,0,0,.5);padding:4px 10px;border-radius:6px;margin-bottom:6px;transition:opacity 1s}
+#prompt{position:absolute;bottom:52px;left:50%;transform:translateX(-50%);font-size:20px;font-weight:700;background:rgba(0,0,0,.55);padding:6px 16px;border-radius:10px;display:none;white-space:nowrap}
+#inv{position:absolute;bottom:44px;left:18px;font-size:17px;font-weight:700;color:#ffe9a8;background:rgba(0,0,0,.5);padding:6px 12px;border-radius:10px;display:none;white-space:nowrap}
+#locker{position:fixed;inset:0;pointer-events:none;display:none;
+  background:linear-gradient(to bottom,#050506 0 28%,transparent 28% 66%,#050506 66%),
+             linear-gradient(to right,#050506 0 8%,transparent 8% 92%,#050506 92%),
+             repeating-linear-gradient(to bottom,rgba(5,5,6,.96) 0 14px,rgba(5,5,6,.12) 14px 30px)}
+#vign{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
+#red{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(160,0,0,.15) 30%,rgba(110,0,0,.9) 100%);opacity:0}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,6,12,.6);z-index:10;padding:16px}
+.screen.on{display:flex}
+.panel{max-width:660px;width:100%;background:rgba(18,20,30,.93);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.6);max-height:100%;overflow:auto}
+h1{margin:0 0 10px;font-size:34px;letter-spacing:2px;line-height:1.2}
+h1 small{display:block;font-size:14px;color:#f3a37b;letter-spacing:4px;margin-bottom:6px}
+h2{margin:0 0 10px;font-size:32px}
+p{line-height:1.7;margin:8px 0;color:#dfe3ee}
+ul{margin:6px 0 12px;padding-left:1.3em;line-height:1.8;color:#dfe3ee}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.row .lab{width:120px;color:#aab;font-size:15px}
+.opt{pointer-events:auto;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;padding:8px 14px;border-radius:999px;font-size:15px;cursor:pointer;font-family:inherit}
+.opt.sel{background:#f3a37b;border-color:#f3a37b;color:#1a1010;font-weight:700}
+.big{pointer-events:auto;display:block;width:100%;margin-top:16px;padding:14px;border:none;border-radius:12px;background:linear-gradient(180deg,#ff7a55,#d9432b);color:#fff;font-size:22px;font-weight:800;letter-spacing:4px;cursor:pointer;font-family:inherit}
+.sub{pointer-events:auto;display:block;width:100%;margin-top:10px;padding:10px;border:1px solid rgba(255,255,255,.25);border-radius:12px;background:transparent;color:#fff;font-size:16px;cursor:pointer;font-family:inherit}
+.keys{font-size:14px;color:#aab;line-height:1.8}
+kbd{display:inline-block;border:1px solid #667;border-bottom-width:2px;border-radius:4px;padding:0 6px;font-size:12px;color:#fff;background:#2a2d3a;margin:0 1px}
+#err{position:fixed;left:0;right:0;bottom:0;padding:12px;background:#a02020;color:#fff;text-align:center;display:none;z-index:20}
+a.sub{text-align:center;text-decoration:none}
+#timer{position:absolute;left:16px;top:12px;right:auto;transform:none;text-align:left;font-size:44px;font-weight:900;line-height:1.05;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.8);background:none;padding:0;white-space:nowrap}
+#alive span{display:block}
+#timer small{font-size:18px;margin-left:4px}
+#dist{position:absolute;left:18px;top:64px;font-size:18px;font-weight:800;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.8)}
+#alive{position:absolute;right:16px;top:92px;left:auto;transform:none;text-align:right;font-size:17px;font-weight:800;line-height:1.55;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.8);background:none;padding:0;white-space:nowrap}
+#sc{position:absolute;right:16px;top:12px;text-align:right;font-weight:900;color:#ffe14d;font-size:40px;line-height:1.05;text-shadow:0 2px 8px rgba(0,0,0,.8);font-variant-numeric:tabular-nums}
+#sc small{display:block;font-size:14px;color:#fff;letter-spacing:.2em}
+#nit{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:min(420px,56vw);font-weight:800;font-size:14px;color:#fff;text-shadow:0 1px 4px #000;text-align:center}
+#nit div{height:14px;border-radius:8px;background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.7);overflow:hidden;margin-top:3px}
+#nit i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb020,#ff4a2a)}
+#nit.full i{background:linear-gradient(90deg,#ffe14d,#ff6a2a);animation:nf .5s infinite alternate}
+@keyframes nf{to{filter:brightness(1.5)}}
+#hint{position:absolute;left:16px;bottom:14px;font-size:13px;font-weight:700;color:#fff;opacity:.85;text-shadow:0 1px 4px #000}
+#pops{position:absolute;left:0;right:0;top:22%;height:0}
+#pops span{position:absolute;left:50%;white-space:nowrap;font-weight:900;font-size:30px;color:#fff;text-shadow:0 0 6px #000,0 3px 0 rgba(0,0,0,.55);animation:pp 1.25s ease-out forwards;transform:translateX(-50%)}
+#pops span.big{font-size:46px;color:#ffe14d}
+#pops span.bld{color:#ffb38a}
+#pops span.boom{font-size:52px;color:#ff6a3a}
+@keyframes pp{0%{opacity:0;margin-top:26px;scale:.6}15%{opacity:1;scale:1.12}30%{scale:1}100%{opacity:0;margin-top:-64px}}
+#msg{top:40%}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#carInfo{min-height:48px;color:#ffe9a8;font-size:15px;margin:4px 0 0;line-height:1.6}
+table.rec{width:100%;border-collapse:collapse;margin:8px 0;font-size:18px}
+table.rec td{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.14)}
+table.rec td:nth-child(2){text-align:right;font-weight:900;font-variant-numeric:tabular-nums}
+table.rec td:nth-child(3){width:150px;text-align:right;color:#aab;font-size:14px}
+table.rec b.new{color:#ffe14d;font-size:13px;margin-left:6px}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="timer"></div>
+  <div id="dist"></div>
+  <div id="sc"></div>
+  <div id="alive"></div>
+  <div id="nit"><span>ニトロ（シフトで使う。吹っ飛ばすとたまる）</span><div><i id="nitF"></i></div></div>
+  <div id="pops"></div>
+  <div id="msg"></div>
+  <div id="hint"><kbd>エスケープ</kbd>／<kbd>P</kbd>：一時停止・やめる</div>
+</div>
+
+<div class="screen on" id="title"><div class="panel">
+  <h1><small>終わりのない一直線</small>暴走レース</h1>
+  <p><b>無限に続く、まっすぐな道</b>のレース。走っている<b>相手の車を、体当たりで吹っ飛ばせ！</b> 負けはない。車も道も無限なので、<b>やめるまでずっと続く</b>。</p>
+  <ul>
+    <li><b>横からぶつかる</b>と、相手は<b>横へ</b>吹っ飛ぶ。<b>後ろからぶつかる</b>と、相手は<b>前へ</b>吹っ飛ぶ</li>
+    <li>吹っ飛んだ先に別の車がいると、その車も<b>巻き添え</b>で吹っ飛ぶ。たくさん巻きこむほど、点が高い</li>
+    <li>道の横には<b>家やビル</b>がならんでいる。そこへ車を吹っ飛ばすと、<b>建物もこわれる</b>。高いビルは、何台か当てるか、重い車を当てないとこわれない</li>
+    <li>あなたの車が建物にぶつかっても、<b>建物だけがこわれる</b></li>
+    <li>相手の車は9種類。<b>トラックやバス</b>は重くて飛びにくいが、当たった時の力が強い。<b>タンクローリー</b>は、何かに当たると<b>大爆発</b>して、まわりを全部吹っ飛ばす</li>
+    <li>吹っ飛ばすと<b>ニトロ</b>がたまる。使っている間は、速くなって、吹っ飛ばす力も強くなる</li>
+    <li>走っていくと、<b>住宅街・商店街・ビル街・超高層ビル街・工場地帯</b>と、街が変わっていく</li>
+    <li>やめた時に、記録に合わせて、みらいモールで使える<b>チケット</b>（最大5000円）がもらえる</li>
+  </ul>
+  <p style="margin:8px 0 0;font-weight:800;font-size:14px">乗る車をえらぶ</p>
+  <div class="pick" id="pickCar"></div>
+  <div id="carInfo"></div>
+  <div class="keys"><kbd>A</kbd><kbd>D</kbd>（<kbd>←</kbd><kbd>→</kbd>）：ハンドル　<kbd>W</kbd>：アクセル　<kbd>S</kbd>：ブレーキ　<kbd>シフト</kbd>：ニトロ　<kbd>エスケープ</kbd>／<kbd>P</kbd>：一時停止・やめる<br>コントローラー：左スティックの左右＝ハンドル　上＝アクセル　下＝ブレーキ　ZL＝ニトロ　＋＝一時停止・やめる</div>
+  <button class="big" id="startBtn">スタート</button>
+  <a class="sub" href="街.html">街へもどる</a>
+</div></div>
+
+<div class="screen" id="pause"><div class="panel">
+  <h2>一時停止</h2>
+  <p>レースに負けはない。やめると、今回の記録が出る。</p>
+  <button class="big" id="resumeBtn">走り続ける</button>
+  <button class="sub" id="quitBtn">やめて記録を見る</button>
+  <a class="sub" href="街.html">街へもどる</a>
+</div></div>
+
+<div class="screen" id="result"><div class="panel">
+  <h2 id="resTitle">今回の記録</h2>
+  <div id="resText"></div>
+  <button class="big" id="retryBtn">もう一回走る</button>
+  <button class="sub" id="toTitle">タイトルへもどる</button>
+  <a class="sub" href="街.html">街へもどる</a>
+</div></div>
+
+<div id="err">ゲームの部品を読みこめませんでした。インターネットにつないでから、もう一度ひらいてください。</div>
+<script>setTimeout(function(){if(!window.__ready)document.getElementById('err').style.display='block';},8000);</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* ===== 暴走レース (race_v1。2026-12-19 弟君の注文) =====
+   無限に続く一直線。前は -z。相手の車を体当たりで吹っ飛ばす。横から → 横へ、後ろから → 前へ。飛んだ車が当たった車も 巻き添え (chain)。飛んだ車が建物に当たると 建物もこわれる。
+   本人に聞いて決めた事: 負けなし (やめるまで続く)・相手は ただ走っているだけ・自分の車は えらべる・自分が建物にぶつかったら 建物だけこわれる。
+   道は 80m ごとの かたまり (chunks)。通りすぎた物は消して、先の物を作る。車は cars (st: drive 走る / fly 飛ぶ / wreck 止まって消える)。 */
+const $ = id => document.getElementById(id);
+const R = (a, b) => a + (b - a) * Math.random(), RI = n => Math.floor(Math.random() * n), pick = a => a[RI(a.length)];
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const settings = { gore: 1 };
+let player = null;
+
+// ===================== 描画の準備 =====================
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
+const SKY = 0xa9d8ff;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(0xc4e2fb, 170, 470);
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, .3, 900); scene.add(camera);
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+const std = p => new THREE.MeshStandardMaterial(p), bas = c => new THREE.MeshBasicMaterial({ color: c });
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8d927c, 1.5)); { const d = new THREE.DirectionalLight(0xfff0d0, 1.9); d.position.set(.5, 1, .35); scene.add(d); }
+function mk(w, h){ const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+function tx(c, rep = true){
+  const t = new THREE.CanvasTexture(c);
+  if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+function speck(g, w, h, n, cols, s0, s1, al){
+  for (let i = 0; i < n; i++){ g.globalAlpha = al * Math.random(); g.fillStyle = cols[(Math.random()*cols.length)|0];
+    const s = s0 + Math.random()*(s1-s0); g.fillRect(Math.random()*w, Math.random()*h, s, s); }
+  g.globalAlpha = 1;
+}
+function blotch(g, w, h, n, col, r0, r1, al){
+  for (let i = 0; i < n; i++){ g.globalAlpha = al; g.fillStyle = col; g.beginPath();
+    g.arc(Math.random()*w, Math.random()*h, r0 + Math.random()*(r1-r0), 0, Math.PI*2); g.fill(); }
+  g.globalAlpha = 1;
+}
+const BLOOD_TEX = (() => { const [c, g] = mk(256, 256);
+  for (let i = 0; i < 46; i++){ const a = Math.random() * Math.PI * 2, r = Math.pow(Math.random(), 1.4) * 78, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r * .85, rr = 14 + Math.random() * 34 * (1 - r / 100);
+    g.fillStyle = `rgb(${70 + Math.random() * 25 | 0},${2 + Math.random() * 4 | 0},${4 + Math.random() * 4 | 0})`; g.beginPath(); g.arc(x, y, Math.max(4, rr), 0, 7); g.fill(); }
+  return tx(c, false); })();
+const walls = [], surfaces = [];
+const GRID = 4, grid = new Map();
+const gk = (i, j) => (i + 200) * 1000 + (j + 200);
+for (const w of walls){
+  for (let i = Math.floor(w.x0/GRID); i <= Math.floor(w.x1/GRID); i++)
+    for (let j = Math.floor(w.z0/GRID); j <= Math.floor(w.z1/GRID); j++){
+      const key = gk(i, j); if (!grid.has(key)) grid.set(key, []); grid.get(key).push(w);
+    }
+}
+let qstamp = 0;
+function queryWalls(x0, z0, x1, z1, out){
+  qstamp++; out.length = 0;
+  for (let i = Math.floor(x0/GRID); i <= Math.floor(x1/GRID); i++)
+    for (let j = Math.floor(z0/GRID); j <= Math.floor(z1/GRID); j++){
+      const list = grid.get(gk(i, j)); if (!list) continue;
+      for (const w of list) if (w._s !== qstamp){ w._s = qstamp; out.push(w); }
+    }
+  return out;
+}
+const tmpW = [], tmpL = [];
+function collideBody(b){
+  const p = b.pos, r = b.radius;
+  queryWalls(p.x - r, p.z - r, p.x + r, p.z + r, tmpW);
+  for (const w of tmpW){
+    if (w.y1 <= p.y + .35 || w.y0 >= p.y + 1.7) continue;
+    if (w.pass && w.pass === b) continue; // ニセ出口の門は選ばれた1人だけ通れる
+    if (w.npcBlock && (b === player || b.ev)) continue; // エレベーターに乗れるのはプレイヤーと、エレベーターを使うと決めたNPCだけ (鬼は乗れない)
+    const cx = clamp(p.x, w.x0, w.x1), cz = clamp(p.z, w.z0, w.z1);
+    const dx = p.x - cx, dz = p.z - cz, d2 = dx*dx + dz*dz;
+    if (d2 >= r*r) continue;
+    if (d2 > 1e-8){ const d = Math.sqrt(d2); p.x += dx/d*(r-d); p.z += dz/d*(r-d); }
+    else {
+      const l = p.x - w.x0, rr = w.x1 - p.x, t = p.z - w.z0, bb = w.z1 - p.z, m = Math.min(l, rr, t, bb);
+      if (m === l) p.x = w.x0 - r; else if (m === rr) p.x = w.x1 + r; else if (m === t) p.z = w.z0 - r; else p.z = w.z1 + r;
+    }
+  }
+}
+function surfH(s, x, z){
+  if (s.h0 === s.h1) return s.h0;
+  let t = ((s.axis === 'x' ? x : z) - s.p0) / (s.p1 - s.p0); t = clamp(t, 0, 1);
+  return s.h0 + (s.h1 - s.h0) * t;
+}
+function groundHeight(x, z, maxY){
+  let best = -Infinity;
+  for (const s of surfaces){
+    if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue;
+    const h = surfH(s, x, z); if (h <= maxY && h > best) best = h;
+  }
+  return best;
+}
+function moveBody(b, dx, dz, dt){
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .2));
+  for (let i = 0; i < n; i++){ b.pos.x += dx/n; b.pos.z += dz/n; collideBody(b); }
+  const h = groundHeight(b.pos.x, b.pos.z, b.pos.y + .6);
+  if (b.pos.y - h < .5){ b.pos.y = h; b.vy = 0; }
+  else { b.vy -= 22 * dt; b.pos.y += b.vy * dt; if (b.pos.y < h){ b.pos.y = h; b.vy = 0; } }
+}
+function segHitsBox(ax, az, bx, bz, w, m){
+  let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
+  const x0 = w.x0 - m, x1 = w.x1 + m, z0 = w.z0 - m, z1 = w.z1 + m;
+  if (Math.abs(dx) < 1e-9){ if (ax < x0 || ax > x1) return false; }
+  else { let ta = (x0 - ax)/dx, tb = (x1 - ax)/dx; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) return false; }
+  if (Math.abs(dz) < 1e-9){ if (az < z0 || az > z1) return false; }
+  else { let ta = (z0 - az)/dz, tb = (z1 - az)/dz; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) return false; }
+  return true;
+}
+function los(ax, az, bx, bz, yLo, yHi, m = 0){
+  queryWalls(Math.min(ax, bx) - m, Math.min(az, bz) - m, Math.max(ax, bx) + m, Math.max(az, bz) + m, tmpL);
+  for (const w of tmpL){
+    if (w.y1 <= yLo || w.y0 >= yHi || w.npcBlock) continue;
+    if (segHitsBox(ax, az, bx, bz, w, m)) return false;
+  }
+  return true;
+}
+const losEye = (a, b) => { const y = Math.max(a.pos.y, b.pos.y); return los(a.pos.x, a.pos.z, b.pos.x, b.pos.z, y + 1.3, y + 1.55, 0); };
+const losBody = (p, q, m = .2) => { const y = Math.max(p.y, q.y); return los(p.x, p.z, q.x, q.z, y + .45, y + 1.2, m); };
+
+const GEO = {
+  leg: new THREE.CapsuleGeometry(.085, .735, 4, 8), arm: new THREE.CapsuleGeometry(.06, .46, 4, 8),
+  torso: new THREE.CapsuleGeometry(.19, .36, 4, 10), head: new THREE.SphereGeometry(.135, 18, 14), neck: new THREE.CylinderGeometry(.062, .072, .17, 12), collarNeck: new THREE.CylinderGeometry(.08, .1, .09, 16),
+  hair: new THREE.SphereGeometry(.145, 18, 12, 0, Math.PI*2, 0, Math.PI*.52), eye: new THREE.SphereGeometry(.02, 8, 6),
+  hand: new THREE.SphereGeometry(.055, 10, 8), horn: new THREE.ConeGeometry(.035, .16, 10), shoe: new THREE.BoxGeometry(.12, .07, .24), xbar: new THREE.BoxGeometry(.055, .013, .012),
+  // 髪型・帽子・服・小物のパーツ
+  legUp: new THREE.CapsuleGeometry(.09, .3, 4, 8), legLow: new THREE.CapsuleGeometry(.075, .36, 4, 8),
+  hairBack: new THREE.CapsuleGeometry(.12, .2, 4, 10), tail: new THREE.CapsuleGeometry(.045, .2, 4, 8),
+  bun: new THREE.SphereGeometry(.075, 12, 10), spike: new THREE.ConeGeometry(.045, .13, 6), curl: new THREE.SphereGeometry(.055, 8, 6),
+  bob: new THREE.SphereGeometry(.158, 18, 12, 0, Math.PI*2, 0, Math.PI*.62),
+  capTop: new THREE.SphereGeometry(.15, 18, 10, 0, Math.PI*2, 0, Math.PI*.5), brim: new THREE.CylinderGeometry(.1, .1, .015, 16),
+  beanie: new THREE.SphereGeometry(.153, 18, 12, 0, Math.PI*2, 0, Math.PI*.55), pom: new THREE.SphereGeometry(.045, 10, 8),
+  strawBrim: new THREE.CylinderGeometry(.27, .27, .015, 24), strawTop: new THREE.CylinderGeometry(.12, .14, .11, 16), strawBand: new THREE.CylinderGeometry(.141, .141, .03, 16),
+  band: new THREE.TorusGeometry(.14, .016, 6, 24), phones: new THREE.TorusGeometry(.158, .015, 6, 20, Math.PI), cup: new THREE.CylinderGeometry(.05, .05, .045, 12),
+  bow: new THREE.ConeGeometry(.05, .09, 8), lens: new THREE.TorusGeometry(.037, .007, 6, 16), bridge: new THREE.BoxGeometry(.03, .008, .008),
+  hood: new THREE.TorusGeometry(.12, .055, 8, 16), pocket: new THREE.BoxGeometry(.22, .1, .03), ear: new THREE.ConeGeometry(.05, .1, 8),
+  collar: new THREE.BoxGeometry(.13, .24, .02), tie: new THREE.BoxGeometry(.04, .2, .02), line: new THREE.BoxGeometry(.02, .45, .02),
+  skirt: new THREE.CylinderGeometry(.2, .3, .26, 16, 1, true), dress: new THREE.CylinderGeometry(.2, .34, .5, 16, 1, true),
+  brooch: new THREE.OctahedronGeometry(.032, 0), pin: new THREE.BoxGeometry(.075, .014, .014), miniBow: new THREE.ConeGeometry(.032, .06, 8),
+  button: new THREE.SphereGeometry(.014, 8, 6), standCollar: new THREE.CylinderGeometry(.085, .1, .07, 14, 1, true),
+  sailorBack: new THREE.BoxGeometry(.34, .2, .02), sailorFront: new THREE.BoxGeometry(.05, .2, .02),
+  scarf: new THREE.TorusGeometry(.11, .045, 8, 16), scarfTail: new THREE.BoxGeometry(.07, .22, .03), pack: new THREE.BoxGeometry(.3, .36, .14),
+};
+function stripeTex(c1, c2){
+  const [c, g] = mk(8, 64); g.fillStyle = c1; g.fillRect(0, 0, 8, 64); g.fillStyle = c2;
+  for (let y = 0; y < 64; y += 16) g.fillRect(0, y, 8, 8);
+  const t = tx(c); t.repeat.set(1, 3); return t;
+}
+// 見た目が決まっていない人に、髪形・帽子などをつける (服の色から決めるので、同じ人はどのゲームでも同じ見た目)
+function personalize(o){
+  const L = Object.assign({}, o.look || {});
+  if (o.oni || L.plain || Object.keys(L).length) return L; // 名前つきで見た目が決まっている人は、そのまま
+  let s = (((o.shirt | 0) * 31 + (o.pants | 0) * 17 + (o.hair | 0) * 7 + Math.round((o.scale || 1) * 997)) >>> 0) || 1;
+  const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  const pk = a => a[Math.floor(rnd() * a.length)];
+  const r = rnd();
+  if (r < .55) return L; // 半分以上は、ひなたのような普通の見た目
+  L.hair = pk(['short', 'short', 'short', 'buzz', 'slick', 'long', 'pony', 'bob', 'bun']);
+  const x = rnd();
+  if (x < .18) L.glasses = true;
+  else if (x < .3){ L.hat = pk(['cap', 'cap', 'beanie', 'headband']); L.hatColor = pk([0x222222, 0x34495e, 0xc62828, 0x1e5aa8, 0xf4f4f4, 0x2e7d32]); }
+  else if (x < .34) L.scarf = pk([0xc0392b, 0x34495e, 0x8a6a4a]);
+  else if (x < .36) L.hair = pk(['spiky', 'twin']); // ちょっと目立つ髪形はたまに
+  if (rnd() < .06) L.dye = pk([0x8a5a2a, 0x6a4020, 0xc8a060]); // 茶色っぽく染めた髪 (たまに)
+  return L;
+}
+const XGEO = {}; // 新しい髪形・帽子の形
+function xg(k, f){ return XGEO[k] || (XGEO[k] = f()); }
+function makePerson(o){
+  const mats = [], L = personalize(o); if (!L.hairOK && (L.hair === 'mohawk' || L.hair === 'curly')) L.hair = 'short';   /* hair_ban (2026-12-02 弟君「モヒカンやめて パーマも絶対」): この2つの髪形は どこから指定されても ふつうの短い髪にする。例外は 映画のモヒカン君だけ (hairOK。同じ日 本人「モヒカン君の髪型はモヒカンでOK」)。アフロは 使ってよい (同じ日 本人「アフロは戻して」) */
+  const M = (c, extra = {}) => { const m = std({ color: c, roughness: .85, ...extra }); mats.push(m); return m; };
+  const g = new THREE.Group(); g.rotation.order = 'YXZ';
+  const mSkin = M(o.skin), mPants = M(o.pants), mHair = M(L.dye ?? o.hair), mShoe = M(0x222222);
+  const mShirt = L.stripe ? M(0xffffff, { map: stripeTex('#' + o.shirt.toString(16).padStart(6, '0'), '#f4f4f4') }) : M(o.shirt);
+  const add = (parent, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+  const limb = (x, y) => { const l = new THREE.Group(); l.position.set(x, y, 0); g.add(l); return l; };
+  const legL = limb(-.1, .86), legR = limb(.1, .86);
+  for (const l of [legL, legR]){
+    if (L.shorts){ add(l, GEO.legUp, mPants, 0, -.12, 0); add(l, GEO.legLow, mSkin, 0, -.55, 0); }
+    else add(l, GEO.leg, mPants, 0, -.3525, 0); // 脚の上の端は胴体の中まで
+    add(l, GEO.shoe, mShoe, 0, -.82, .04);
+  }
+  add(g, GEO.torso, mShirt, 0, 1.2, 0).scale.set(1, 1, .72);
+  const armL = limb(-.215, 1.42), armR = limb(.215, 1.42); // 腕のつけ根は肩にくっつける
+  armL.rotation.z = -.16; armR.rotation.z = .16; // 腕を少しハの字に開いて、脇の下にすき間をつくる
+  for (const l of [armL, armR]){
+    add(l, GEO.arm, mShirt, 0, -.27, 0); add(l, GEO.hand, mSkin, 0, -.57, 0);
+    if (L.track) add(l, GEO.line, M(0xffffff), l === armL ? -.055 : .055, -.27, 0);
+  }
+  add(g, GEO.head, mSkin, 0, 1.73, 0);
+  add(g, GEO.neck, mSkin, 0, 1.6, 0); // 首 (頭と体をつなぐ)
+  add(g, GEO.collarNeck, mShirt, 0, 1.55, 0); // 首の根元は服のえりで包む (肌が見えすぎないように)
+  // 髪型 (前側を持ち上げるように傾けて、目にかからないようにする)
+  const capHair = () => { const h = add(g, GEO.hair, mHair, 0, 1.745, -.01); h.rotation.x = -.45; return h; };
+  switch (L.hair || 'short'){
+    case 'short': capHair(); break;
+    case 'buzz': capHair(); break; /* 坊主は頭にうまってハゲに見えたので、短い髪と同じにする */
+    case 'long': capHair(); add(g, GEO.hairBack, mHair, 0, 1.58, -.085).scale.set(1.15, 1, .45); break;
+    case 'twin': capHair();
+      add(g, GEO.tail, mHair, -.16, 1.62, -.05).rotation.z = -.35; add(g, GEO.tail, mHair, .16, 1.62, -.05).rotation.z = .35; break;
+    case 'pony': capHair(); add(g, GEO.tail, mHair, 0, 1.64, -.17).rotation.x = .45; break;
+    case 'bun': capHair(); add(g, GEO.bun, mHair, 0, 1.9, -.04); break;
+    case 'slick': { // 整えた七三分け: 短い髪 + 横に流した前髪
+      const h = capHair(); h.scale.set(1, .92, 1);
+      const f = add(g, GEO.curl, mHair, .045, 1.855, .07); f.scale.set(1.9, .55, 1.1); f.rotation.set(-.35, 0, -.25);
+    } break;
+    case 'spiky': capHair();
+      for (let i = 0; i < 7; i++){ const a = i / 7 * Math.PI * 2, s = add(g, GEO.spike, mHair, Math.sin(a) * .08, 1.86, Math.cos(a) * .08 - .02); s.rotation.set(Math.cos(a) * .6, 0, -Math.sin(a) * .6); }
+      add(g, GEO.spike, mHair, 0, 1.9, -.01); break;
+    case 'bob': { const h = add(g, GEO.bob, mHair, 0, 1.74, -.012); h.scale.set(1, .95, 1); h.rotation.x = -.8; } break;
+    case 'afro': { const h = add(g, xg('afro', () => new THREE.IcosahedronGeometry(.2, 2)), mHair, 0, 1.8, -.03); h.scale.set(1.05, .95, 1.05); } break; // アフロ
+    case 'mohawk': { const h = add(g, GEO.hair, mHair, 0, 1.735, -.005); h.scale.set(.94, .78, .94); h.rotation.x = -.45; // モヒカン
+      for (let i = -3; i <= 3; i++){ const sp = add(g, GEO.spike, mHair, 0, 1.87 - Math.abs(i) * .012, i * .045 - .01); sp.scale.set(1.2, 1.3, .8); sp.rotation.x = i * .18; } } break;
+    case 'curly': capHair();
+      for (let i = 0; i < 10; i++){ const a = i / 10 * Math.PI * 2; add(g, GEO.curl, mHair, Math.sin(a) * .11, 1.81 + (i % 2) * .04, Math.cos(a) * .11 - .03); }
+      add(g, GEO.curl, mHair, 0, 1.88, -.02); break;
+  }
+  // 帽子・頭の小物
+  // 帽子はひとまとまりにしておく (やられたときに頭から落とすため)。hatBase = 帽子のいちばん下の高さ
+  let hat = null, hatBase = 0;
+  if (['cap', 'beanie', 'straw', 'tophat', 'party', 'helmet'].includes(L.hat)){ hat = new THREE.Group(); g.add(hat); }
+  if (L.hat === 'cap'){ const mc = M(L.hatColor); add(hat, GEO.capTop, mc, 0, 1.765, -.01).rotation.x = -.35; const b = add(hat, GEO.brim, mc, 0, 1.815, .13); b.scale.set(1, 1, 1.25); b.rotation.x = .12; hatBase = 1.745; }
+  if (L.hat === 'beanie'){ const mc = M(L.hatColor); const b = add(hat, GEO.beanie, mc, 0, 1.75, -.01); b.scale.set(1, 1.15, 1); b.rotation.x = -.5; add(hat, GEO.pom, M(0xf4f4f4), 0, 1.93, -.07); hatBase = 1.72; }
+  if (L.hat === 'straw'){ const mc = M(0xd9b56a); add(hat, GEO.strawBrim, mc, 0, 1.83, 0); add(hat, GEO.strawTop, mc, 0, 1.89, 0); add(hat, GEO.strawBand, M(0xc0392b), 0, 1.86, 0); hatBase = 1.822; }
+  if (L.hat === 'tophat'){ const mt = M(0x1c1c22); add(hat, xg('topBrim', () => new THREE.CylinderGeometry(.21, .21, .015, 20)), mt, 0, 1.84, 0); add(hat, xg('topCrown', () => new THREE.CylinderGeometry(.13, .135, .24, 18)), mt, 0, 1.965, 0); add(hat, xg('topBand', () => new THREE.CylinderGeometry(.137, .137, .04, 18)), M(L.hatColor), 0, 1.87, 0); } // シルクハット
+  if (L.hat === 'party'){ const c = add(hat, xg('party', () => new THREE.ConeGeometry(.1, .26, 14)), M(L.hatColor), .02, 1.97, 0); c.rotation.z = -.15; add(hat, GEO.pom, M(0xffe25a), .04, 2.1, 0); } // パーティー帽
+  if (L.hat === 'helmet'){ const hm = add(hat, xg('helmet', () => new THREE.SphereGeometry(.165, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)), M(L.hatColor, { roughness: .35 }), 0, 1.75, -.01); hm.scale.set(1.08, 1.05, 1.12); add(hat, xg('helmetLine', () => new THREE.BoxGeometry(.03, .02, .36)), M(0xf4f4f4), 0, 1.925, -.01); } // ヘルメット
+  if (L.hat === 'bandana'){ const mb = M(L.hatColor); const b = add(g, GEO.band, mb, 0, 1.8, -.005); b.rotation.x = Math.PI / 2 - .25; b.scale.set(1.06, 1.06, 2.2); for (const s of [-1, 1]){ const k = add(g, xg('knot', () => new THREE.BoxGeometry(.03, .1, .02)), mb, s * .03, 1.72, -.17); k.rotation.z = s * .4; } } // バンダナ
+  if (L.hat === 'flower'){ const mf = M(L.hatColor === 0x222222 ? 0xff6fa8 : L.hatColor); for (let i = 0; i < 5; i++){ const a = i / 5 * Math.PI * 2; add(g, xg('petal', () => new THREE.SphereGeometry(.028, 8, 6)), mf, -.12 + Math.cos(a) * .035, 1.83 + Math.sin(a) * .035, .06); } add(g, xg('petalC', () => new THREE.SphereGeometry(.022, 8, 6)), M(0xffe25a), -.12, 1.83, .075); } // 花かざり
+  // 帽子のいちばん下の高さは形から正確に計算する (床に置いたときにめり込まないように)
+  if (hat){ g.updateMatrixWorld(true); hatBase = new THREE.Box3().setFromObject(hat, true).min.y; }
+  if (L.hat === 'headband'){ const b = add(g, GEO.band, M(L.hatColor), 0, 1.815, -.005); b.rotation.x = Math.PI / 2 - .2; }
+  if (L.hat === 'phones'){ const mp = M(L.hatColor); add(g, GEO.phones, mp, 0, 1.745, 0); for (const s of [-1, 1]){ const c = add(g, GEO.cup, mp, s * .15, 1.73, 0); c.rotation.z = Math.PI / 2; } }
+  if (L.hat === 'ribbon'){ const mr = M(L.hatColor); for (const s of [-1, 1]){ const b = add(g, GEO.bow, mr, s * .045 + .1, 1.88, -.02); b.rotation.z = s * Math.PI / 2; } }
+  if (L.glasses){ const mg2 = M(0x222222); add(g, GEO.lens, mg2, -.05, 1.755, .13); add(g, GEO.lens, mg2, .05, 1.755, .13); add(g, GEO.bridge, mg2, 0, 1.755, .135); }
+  // 服・体の小物
+  if (L.hood){ const h = add(g, GEO.hood, mShirt, 0, 1.56, -.13); h.rotation.x = 1.1; add(g, GEO.pocket, mShirt, 0, 1.07, .135); }
+  if (L.catEars){ for (const s of [-1, 1]) add(g, GEO.ear, mShirt, s * .08, 1.9, -.01).rotation.z = -s * .35; }
+  if (L.blazer){ add(g, GEO.collar, M(0xf4f4f4), 0, 1.36, .128); add(g, GEO.tie, M(L.tieColor ?? 0xb03030), 0, 1.33, .14); }
+  if (L.skirt) add(g, GEO.skirt, M(L.skirt), 0, .88, 0).material.side = THREE.DoubleSide;
+  if (L.dress) add(g, GEO.dress, mShirt, 0, .82, 0).material.side = THREE.DoubleSide;
+  if (L.scarf){ const ms = M(L.scarf); const s = add(g, GEO.scarf, ms, 0, 1.57, 0); s.rotation.x = Math.PI / 2; add(g, GEO.scarfTail, ms, .07, 1.43, .13); }
+  if (L.pack) add(g, GEO.pack, M(L.pack), 0, 1.25, -.2);
+  if (L.briefcase){ // 左手に黒いカバン
+    const mb = M(0x1c1c1f, { roughness: .5 });
+    add(armL, new THREE.BoxGeometry(.09, .28, .36), mb, -.02, -.73, .02);
+    add(armL, new THREE.BoxGeometry(.03, .05, .12), M(0x777777, { metalness: .5 }), -.02, -.57, .02);
+  }
+  // 小さな個性 (ブローチ・ヘアピン・リボン・学生服)
+  if (L.brooch) add(g, GEO.brooch, M(L.brooch, { metalness: .5, roughness: .3, emissive: L.brooch, emissiveIntensity: .25 }), .08, 1.4, .145).scale.set(1, 1, .5);
+  if (L.hairpin){ const mp = M(L.hairpin, { roughness: .4 }); for (const dy of [0, .03]){ const p = add(g, GEO.pin, mp, .115, 1.8 - dy, .06); p.rotation.set(0, -.5, .5); } }
+  if (L.miniRibbon){ const mr = M(L.miniRibbon); for (const s of [-1, 1]){ const b = add(g, GEO.miniBow, mr, s * .03, 1.7, -.16); b.rotation.z = s * Math.PI / 2; } }
+  if (L.gakuran){
+    const mb = M(0x1b1d22); add(g, GEO.standCollar, mb, 0, 1.57, 0).material.side = THREE.DoubleSide;
+    const mg3 = M(0xd4af37, { metalness: .6, roughness: .3 });
+    for (let i = 0; i < 5; i++) add(g, GEO.button, mg3, 0, 1.46 - i * .1, .142);
+  }
+  if (L.sailor){
+    const mn = M(0x1f2a5a);
+    add(g, GEO.sailorBack, mn, 0, 1.47, -.13);
+    for (const s of [-1, 1]){ const f = add(g, GEO.sailorFront, mn, s * .07, 1.47, .12); f.rotation.z = s * .5; }
+    const mr = M(0xc62828); for (const s of [-1, 1]){ const b = add(g, GEO.miniBow, mr, s * .035, 1.38, .15); b.rotation.z = s * Math.PI / 2; }
+  }
+  const mEye = o.oni ? M(0xffcc33, { emissive: 0xffaa00, emissiveIntensity: 3 }) : M(0x111111);
+  const eyes = [add(g, GEO.eye, mEye, -.05, 1.75, .125), add(g, GEO.eye, mEye, .05, 1.75, .125)];
+  // やられたときの「×」の目 (ふだんは隠しておく)
+  const xEyes = [];
+  if (!o.oni){
+    const mx = M(0x111111);
+    for (const ex of [-.05, .05]) for (const rz of [.785, -.785]){ const b = add(g, GEO.xbar, mx, ex, 1.75, .133); b.rotation.z = rz; b.visible = false; xEyes.push(b); }
+  for (const [k, f] of [['deadHairTop', () => new THREE.SphereGeometry(.142, 18, 6, 0, Math.PI * 2, 0, Math.PI * .3)], ['deadHairBack', () => new THREE.SphereGeometry(.141, 14, 8, Math.PI * 1.08, Math.PI * .84, Math.PI * .2, Math.PI * .4)]]){ const bh = add(g, xg(k, f), mHair, 0, 1.73, -.004); bh.visible = false; xEyes.push(bh); } // 倒れた体の頭がはげて見えないように、てっぺん (目より上) と後頭部 (耳より上) に髪を足す。目が×になるときにいっしょに出る
+  }
+  let light = null;
+  if (o.oni){
+    const mh = M(0xe9e1c9);
+    add(g, GEO.horn, mh, -.07, 1.9, .02).rotation.z = .3;
+    add(g, GEO.horn, mh, .07, 1.9, .02).rotation.z = -.3;
+    light = new THREE.PointLight(0xff3a1a, 0, 8, 1.6); light.position.set(0, 1.7, .5); g.add(light);
+    // 右手のピストル (腕を上げると前を向く)
+    const mgun = M(0x2b2b2e, { metalness: .5, roughness: .4 });
+    add(armR, new THREE.BoxGeometry(.05, .26, .07), mgun, 0, -.69, .01);
+    add(armR, new THREE.BoxGeometry(.045, .07, .12), mgun, 0, -.6, -.07); // 握り (構えたとき下を向く)
+  }
+  g.scale.setScalar(o.scale || 1);
+  scene.add(g);
+  return { group: g, legL, legR, armL, armR, mats, scale: o.scale || 1, light, eyes, xEyes, hat, hatBase, look: L };
+}
+// 頭の上の名前 (近くにいるときだけ表示。壁のむこうは見えない)
+/* 名前を出さない (2026-10-07 弟君の指示): NPC の名札は出さず、文字の中の名前は「○番の人」に置きかえる */
+const NAME_LABEL = new Map(); let nameBatchT = -1e9, nameRe = null;
+function registerName(name){ const now = performance.now(); if (now - nameBatchT > 1500){ NAME_LABEL.clear(); } nameBatchT = now; if (!NAME_LABEL.has(name)){ NAME_LABEL.set(name, (NAME_LABEL.size + 1) + '番の人'); nameRe = null; } }
+function hideNames(s){
+  if (typeof s !== 'string' || !NAME_LABEL.size) return s;
+  if (!nameRe) nameRe = new RegExp('(^|[^ぁ-ゖ]|[とがはのもや])(' + [...NAME_LABEL.keys()].sort((a, b) => b.length - a.length).join('|') + ')(?=[がのはとにもをへでかま・「」：:（）()、。,！!？?…\\s　<]|$)', 'g');
+  return s.replace(nameRe, (m, pre, nm) => pre + NAME_LABEL.get(nm));
+}
+{ const ih = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML'); Object.defineProperty(Element.prototype, 'innerHTML', { get(){ return ih.get.call(this); }, set(v){ ih.set.call(this, hideNames(v)); }, configurable: true });
+  const tc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent'); Object.defineProperty(Node.prototype, 'textContent', { get(){ return tc.get.call(this); }, set(v){ tc.set.call(this, hideNames(v)); }, configurable: true });
+  const C2 = CanvasRenderingContext2D.prototype;
+  for (const k of ['fillText', 'strokeText', 'measureText']){ const f = C2[k]; C2[k] = function(t, ...a){ return f.call(this, hideNames(String(t)), ...a); }; } }
+function makeNameTag(name){
+  registerName(name); { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.Texture() })); Object.defineProperty(s, 'visible', { get(){ return false; }, set(){} }); scene.add(s); return s; } /* 名札は出さない */
+  const [c, g] = mk(256, 64);
+  g.font = 'bold 34px "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const w = Math.min(248, g.measureText(name).width + 36);
+  g.fillStyle = 'rgba(10,12,20,.6)'; g.beginPath(); g.roundRect(128 - w/2, 8, w, 48, 24); g.fill();
+  g.fillStyle = '#fff'; g.fillText(name, 128, 33);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx(c, false), transparent: true, depthWrite: false }));
+  s.scale.set(.9, .225, 1); s.visible = false; scene.add(s);
+  return s;
+}
+function turnTo(a, target, dt, rate = 10){
+  let d = target - a.heading; while (d > Math.PI) d -= Math.PI*2; while (d < -Math.PI) d += Math.PI*2;
+  a.heading += d * Math.min(1, dt * rate);
+}
+function animModel(a, dt){
+  const m = a.m, sp = a.speedNow;
+  a.phase += dt * (2 + sp * 2.2);
+  const amp = Math.min(1, sp / 4) * .75, s = Math.sin(a.phase) * amp;
+  m.legL.rotation.x = s; m.legR.rotation.x = -s;
+  if (a.reach){ m.armL.rotation.x = -1.35 + s*.2; m.armR.rotation.x = -1.35 - s*.2; }
+  else if (a.aim){ m.armL.rotation.x = -s*.8; m.armR.rotation.x = -1.57; } // ピストルを構える
+  else { m.armL.rotation.x = -s*.8; m.armR.rotation.x = s*.8; }
+  m.group.position.set(a.pos.x, a.pos.y + Math.abs(Math.cos(a.phase)) * amp * .05, a.pos.z);
+  m.group.rotation.set(0, a.heading, 0, 'YXZ');
+  if (a.tag){
+    a.tag.position.set(a.pos.x, a.pos.y + a.tagY, a.pos.z);
+    a.tag.visible = !!player && Math.hypot(a.pos.x - player.pos.x, a.pos.z - player.pos.z, (a.pos.y - player.pos.y) * 2) < 12;
+  }
+}
+
+// ===================== 音 (その場で合成) =====================
+let AC = null, master = null, noiseBuf = null;
+function initAudio(){
+  if (AC){ AC.resume(); return; }
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  master = AC.createGain(); master.gain.value = .8; master.connect(AC.destination);
+  noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1;
+  // 風の環境音
+  const src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260;
+  const g = AC.createGain(); g.gain.value = .06; src.connect(f).connect(g).connect(master); src.start();
+}
+function thump(freq, vol, dur, when = 0){
+  if (!AC || vol <= .001) return;
+  const t = AC.currentTime + when, o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * .55, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(master); o.start(t); o.stop(t + dur + .05);
+}
+function noiseHit(vol, dur, freq, when = 0){
+  if (!AC || vol <= .001) return;
+  const t = AC.currentTime + when, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + dur + .05);
+}
+function heartbeat(v){ thump(62, v, .16); thump(52, v * .75, .16, .2); }
+function sfxCatch(v){
+  if (!AC || v <= .01) return;
+  noiseHit(v * .6, .35, 900); thump(90, v * .7, .5);
+  const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(110, t + .6);
+  f.type = 'lowpass'; f.frequency.value = 1200;
+  g.gain.setValueAtTime(v * .18, t); g.gain.exponentialRampToValueAtTime(.0001, t + .6);
+  o.connect(f).connect(g).connect(master); o.start(t); o.stop(t + .65);
+}
+function beep(freq, vol = .15, dur = .12){
+  if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'square'; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(master); o.start(t); o.stop(t + dur + .02);
+}
+
+function rumble(){ for (let i = 0; i < 6; i++) thump(40 + i * 3, .25, .4, i * .2); }
+function crash(v){ thump(45, .9 * v, .8); noiseHit(.6 * v, .7, 700); noiseHit(.3 * v, .4, 3000, .05); }
+const SHIRTS = [0xd9534f,0x5bc0de,0xf0ad4e,0x5cb85c,0x9b59b6,0xecf0f1,0x34495e,0xe67e22,0x1abc9c,0xf06292,0x8d6e63,0x3f51b5];
+const PANTS = [0x2c3e50,0x34495e,0x4e342e,0x263238,0x37474f,0x1a237e];
+// 名前ごとの見た目 (毎回同じ子が同じ格好で出てくる)
+// 1人に目立つ特徴は1つだけ。みなと・ゆい・こうきは小さな個性 (ブローチ・学生服)、ひなたは最初のままの見た目
+const LOOKS = {
+  'ゆうと': { hat: 'cap', hatColor: 0xc62828, shirt: 0xf4f4f4, pants: 0x34495e, hairColor: 0x1a1210 },
+  'はると': { hair: 'slick', blazer: true, tieColor: 0x2e7d32, shirt: 0x1f2a44, pants: 0x1f2a44, hairColor: 0x0f0f0f }, // 緑のネクタイのサラリーマン
+  'そうた': { glasses: true, shirt: 0x9ec9e8, pants: 0xb8a58a, hairColor: 0x2a1a10 },
+  'みなと': { glasses: true, blazer: true, briefcase: true, shirt: 0x4a4f57, pants: 0x3a3e45, hairColor: 0x1a1210 }, // メガネのサラリーマン
+  'あおい': { hat: 'phones', hatColor: 0x333333, shirt: 0x9a9a9a, pants: 0x222222, hairColor: 0x3b2a1a },
+  'りこ': { hair: 'twin', shirt: 0xf3a6c0, pants: 0x3d5a80, hairColor: 0x2a1a10 },
+  'さくら': { hair: 'long', hairpin: 0xf2c230, shirt: 0xf4f1ea, pants: 0xb8a58a, hairColor: 0x1a1210 },
+  'ゆい': { sailor: true, skirt: 0x1f2a5a, shirt: 0xf4f4f4, pants: 0xe8b894, hairColor: 0x3b2a1a },
+  'こうき': { gakuran: true, shirt: 0x1b1d22, pants: 0x1b1d22, hairColor: 0x111111 },
+  'れん': { hat: 'straw', pack: 0x2e7d32, shirt: 0xe67e22, pants: 0x3d5a80, hairColor: 0x2a1a10 },
+  'めい': { hair: 'pony', miniRibbon: 0xe53935, shirt: 0xa8d08d, pants: 0x55595e, hairColor: 0x4a3020 },
+  'たくみ': { hat: 'headband', hatColor: 0xf4f4f4, shirt: 0x3b6fb6, pants: 0x2c2c2c, hairColor: 0x111111 },
+  'かいと': { hood: true, shirt: 0x8a8f96, pants: 0x3d5a80, hairColor: 0x2a1a10 },
+  'いつき': { hair: 'short', shirt: 0x6a4c93, pants: 0x55595e, hairColor: 0x3b2a1a },
+  'ことね': { hair: 'bob', hairpin: 0x4fc3f7, shirt: 0xf6c9a0, pants: 0x5d4037, hairColor: 0x2a1a10 },
+  'ひまり': { hair: 'bun', shirt: 0xf8bbd0, pants: 0x3d5a80, hairColor: 0x3b2a1a },
+  'そら': { hat: 'cap', hatColor: 0x1e5aa8, shirt: 0xe8e2d0, pants: 0x4e5a3a, hairColor: 0x1a1210 },
+};
+const HAIRS = [0x1a1210,0x2a1a10,0x3b2a1a,0x0f0f0f,0x5a3a20];
+
+// ===================== 形の部品 =====================
+const VC = new THREE.MeshLambertMaterial({ vertexColors: true }), bodyMats = {}, BM = c => bodyMats[c] || (bodyMats[c] = new THREE.MeshLambertMaterial({ color: c }));
+function paint(g, c){ const k = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++){ a[i * 3] = k.r; a[i * 3 + 1] = k.g; a[i * 3 + 2] = k.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }
+const pb = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };                       /* 体の色に そまる箱 */
+const db = (w, h, d, x, y, z, c) => paint(pb(w, h, d, x, y, z), c);                                                                    /* 色の決まった箱 */
+const cyl = (r, len, x, y, z, ax, seg = 12, r2 = r) => { const g = new THREE.CylinderGeometry(r2, r, len, seg); if (ax === 'x') g.rotateZ(Math.PI / 2); else if (ax === 'z') g.rotateX(Math.PI / 2); g.translate(x, y, z); return g; };
+const dc = (r, len, x, y, z, ax, c, seg, r2) => paint(cyl(r, len, x, y, z, ax, seg, r2), c);
+const GLASS = 0x1b2733, TIRE = 0x15151a, LAMP = 0xfff3c0, TAIL = 0xe0281e;
+const wheels = (L, W, r, zs, wd = .3) => zs.flatMap(z => [-1, 1].map(s => dc(r, wd, s * (W / 2 - wd / 2 + .04), r, z, 'x', TIRE)));
+const lamps = (L, W, y) => [-1, 1].flatMap(s => [db(.36, .16, .08, s * W * .32, y, -L / 2 - .02, LAMP), db(.36, .16, .08, s * W * .32, y, L / 2 + .02, TAIL)]);
+
+/* 車の形。前は -z。body = 体の色に そまる所、det = 窓・タイヤ・明かり */
+const SHAPES = {
+  kei(L = 3.4, W = 1.5){ return { L, W, H: 1.75, body: [pb(W, .72, L, 0, .68, 0), pb(W * .9, .08, L * .66, 0, 1.7, .12)], det: [db(W * .92, .64, L * .68, 0, 1.36, .12, GLASS), ...wheels(L, W, .3, [-L * .32, L * .32]), ...lamps(L, W, .78)] }; },
+  sedan(L = 4.5, W = 1.8){ return { L, W, H: 1.45, body: [pb(W, .6, L, 0, .62, 0), pb(W * .84, .08, L * .42, 0, 1.4, .25)], det: [db(W * .86, .48, L * .46, 0, 1.14, .25, GLASS), ...wheels(L, W, .33, [-L * .31, L * .31]), ...lamps(L, W, .72)] }; },
+  taxi(){ const s = SHAPES.sedan(); s.det.push(db(.5, .2, .24, 0, 1.54, .1, 0xfff0a0)); return s; },
+  police(){ const s = SHAPES.sedan(); s.det.push(db(1.84, .32, 2.3, 0, .52, .1, 0x16181d), db(1.0, .16, .28, 0, 1.52, .2, 0xff2a2a)); return s; },
+  sports(L = 4.4, W = 1.9){ return { L, W, H: 1.12, body: [pb(W, .46, L, 0, .5, 0), pb(W * .78, .06, L * .32, 0, 1.08, .3), pb(W * .92, .06, .34, 0, 1.0, L / 2 - .22), pb(.08, .28, .2, -W * .36, .86, L / 2 - .22), pb(.08, .28, .2, W * .36, .86, L / 2 - .22)], det: [db(W * .8, .36, L * .36, 0, .9, .3, GLASS), ...wheels(L, W, .33, [-L * .3, L * .32], .34), ...lamps(L, W, .56)] }; },
+  van(L = 4.8, W = 1.9){ return { L, W, H: 2.0, body: [pb(W, 1.0, L, 0, .85, 0), pb(W * .94, .08, L * .88, 0, 1.96, .1)], det: [db(W * .95, .6, L * .86, 0, 1.63, .1, GLASS), ...wheels(L, W, .34, [-L * .32, L * .32]), ...lamps(L, W, .9)] }; },
+  truck(L = 7.6, W = 2.4){ const c = -L / 2 + .95, bl = L - 2.2, bz = -L / 2 + 2.1 + bl / 2; return { L, W, H: 3.1, body: [pb(W, 1.6, 1.9, 0, 1.5, c)], det: [db(W + .02, .62, .9, 0, 1.86, c - .46, GLASS), db(W * .8, .3, L, 0, .62, 0, 0x2a2b31), db(W, 2.35, bl, 0, 1.95, bz, 0xe9e8e2), db(W + .02, .25, bl, 0, 1.2, bz, 0x3d6fd0), ...wheels(L, W, .5, [-L * .36, L * .2, L * .36], .36), ...lamps(L, W, 1.0)] }; },
+  bus(L = 11, W = 2.5){ return { L, W, H: 3.1, body: [pb(W, 2.6, L, 0, 1.75, 0)], det: [db(W + .03, .9, L - .7, 0, 2.2, 0, GLASS), db(W * .9, 1.0, .06, 0, 2.15, -L / 2 - .02, GLASS), db(W + .04, .22, L + .02, 0, 1.25, 0, 0xffffff), db(W * .6, .3, .06, 0, 2.86, -L / 2 - .02, 0xffb020), ...wheels(L, W, .5, [-L * .34, L * .32], .36), ...lamps(L, W, .9)] }; },
+  tanker(L = 9.5, W = 2.5){ const c = -L / 2 + .95, tl = L - 2.5, tz = -L / 2 + 2.25 + tl / 2; return { L, W, H: 3.2, body: [pb(W, 1.6, 1.9, 0, 1.5, c)], det: [db(W + .02, .62, .9, 0, 1.86, c - .46, GLASS), db(W * .8, .3, L, 0, .62, 0, 0x2a2b31), dc(1.2, tl, 0, 1.98, tz, 'z', 0xcfd3d9, 16), dc(1.23, .6, 0, 1.98, tz - tl * .28, 'z', 0xff7a1a, 16), dc(1.23, .6, 0, 1.98, tz + tl * .28, 'z', 0xff7a1a, 16), db(.9, .9, .06, 0, 1.98, L / 2 - .2, 0xffd21a), ...wheels(L, W, .5, [-L * .36, L * .2, L * .36], .36), ...lamps(L, W, 1.0)] }; },
+  /* ここから下は あなたの車 */
+  suv(L = 4.7, W = 2.0){ return { L, W, H: 2.0, body: [pb(W, .9, L, 0, .98, 0), pb(W * .9, .08, L * .6, 0, 1.98, .2)], det: [db(W * .92, .56, L * .6, 0, 1.68, .2, GLASS), db(W * .96, .5, .14, 0, .86, -L / 2 - .08, 0x30323a), db(.9, .7, .2, 0, 1.2, L / 2 + .1, TIRE), ...wheels(L, W, .46, [-L * .31, L * .31], .38), ...lamps(L, W, 1.12)] }; },
+  monster(L = 4.9, W = 2.7){ return { L, W, H: 3.1, body: [pb(W * .78, .8, L, 0, 2.0, 0), pb(W * .72, .08, L * .4, 0, 3.02, -.2)], det: [db(W * .74, .6, L * .42, 0, 2.7, -.2, GLASS), db(W * .5, .5, L * .7, 0, 1.35, 0, 0x2a2b31), db(.14, .9, .14, -.6, 2.8, 1.6, 0xc8ccd2), db(.14, .9, .14, .6, 2.8, 1.6, 0xc8ccd2), ...wheels(L, W, .95, [-L * .3, L * .3], .72), ...lamps(L, W * .78, 2.1)] }; },
+  dump(L = 7.4, W = 2.7){ const c = -L / 2 + 1.0; return { L, W, H: 3.3, body: [pb(W, 1.7, 2.0, 0, 1.75, c), pb(W, 1.5, L - 2.3, 0, 2.15, 1.1), pb(W, .2, 1.4, 0, 3.0, c + .9)], det: [db(W + .02, .66, .9, 0, 2.15, c - .5, GLASS), db(W * .8, .4, L, 0, .82, 0, 0x2a2b31), db(W * 1.04, .6, .3, 0, .9, -L / 2 - .1, 0x30323a), ...wheels(L, W, .62, [-L * .36, L * .14, L * .36], .5), ...lamps(L, W, 1.3)] }; },
+  rocket(L = 5.8, W = 1.7){ return { L, W, H: 1.3, body: [pb(W, .46, L * .8, 0, .52, .3), pb(W * .5, .06, 1.2, 0, 1.02, 0), pb(.1, .8, 1.1, 0, 1.1, L / 2 - .8)], det: [dc(.52, 1.6, 0, .52, -L / 2 + .65, 'z', 0xe9e8e2, 14, .05), db(W * .52, .34, 1.3, 0, .88, 0, GLASS), dc(.3, 1.7, -.45, .7, L / 2 - .5, 'z', 0x8a8f99, 12), dc(.3, 1.7, .45, .7, L / 2 - .5, 'z', 0x8a8f99, 12), ...wheels(L, W, .34, [-L * .24, L * .34], .36)] }; },
+};
+const geoCache = {}; function carGeo(k){ if (!geoCache[k]){ const s = SHAPES[k](); geoCache[k] = { L: s.L, W: s.W, H: s.H, body: mergeGeometries(s.body), det: mergeGeometries(s.det) }; } return geoCache[k]; }
+/* 相手の車 9種類。w = 出やすさ、mass = 重さ (重いほど 飛びにくい)、dmg = 建物に当たった時の力、sp = 速さ (秒速)、boom = 当たると爆発 */
+const NPCS = [
+  { k: 'kei', n: '軽自動車', w: 16, mass: .7, dmg: 1, sp: [22, 30], col: [0xffd9e0, 0xbfe8ff, 0xfff2b0, 0xd8f0c8, 0xf4f4f0] },
+  { k: 'sedan', n: '乗用車', w: 26, mass: 1, dmg: 1, sp: [25, 36], col: [0xd8dbe0, 0x2b2f38, 0x9a1f24, 0x1f4c9a, 0x8c8f96, 0xf2f2ee] },
+  { k: 'taxi', n: 'タクシー', w: 10, mass: 1, dmg: 1, sp: [25, 34], col: [0xffc21a, 0x2f8f4a, 0x1d2026] },
+  { k: 'sports', n: 'スポーツカー', w: 8, mass: .9, dmg: 1, sp: [34, 40], col: [0xe02a2a, 0xffd21a, 0x1a8fe0, 0xff7a1a] },
+  { k: 'van', n: 'ワゴン車', w: 12, mass: 1.4, dmg: 1, sp: [24, 32], col: [0xf2f2ee, 0x8a9aa8, 0x33506a, 0xb8a888] },
+  { k: 'truck', n: 'トラック', w: 10, mass: 3, dmg: 2, sp: [22, 28], col: [0x2f6fd0, 0xd04a2a, 0x2f8f4a, 0xf2f2ee] },
+  { k: 'bus', n: 'バス', w: 7, mass: 4, dmg: 3, sp: [22, 27], col: [0x2f8f6a, 0xd06a2a, 0x4a6fd0, 0xe8d8b0] },
+  { k: 'tanker', n: 'タンクローリー', w: 5, mass: 3.4, dmg: 2, sp: [22, 26], col: [0xd02a2a, 0xf2f2ee], boom: true },
+  { k: 'police', n: 'パトカー', w: 6, mass: 1, dmg: 1, sp: [28, 36], col: [0xf4f4f0] },
+];
+const NW = NPCS.reduce((s, a) => s + a.w, 0), pickNpc = () => { let r = Math.random() * NW; for (const a of NPCS) if ((r -= a.w) < 0) return a; return NPCS[1]; };
+/* あなたの車 5種類。top = 一番の速さ (秒速)、acc = 加速、grip = ハンドル、pow = 吹っ飛ばす力 */
+const MYCARS = [
+  { k: 'sports', n: 'スポーツカー', col: 0xff3a2a, top: 62, acc: 26, grip: 17, pow: 1.0, t: '速くて、よく曲がる。ねらった車に当てやすい。力はふつう。' },
+  { k: 'suv', n: '四輪駆動車', col: 0x2a7fd0, top: 55, acc: 21, grip: 15, pow: 1.5, t: '速さも力も、ちょうどいい。トラックも飛ばしやすい。' },
+  { k: 'monster', n: 'モンスタートラック', col: 0x6a3ad0, top: 50, acc: 18, grip: 14, pow: 2.0, t: '大きなタイヤで力が強い。車体が広いので、当たりやすい。' },
+  { k: 'dump', n: 'ダンプカー', col: 0xffb81a, top: 45, acc: 13, grip: 11, pow: 2.7, t: 'おそいが、力は最強。バスも遠くまで飛ぶ。曲がるのは苦手。' },
+  { k: 'rocket', n: 'ロケットカー', col: 0xf2f2ee, top: 76, acc: 34, grip: 12, pow: .85, t: '一番速い。力は弱いが、速さで飛ばす。曲がるのは苦手。' },
+];
+let myCar = 0; try { myCar = clamp(+localStorage.getItem('race_car') || 0, 0, MYCARS.length - 1); } catch (e){}
+
+// ===================== 道と建物 =====================
+const CH = 80, LX = [-10, -6, -2, 2, 6, 10], XMAX = 64;
+const roadTex = (() => { const [c, g] = mk(512, 128), m = 512 / 31; g.fillStyle = '#3c3e45'; g.fillRect(0, 0, 512, 128); speck(g, 512, 128, 900, ['#33353b', '#474950', '#2f3136'], 1, 3, .5);
+  g.fillStyle = '#bdb9b0'; g.fillRect(0, 0, 3.5 * m, 128); g.fillRect(512 - 3.5 * m, 0, 3.5 * m, 128); g.strokeStyle = '#a29e96'; g.lineWidth = 1; for (let y = 0; y <= 128; y += 32){ g.beginPath(); g.moveTo(0, y); g.lineTo(3.5 * m, y); g.moveTo(512 - 3.5 * m, y); g.lineTo(512, y); g.stroke(); }
+  g.fillStyle = '#e9e6de'; g.fillRect(3.5 * m - 3, 0, 4, 128); g.fillRect(512 - 3.5 * m - 1, 0, 4, 128); g.fillStyle = '#f2f2ee'; g.fillRect(4.0 * m, 0, 3, 128); g.fillRect(512 - 4.0 * m - 3, 0, 3, 128);
+  for (const x of [-8, -4, 0, 4, 8]) g.fillRect(256 + x * m - 1.5, 10, 3, 60); const t = tx(c); t.repeat.set(1, CH / 10); return t; })();
+const roadGeo = new THREE.PlaneGeometry(31, CH).rotateX(-Math.PI / 2), landGeo = new THREE.PlaneGeometry(460, CH).rotateX(-Math.PI / 2), roadMat = new THREE.MeshLambertMaterial({ map: roadTex });
+/* かべの もよう。1ます = 横 4m・たて 3.4m。左下のすみは かべの色 (屋根に使う) */
+function wallTex(style, wall, win, sub){ const [c, g] = mk(128, 128); g.fillStyle = wall; g.fillRect(0, 0, 128, 128);
+  if (style === 'house'){ g.fillStyle = sub; g.fillRect(30, 30, 68, 62); g.fillStyle = win; g.fillRect(36, 36, 56, 50); g.fillStyle = sub; g.fillRect(62, 36, 4, 50); g.fillRect(36, 59, 56, 4); }
+  else if (style === 'apt'){ g.fillStyle = win; g.fillRect(22, 24, 84, 60); g.fillStyle = sub; g.fillRect(62, 24, 4, 60); g.fillRect(10, 88, 108, 8); g.fillRect(10, 96, 4, 22); g.fillRect(114, 96, 4, 22); g.fillRect(10, 114, 108, 4); }
+  else if (style === 'office'){ g.fillStyle = win; g.fillRect(8, 22, 112, 74); g.fillStyle = sub; g.fillRect(62, 22, 4, 74); }
+  else if (style === 'tower'){ g.fillStyle = win; g.fillRect(4, 4, 120, 120); g.fillStyle = sub; g.fillRect(4, 62, 120, 3); g.fillRect(62, 4, 3, 120); g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.moveTo(4, 60); g.lineTo(60, 4); g.lineTo(40, 4); g.lineTo(4, 40); g.fill(); }
+  else if (style === 'factory'){ g.strokeStyle = sub; g.lineWidth = 3; for (let x = 8; x < 128; x += 16){ g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 128); g.stroke(); } g.fillStyle = win; g.fillRect(24, 18, 80, 30); }
+  else if (style === 'shop'){ g.fillStyle = win; g.fillRect(18, 34, 92, 50); g.fillStyle = sub; g.fillRect(18, 56, 92, 4); }
+  g.fillStyle = wall; g.fillRect(0, 124, 128, 4); g.fillRect(0, 0, 4, 128); return tx(c); }
+const WMAT = {}; function wmat(style, wall, win, sub){ const k = style + wall; if (!WMAT[k]){ const map = wallTex(style, wall, win, sub); WMAT[k] = new THREE.MeshLambertMaterial({ map }); WMAT[k].userData.hurt = new THREE.MeshLambertMaterial({ map, color: 0x8f867c }); } return WMAT[k]; }
+const WALLS = {
+  house: [['#f3ead8', '#9cc4dc', '#7a5a3c'], ['#e8d8c0', '#9cc4dc', '#5a4632'], ['#dfe6ea', '#8fb8d0', '#56606a'], ['#f0d8c8', '#9cc4dc', '#8a4a3a'], ['#d8e4cc', '#9cc4dc', '#4a6a4a']],
+  shop: [['#f2e6cc', '#bfe2f2', '#7a5a3c'], ['#e4ecf0', '#bfe2f2', '#4a5a6a'], ['#f0d6c6', '#bfe2f2', '#8a4a3a'], ['#e6e0f0', '#bfe2f2', '#5a4a8a']],
+  apt: [['#e9e2d4', '#7fa6c0', '#b9b2a4'], ['#d6dde2', '#7fa6c0', '#a6aeb4'], ['#ead6c8', '#7fa6c0', '#c0a898'], ['#d8d0c0', '#6f96b0', '#8a8272']],
+  office: [['#c9ced4', '#3f6a8c', '#9aa2aa'], ['#b8b0a4', '#4a7494', '#8a8278'], ['#d8d4cc', '#35607f', '#a8a49c'], ['#8f979f', '#5a8cae', '#6f777f']],
+  tower: [['#5f7f9c', '#7fb4d8', '#4a6680'], ['#4a6a6a', '#7fc8c0', '#3a5454'], ['#6a6a8c', '#9aa8e0', '#54546e'], ['#3f4a5a', '#6f98c0', '#2f3844']],
+  factory: [['#b8bcc0', '#5a7a94', '#9ea2a6'], ['#a8b4a4', '#5a7a94', '#8e9a8a'], ['#c4b8a4', '#5a7a94', '#a89c88']],
+};
+const roofGeo = new THREE.ConeGeometry(.7071, 1, 4).rotateY(Math.PI / 4), ROOFS = [0x8c3a2a, 0x3a4a5c, 0x5a3a2a, 0x2f5a4a, 0x7a2a3a].map(c => new THREE.MeshLambertMaterial({ color: c }));
+const AWN = [0xd0402a, 0x2a7ad0, 0x2f9a5a, 0xe0a020, 0x8a4ac0].map(c => new THREE.MeshLambertMaterial({ color: c }));
+const SHOPS = ['本屋', '花屋', '薬局', '食堂', '喫茶店', '床屋', '魚屋', '肉屋', '八百屋', '銭湯', '写真館', '文具店'], signCache = {};
+function signMat(t){ if (!signCache[t]){ const [c, g] = mk(256, 64), bg = pick(['#1d3a6a', '#7a1c14', '#1f5a34', '#3a2a1a', '#f4f0e4']); g.fillStyle = bg; g.fillRect(0, 0, 256, 64); g.fillStyle = bg === '#f4f0e4' ? '#1c1c20' : '#fff6d8'; g.font = 'bold 46px "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 128, 35); signCache[t] = new THREE.MeshBasicMaterial({ map: tx(c, false) }); } return signCache[t]; }
+const signGeo = new THREE.PlaneGeometry(1, 1), unitBox = new THREE.BoxGeometry(1, 1, 1), ballGeo = new THREE.SphereGeometry(1, 18, 12), legGeo = new THREE.CylinderGeometry(.25, .25, 1, 6), stackGeo = new THREE.CylinderGeometry(.8, 1, 1, 14);
+const TANKM = [new THREE.MeshLambertMaterial({ color: 0xd8dde2 }), new THREE.MeshLambertMaterial({ color: 0x8fd0b0 })], STACKM = new THREE.MeshLambertMaterial({ color: 0xb8b0a8 }), DARKM = new THREE.MeshLambertMaterial({ color: 0x4a4e56 }), REDM = new THREE.MeshLambertMaterial({ color: 0xd03a2a });
+/* 建物の種類。bx = 道からの奥行き、bz = 道ぞいの はば、h = 高さ、hp = こわれにくさ */
+const KIND = {
+  house: { n: '家', bx: [8, 11], bz: [8, 11], h: [4.6, 6], hp: 1, st: 'house', roof: 1 },
+  shop: { n: '店', bx: [9, 12], bz: [7, 11], h: [5, 7.5], hp: 1, st: 'shop', awn: 1 },
+  apt: { n: 'マンション', bx: [10, 13], bz: [14, 22], h: [10.2, 17], hp: 2, st: 'apt' },
+  office: { n: 'ビル', bx: [14, 18], bz: [14, 22], h: [23.8, 44.2], hp: 3, st: 'office' },
+  mid: { n: '高いビル', bx: [14, 18], bz: [14, 20], h: [34, 61.2], hp: 4, st: 'tower' },
+  tower: { n: '超高層ビル', bx: [16, 20], bz: [16, 24], h: [68, 129.2], hp: 5, st: 'tower' },
+  factory: { n: '工場', bx: [16, 20], bz: [20, 30], h: [8.5, 11], hp: 2, st: 'factory' },
+  ware: { n: '倉庫', bx: [16, 22], bz: [18, 26], h: [9, 12], hp: 2, st: 'factory' },
+  tank: { n: 'ガスタンク', bx: [11, 11], bz: [11, 11], h: [12, 12], hp: 1, boom: 1 },
+  stack: { n: 'えんとつ', bx: [4.4, 4.4], bz: [4.4, 4.4], h: [38, 52], hp: 2 },
+};
+/* 街の種類。front / back = 道ぞいの列・その奥の列に 建つ物 (多い物を 何回も書く) */
+const THEMES = [
+  { n: '住宅街', land: 0x74b25e, front: ['house', 'house', 'house', 'house', 'house', 'apt'], back: ['house', 'house', 'apt'], tree: 1 },
+  { n: '商店街', land: 0xa4a29c, front: ['shop'], back: ['apt', 'apt', 'office'], tree: 1 },
+  { n: 'ビル街', land: 0x90949a, front: ['office', 'office', 'office', 'apt'], back: ['office', 'mid'] },
+  { n: '超高層ビル街', land: 0x7e848c, front: ['mid'], back: ['tower'] },
+  { n: '工場地帯', land: 0x968a76, front: ['factory', 'factory', 'tank', 'ware'], back: ['stack', 'ware', 'ware', 'stack'] },
+];
+const landMats = THEMES.map(t => new THREE.MeshLambertMaterial({ color: t.land })), THEME_LEN = 13, themeOf = i => ((Math.floor(i / THEME_LEN) % THEMES.length) + THEMES.length) % THEMES.length;
+const lampGeo = mergeGeometries([dc(.09, 6.4, 0, 3.2, 0, 'y', 0x6a7078, 6), db(1.7, .1, .1, .8, 6.35, 0, 0x6a7078), db(.5, .12, .26, 1.5, 6.25, 0, 0xfff3c0)]);
+const treeGeo = mergeGeometries([dc(.22, 2, 0, 1, 0, 'y', 0x6a4a2a, 6), paint(new THREE.ConeGeometry(1.5, 3.4, 8).translate(0, 3.5, 0), 0x2f8a3a), paint(new THREE.ConeGeometry(1.1, 2.4, 8).translate(0, 5.2, 0), 0x3a9a44)]);
+function boxGeo(bx, h, bz){ const g = new THREE.BoxGeometry(bx, h, bz), u = g.attributes.uv, fy = Math.max(1, Math.round(h / 3.4)), fx = Math.max(1, Math.round(bx / 4)), fz = Math.max(1, Math.round(bz / 4));
+  for (let i = 0; i < 24; i++){ const f = i >> 2; if (f === 2 || f === 3) u.setXY(i, 0, 0); else u.setXY(i, u.getX(i) * (f < 2 ? fz : fx), u.getY(i) * fy); } g.userData.own = true; return g; }
+const chunks = new Map();
+function makeBld(ch, kind, side, near, z0){ const K = KIND[kind], bx = R(...K.bx), bz = R(...K.bz), h = K.st ? Math.max(3.4, Math.round(R(...K.h) / 3.4) * 3.4) + (K.st === 'house' || K.st === 'shop' ? R(1, 1.6) : 0) : R(...K.h), cx = side * (near + bx / 2), cz = z0 - bz / 2;
+  const b = { kind, n: K.n, x0: cx - bx / 2, x1: cx + bx / 2, z0: cz - bz / 2, z1: cz + bz / 2, cx, cz, bx, bz, h, hp: K.hp, hp0: K.hp, boom: !!K.boom, dead: false, side, ch }; let m;
+  if (K.st){ const w = pick(WALLS[K.st]); b.mat = wmat(K.st, ...w); m = new THREE.Mesh(boxGeo(bx, h, bz), b.mat); m.position.set(cx, h / 2, cz);
+    if (K.roof){ b.roof = pick(ROOFS); const r = new THREE.Mesh(roofGeo, b.roof), rh = R(2.2, 3.2); r.scale.set(bx * 1.12, rh, bz * 1.12); r.position.y = h / 2 + rh / 2; m.add(r); }
+    if (K.awn){ const a = new THREE.Mesh(unitBox, pick(AWN)); a.scale.set(1.3, .16, bz * .92); a.position.set(-side * (bx / 2 + .6), 3.1 - h / 2, 0); a.rotation.z = side * .16; m.add(a); const s = new THREE.Mesh(signGeo, signMat(pick(SHOPS))); s.scale.set(Math.min(bz * .8, 5.6), 1.2, 1); s.position.set(-side * (bx / 2 + .05), 4.3 - h / 2, 0); s.rotation.y = -side * Math.PI / 2; m.add(s); }
+    if (K.st !== 'house' && K.st !== 'shop' && Math.random() < .6){ const t = new THREE.Mesh(unitBox, DARKM); t.scale.set(R(2, 4), R(1.2, 2.4), R(2, 4)); t.position.set(R(-bx / 4, bx / 4), h / 2 + t.scale.y / 2, R(-bz / 4, bz / 4)); m.add(t); } }
+  else if (kind === 'tank'){ b.mat = pick(TANKM); m = new THREE.Group(); m.position.set(cx, 0, cz); const s = new THREE.Mesh(ballGeo, b.mat); s.scale.setScalar(5.4); s.position.y = 6.6; m.add(s); const r = new THREE.Mesh(ballGeo, REDM); r.scale.set(5.46, .5, 5.46); r.position.y = 6.6; m.add(r); for (let i = 0; i < 6; i++){ const l = new THREE.Mesh(legGeo, DARKM), a = i / 6 * Math.PI * 2; l.scale.set(1, 5.4, 1); l.position.set(Math.cos(a) * 4.3, 2.7, Math.sin(a) * 4.3); m.add(l); } }
+  else { b.mat = STACKM; m = new THREE.Mesh(stackGeo, STACKM); m.scale.set(2.2, h, 2.2); m.position.set(cx, h / 2, cz); const r = new THREE.Mesh(stackGeo, REDM); r.scale.set(1.02, .08, 1.02); r.position.y = .4; m.add(r); const r2 = r.clone(); r2.position.y = .24; m.add(r2); }
+  b.m = m; ch.g.add(m); ch.bld.push(b); return bz; }
+function makeChunk(i){ const T = THEMES[themeOf(i)], g = new THREE.Group(), ch = { i, g, bld: [], props: [], theme: themeOf(i) }, zA = -i * CH, zc = zA - CH / 2;
+  const land = new THREE.Mesh(landGeo, landMats[ch.theme]); land.position.set(0, -.06, zc); g.add(land); const road = new THREE.Mesh(roadGeo, roadMat); road.position.set(0, 0, zc); g.add(road);
+  for (const side of [-1, 1]){ for (const [row, near] of [[T.front, 16.6], [T.back, 41]]){ let z = zA - R(.5, 2.5); for (let n = 0; n < 12; n++){ const kind = pick(row), K = KIND[kind]; if (z - K.bz[1] < zA - CH + .5) break; z -= makeBld(ch, kind, side, near + R(0, 1.6), z) + R(1.5, 4.5); } }
+    for (let k = 0; k < 2; k++){ const z = zA - 20 - k * 40, m = new THREE.Mesh(lampGeo, VC); m.position.set(side * 13.4, 0, z); m.rotation.y = side > 0 ? Math.PI : 0; g.add(m); ch.props.push({ m, x: side * 13.4, z, r: .5 }); }
+    if (T.tree) for (let k = 0; k < 2; k++){ const z = zA - 40 - k * 40 + R(-4, 4), m = new THREE.Mesh(treeGeo, VC); m.position.set(side * 14.6, 0, z); m.rotation.y = R(0, 6); g.add(m); ch.props.push({ m, x: side * 14.6, z, r: .9 }); } }
+  scene.add(g); chunks.set(i, ch); return ch; }
+function dropChunk(ch){ ch.g.traverse(o => { if (o.geometry && o.geometry.userData.own) o.geometry.dispose(); }); scene.remove(ch.g); chunks.delete(ch.i); }
+const chunkAt = z => chunks.get(Math.floor(-z / CH));
+
+// ===================== 飛びちる物・けむり・爆発 =====================
+const debris = [], DEB_MAX = 240;
+function chip(mat, x, y, z, sx, sy, sz, vx, vy, vz, geo = unitBox){ let d; if (debris.length >= DEB_MAX){ d = debris.shift(); d.m.material = mat; d.m.geometry = geo; } else { d = { m: new THREE.Mesh(geo, mat) }; scene.add(d.m); }
+  d.m.visible = true; d.m.scale.set(sx, sy, sz); d.m.position.set(x, y, z); d.m.rotation.set(R(0, 6), R(0, 6), R(0, 6)); d.vx = vx; d.vy = vy; d.vz = vz; d.w = [R(-5, 5), R(-5, 5), R(-5, 5)]; d.hy = Math.max(sx, sy, sz) * .32; d.life = R(2.6, 3.8); d.own = false; debris.push(d); return d; }
+const puffTex = (() => { const [c, g] = mk(64, 64), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.6, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return tx(c, false); })();
+const puffs = Array.from({ length: 56 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false })); s.visible = false; scene.add(s); return { s, life: 0 }; }); let puffI = 0;
+function puff(x, y, z, size, col = 0xcfc6b8, life = 1, vy = 2){ const p = puffs[puffI = (puffI + 1) % puffs.length]; p.s.visible = true; p.s.position.set(x, y, z); p.s.material.color.setHex(col); p.size = size; p.life = p.max = life; p.vy = vy; }
+const fires = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(ballGeo, new THREE.MeshBasicMaterial({ color: 0xffa52e, transparent: true, depthWrite: false })); m.visible = false; scene.add(m); return { m, life: 0 }; }); let fireI = 0;
+const pop = (t, cls = '') => { const P = $('pops'); if (P.childElementCount > 6) P.firstElementChild.remove(); const s = document.createElement('span'); s.textContent = t; s.className = cls; s.style.marginLeft = R(-150, 150) + 'px'; s.style.top = R(-20, 60) + 'px'; P.appendChild(s); setTimeout(() => s.remove(), 1250); };
+let sndT = 0; const snd = v => { if (state !== 'play' || sndT > 0) return; sndT = .07; crash(clamp(v, .2, 1.1)); };
+
+// ===================== 車 =====================
+const cars = [], shGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .3, depthWrite: false });
+function carModel(k, col){ const G = carGeo(k), g = new THREE.Group(); g.add(new THREE.Mesh(G.body, BM(col)), new THREE.Mesh(G.det, VC)); const sh = new THREE.Mesh(shGeo, shMat); sh.scale.set(G.W * 1.12, 1, G.L * 1.06); scene.add(g, sh); return { g, sh, G }; }
+function addCar(T, lane, z, sp){ const col = pick(T.col), M = carModel(T.k, col), c = { T, m: M.g, sh: M.sh, L: M.G.L, W: M.G.W, H: M.G.H, x: LX[lane], y: 0, z, lane, sp, sp0: sp, vx: 0, vy: 0, vz: 0, st: 'drive', rx: 0, ry: 0, rz: 0, w: [0, 0, 0], col, hit: 0, life: 0, chain: null }; cars.push(c); return c; }
+function dropCar(c){ scene.remove(c.m, c.sh); c.st = 'gone'; }
+const laneFree = (lane, z, L) => cars.every(c => c.st !== 'drive' || c.lane !== lane || Math.abs(c.z - z) > (c.L + L) / 2 + 5);
+/* 車の かたまりを 出す。横にならぶ (row)・たてにならぶ (col)・ばらばら (mix)。かたまりで来るので 巻き添えを ねらえる */
+function spawnGroup(zc, sp){ const form = pick(['row', 'row', 'col', 'mix', 'one']), n = form === 'one' ? 1 : form === 'row' ? 2 + RI(3) : 2 + RI(2), l0 = RI(6), dir = l0 < 3 ? 1 : -1; let z = zc, made = 0;
+  for (let k = 0; k < n; k++){ const T = pickNpc(), L = carGeo(T.k).L, lane = form === 'row' ? clamp(l0 + dir * k, 0, 5) : form === 'col' ? l0 : RI(6), zz = form === 'row' ? zc + R(-2.5, 2.5) : form === 'col' ? z : zc + R(-22, 22); if (form === 'col') z -= L + R(3, 6);
+    if (laneFree(lane, zz, L)){ addCar(T, lane, zz, form === 'mix' ? clamp(sp + R(-3, 3), 20, 40) : sp); made++; } } return made; }
+const stats = { score: 0, cars: 0, bld: 0, combo: 0, dist: 0, top: 0, boom: 0 }; let shake = 0, comboT = 0, comboN = 0;
+function blow(c, vx, vy, vz, chain){ if (c.st !== 'drive') return; c.st = 'fly'; c.vx = vx; c.vy = vy; c.vz = vz; c.w = [R(-7, 7), R(-5, 5), R(-7, 7)]; c.hit = 0; c.chain = chain; chain.n++; stats.cars++; const pt = 100 * chain.n; stats.score += pt; stats.combo = Math.max(stats.combo, chain.n); if (me) me.nitro = Math.min(1, me.nitro + .085);
+  if (chain.n >= 2) pop(chain.n + '台 巻き添え！ +' + pt, chain.n >= 4 ? 'big' : ''); else pop('+' + pt); for (let i = 0; i < 3; i++) puff(c.x + R(-1, 1), 1 + R(0, 1), c.z + R(-1, 1), R(2, 3.5), 0xe8e2d6, .6, 3); snd(.35 + c.T.mass * .15); }
+function hitBld(b, dmg, vx, vz, chain, mine){ if (b.dead) return false; b.hp -= dmg; if (mine || b.hp <= 0){ collapse(b, vx, vz, chain, mine); return true; }
+  if (b.mat && b.mat.userData.hurt && b.m.isMesh) b.m.material = b.mat.userData.hurt; b.m.rotation.z = b.side * .028 * (b.hp0 - b.hp); const hx = b.cx - b.side * b.bx / 2; for (let i = 0; i < 5; i++) chip(b.mat, hx, R(1, Math.min(b.h, 9)), b.cz + R(-b.bz / 3, b.bz / 3), R(.8, 2), R(.8, 2), R(.8, 2), -b.side * R(3, 10), R(3, 9), R(-6, 6)); puff(hx, 3, b.cz, 9, 0xcfc6b8, 1.1); pop(b.n + 'にひび！（あと' + b.hp + '）', 'bld'); snd(.6); return false; }
+function collapse(b, vx, vz, chain, mine){ b.dead = true; b.ch.g.remove(b.m); const g = b.m.isMesh ? b.m.geometry : null; if (g && g.userData.own) g.dispose(); stats.bld++; const pt = (mine ? 100 : 300) * b.hp0 * (chain ? Math.max(1, chain.n) : 1); stats.score += pt; if (me) me.nitro = Math.min(1, me.nitro + .05);
+  pop(b.n + '破壊！ +' + pt, 'bld'); const n = clamp(Math.round(b.bx * b.bz * b.h / 260), 6, 18), l = Math.hypot(vx, vz) || 1, ps = Math.cbrt(b.bx * b.bz * b.h / n);
+  for (let i = 0; i < n; i++){ const y = (i + .5) / n * b.h; chip(b.mat, b.cx + R(-b.bx / 3, b.bx / 3), y, b.cz + R(-b.bz / 3, b.bz / 3), ps * R(.5, 1), ps * R(.4, .9), ps * R(.5, 1), vx / l * R(2, 12) + R(-5, 5), R(-2, 7) + y * .05, vz / l * R(2, 12) + R(-5, 5)); }
+  if (b.roof) chip(b.roof, b.cx, b.h + 1, b.cz, b.bx, 2.4, b.bz, vx / l * 8, 9, vz / l * 8, roofGeo);
+  for (let i = 0; i < 7; i++) puff(b.cx + R(-b.bx / 2, b.bx / 2), R(1, Math.min(b.h, 24)), b.cz + R(-b.bz / 2, b.bz / 2), R(8, 16) + b.h * .1, 0xcfc6b8, R(1.2, 2), 2.5); shake = Math.max(shake, .25 + b.hp0 * .12); if (state === 'play'){ thump(38, .7, .9); noiseHit(.5, 1.0, 400); }
+  if (b.boom) explode(b.cx, b.cz, chain || { n: 0 }); }
+/* 大爆発: まわりの車を 外へ 吹っ飛ばし、まわりの建物を こわす */
+function explode(x, z, chain){ stats.boom++; const f = fires[fireI = (fireI + 1) % fires.length]; f.m.visible = true; f.m.position.set(x, 3, z); f.life = f.max = .55; for (let i = 0; i < 8; i++) puff(x + R(-6, 6), R(2, 10), z + R(-6, 6), R(9, 16), i % 2 ? 0x2c2a28 : 0xff8a2a, R(.9, 1.7), 5);
+  pop('大爆発！', 'boom'); shake = Math.max(shake, 1.1); if (state === 'play'){ crash(1.3); thump(30, 1, 1.4); }
+  for (const c of cars) if (c.st === 'drive'){ const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz); if (d < 19){ const k = (1 - d / 26) * 46 / Math.pow(c.T.mass, .4); blow(c, dx / (d || 1) * k, 12 + k * .25, -c.sp * .6 + dz / (d || 1) * k, chain); } }
+  for (const i of [Math.floor(-(z + 20) / CH), Math.floor(-(z - 20) / CH)]){ const ch = chunks.get(i); if (!ch) continue; for (const b of ch.bld) if (!b.dead){ const dx = clamp(x, b.x0, b.x1) - x, dz = clamp(z, b.z0, b.z1) - z; if (dx * dx + dz * dz < 15 * 15) hitBld(b, 4, -dx || R(-1, 1), -dz || R(-1, 1), chain, false); } if (i === Math.floor(-(z - 20) / CH)) break; }
+  for (const ch of chunks.values()) for (const p of ch.props) if (!p.hit && Math.hypot(p.x - x, p.z - z) < 17) knock(ch, p, (p.x - x) * 1.5, (p.z - z) * 1.5); }
+function knock(ch, p, vx, vz){ p.hit = true; ch.g.remove(p.m); const d = chip(VC, p.x, .2, p.z, 1, 1, 1, vx, R(7, 12), vz, p.m.geometry); d.hy = .3; }
+
+// ===================== あなたの車 =====================
+let me = null; const flame = new THREE.Mesh(new THREE.ConeGeometry(.5, 3.2, 10).rotateX(Math.PI / 2).translate(0, 0, 1.6), new THREE.MeshBasicMaterial({ color: 0xffb030, transparent: true, opacity: .85, depthWrite: false })); flame.visible = false;
+function newGame(){ for (const c of cars) if (c.st !== 'gone') dropCar(c); cars.length = 0; for (const ch of [...chunks.values()]) dropChunk(ch); for (const d of debris) d.m.visible = false; for (const p of puffs){ p.s.visible = false; p.life = 0; } if (me){ scene.remove(me.m, me.sh); me.m.remove(flame); }
+  const C = MYCARS[myCar], M = carModel(C.k, C.col); me = { C, m: M.g, sh: M.sh, L: M.G.L, W: M.G.W, x: 2, z: 0, sp: 24, vx: 0, nitro: .35, boost: false, lean: 0 }; flame.position.set(0, .7, M.G.L / 2 - .2); me.m.add(flame); player = me;
+  Object.assign(stats, { score: 0, cars: 0, bld: 0, combo: 0, dist: 0, top: 0, boom: 0 }); shake = 0; theme = -1; spawnT = 0; ensureChunks(); for (let i = 0; i < 15; i++) spawnGroup(-50 - i * 27, R(23, 34)); }
+function ensureChunks(){ const cur = Math.floor(-me.z / CH); for (let i = cur - 1; i <= cur + 6; i++) if (!chunks.has(i)) makeChunk(i); for (const ch of [...chunks.values()]) if (ch.i < cur - 1 || ch.i > cur + 7) dropChunk(ch); }
+const keys = {}; let state = 'title', paused = false, msgT = 0, theme = -1, spawnT = 0, hudT = 0, clockT = 0, auto = false;
+function showMsg(t, d){ $('msg').textContent = t; $('msg').style.opacity = 1; msgT = d; }
+/* 自動運転 (タイトルの後ろ・試し用): 前の一番近い車に ぶつかりに行く */
+function autoPilot(){ let b = null, bd = 1e9; for (const c of cars) if (c.st === 'drive' && c.z < me.z - 1 && c.z > me.z - 120){ const d = me.z - c.z + Math.abs(c.x - me.x) * 3; if (d < bd){ bd = d; b = c; } } const tx = b ? b.x + (me.z - b.z < 9 ? 0 : Math.sign(me.x - b.x || 1) * (clockT % 6 < 3 ? 2.6 : 0)) : 0; return { st: clamp((tx - me.x) * .5, -1, 1), acc: true, brake: false, boost: me.nitro > .9 || me.boost && me.nitro > .05 }; }
+function update(dt){ clockT += dt; if (sndT > 0) sndT -= dt; if (msgT > 0 && (msgT -= dt) <= 0) $('msg').style.opacity = 0;
+  const C = me.C, demo = state !== 'play' || auto, I = demo ? autoPilot() : { st: (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), acc: keys.KeyW || keys.ArrowUp, brake: keys.KeyS || keys.ArrowDown, boost: keys.ShiftLeft || keys.ShiftRight };
+  // --- あなたの車: 速さとハンドル ---
+  me.boost = !!I.boost && me.nitro > 0 && (me.boost || me.nitro > .08); if (me.boost) me.nitro = Math.max(0, me.nitro - dt / 3.6);
+  const top = me.boost ? C.top * 1.45 : C.top, want = I.brake ? 7 : me.boost ? top : I.acc ? top : top * .55;
+  if (me.sp < want) me.sp = Math.min(want, me.sp + C.acc * (me.boost ? 2.6 : 1) * (1.15 - me.sp / top * .6) * dt); else me.sp = Math.max(want, me.sp - (I.brake ? 42 : 13) * dt);
+  me.vx += (I.st * C.grip * clamp(me.sp / 22, .35, 1) - me.vx) * Math.min(1, 9 * dt); me.x += me.vx * dt; if (Math.abs(me.x) > XMAX){ me.x = clamp(me.x, -XMAX, XMAX); me.vx = 0; }
+  me.z -= me.sp * dt; stats.dist = -me.z; stats.top = Math.max(stats.top, me.sp * 3.6); const P = C.pow * (me.boost ? 1.6 : 1);
+  // --- 相手の車: ただ まっすぐ走る (前の車に 追いついたら 同じ速さにする) ---
+  for (const c of cars) if (c.st === 'drive'){ c.sp = c.sp0; for (const o of cars) if (o !== c && o.st === 'drive' && o.lane === c.lane && o.z < c.z && c.z - o.z < (c.L + o.L) / 2 + 4 + c.sp0 * .25) c.sp = Math.min(c.sp, o.sp); c.z -= c.sp * dt; }
+  // --- あなたの体当たり ---
+  for (const c of cars) if (c.st === 'drive'){ const dx = c.x - me.x, dz = c.z - me.z, ox = (c.W + me.W) / 2 - Math.abs(dx), oz = (c.L + me.L) / 2 - Math.abs(dz); if (ox <= 0 || oz <= 0) continue; const mf = Math.pow(c.T.mass, .55), chain = { n: 0 };
+      if (ox < oz){ const s = Math.sign(dx) || 1, v = clamp((14 + Math.abs(me.vx) * 1.5 + me.sp * .22) * P / mf, 9, 80); blow(c, s * v, 4 + v * .11, -c.sp, chain); me.vx *= -.3; me.sp *= 1 - clamp(.04 * mf / P, .01, .12); }                                   /* 横から → 横へ */
+      else if (dz < 0){ const rel = Math.max(0, me.sp - c.sp), v = clamp((12 + rel * 1.15 + me.sp * .15) * P / mf, 9, 85); blow(c, dx * 2.4 + R(-2, 2), 4 + v * .11, -(c.sp + v), chain); me.sp *= 1 - clamp(.09 * mf / P, .02, .28); }                         /* 後ろから → 前へ */
+      else { blow(c, R(-5, 5), 13, -c.sp * .25, chain); me.sp += 3; }                                                                                                                                                                                 /* 追突された → 相手が 後ろへ はね上がる */
+      shake = Math.max(shake, .18 + mf * .1); }
+  { const i0 = Math.floor(-(me.z + me.L) / CH), i1 = Math.floor(-(me.z - me.L) / CH); for (let i = i0; i <= i1; i++){ const ch = chunks.get(i); if (!ch) continue;
+      if (Math.abs(me.x) > 15) for (const b of ch.bld) if (!b.dead && me.x + me.W / 2 > b.x0 && me.x - me.W / 2 < b.x1 && me.z + me.L / 2 > b.z0 && me.z - me.L / 2 < b.z1){ hitBld(b, 99, me.vx, -me.sp, null, true); me.sp *= .93; }
+      if (Math.abs(me.x) > 11) for (const p of ch.props) if (!p.hit && Math.abs(p.x - me.x) < me.W / 2 + p.r && Math.abs(p.z - me.z) < me.L / 2 + p.r) knock(ch, p, me.vx * .8 + R(-3, 3), -me.sp * .7); } }
+  // --- 飛んでいる車 ---
+  for (const c of cars){ if (c.st === 'fly'){ c.vy -= 24 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.rx += c.w[0] * dt; c.ry += c.w[1] * dt; c.rz += c.w[2] * dt; const r = c.L * .42 + .4; let done = false;
+      if (c.y < 3.4) for (const o of cars) if (o.st === 'drive' && Math.abs(o.x - c.x) < o.W / 2 + r * .8 && Math.abs(o.z - c.z) < o.L / 2 + r){ if (c.T.boom){ explode(c.x, c.z, c.chain); done = true; break; }
+          const k = .8 * Math.min(1.25, Math.pow(c.T.mass / o.T.mass, .4)); if (Math.hypot(c.vx, c.vz - -o.sp) < 5) continue; blow(o, c.vx * k, 5 + Math.abs(c.vy) * .3 + Math.hypot(c.vx, c.vz) * .08, c.vz * k + -o.sp * (1 - k), c.chain); c.vx *= .62; c.vz *= .62; if (++c.hit > 3) break; }
+      if (!done && Math.abs(c.x) > 15){ for (const i of [Math.floor(-(c.z + 12) / CH), Math.floor(-(c.z - 12) / CH)]){ const ch = chunks.get(i); if (!ch || done) continue; for (const b of ch.bld) if (!b.dead && b !== c.lastB && c.y < b.h + 1 && c.x + r > b.x0 && c.x - r < b.x1 && c.z + r > b.z0 && c.z - r < b.z1){
+              if (c.T.boom){ explode(c.x, c.z, c.chain); done = true; break; } const broke = hitBld(b, c.T.dmg, c.vx, c.vz, c.chain, false); for (let k = 0; k < 4; k++) puff(c.x + R(-2, 2), c.y + R(0, 2), c.z + R(-2, 2), R(4, 7), k % 2 ? 0x3a3836 : 0xff9a3a, .7, 4);
+              if (broke){ c.vx *= .45; c.vz *= .45; c.vy = Math.max(c.vy, 3); } else { c.lastB = b; c.vx *= -.3; c.vz *= .45; c.hit += 3; } break; } } }
+      if (!done && c.y <= 0 && c.vy < 0){ if (c.T.boom){ explode(c.x, c.z, c.chain); done = true; } else { c.y = 0; c.hit += 2; puff(c.x, .6, c.z, 5, 0xd8d0c2, .7); if (c.vy > -7 || c.hit > 5){ c.st = 'wreck'; c.life = 1.5; c.vy = 0; } else { c.vy *= -.34; c.vx *= .62; c.vz *= .7; c.w = c.w.map(v => v * .6); if (Math.abs(c.z - me.z) < 90) snd(.3); } } }
+      if (!done){ const ch = Math.abs(c.x) > 12 && Math.abs(c.x) < 16 && c.y < 5 ? chunkAt(c.z) : null; if (ch) for (const p of ch.props) if (!p.hit && Math.abs(p.x - c.x) < r && Math.abs(p.z - c.z) < r) knock(ch, p, c.vx * .5, c.vz * .5); }
+      if (done || Math.abs(c.x) > 110 || c.y < -6){ if (done) for (let k = 0; k < 3; k++) puff(c.x + R(-2, 2), c.y + R(0, 2), c.z + R(-2, 2), R(4, 7), 0x3a3836, .9, 4); dropCar(c); continue; } }
+    else if (c.st === 'wreck'){ const f = Math.max(0, 1 - 3.2 * dt); c.vx *= f; c.vz *= f; c.x += c.vx * dt; c.z += c.vz * dt; c.life -= dt; if (Math.random() < dt * 6) puff(c.x, 1.4, c.z, R(2, 4), 0x3a3836, .9, 3.5); if (c.life <= 0){ puff(c.x, 1, c.z, 6, 0x5a5856, .8); dropCar(c); continue; } }
+    else if (c.st === 'drive' && (c.z > me.z + 140 || c.z < me.z - 480)){ dropCar(c); continue; }
+    c.m.position.set(c.x, c.y + (c.st === 'drive' ? 0 : c.H * .35), c.z); if (c.st !== 'drive') c.m.rotation.set(c.rx, c.ry, c.rz); c.sh.position.set(c.x, .04, c.z); c.sh.visible = c.y < 30; }
+  for (let i = cars.length - 1; i >= 0; i--) if (cars[i].st === 'gone') cars.splice(i, 1);
+  // --- 車を足す (前から。あなたが おそい時は 後ろからも) ---
+  if ((spawnT -= dt) <= 0){ spawnT = .12; let n = 0; for (const c of cars) if (c.st === 'drive') n++; if (n < 50){ if (me.sp < 26 && Math.random() < .35) spawnGroup(me.z + R(80, 120), R(30, 40)); else spawnGroup(me.z - R(390, 460), R(22, 36)); } }
+  ensureChunks(); { const t = themeOf(Math.floor(-me.z / CH)); if (t !== theme){ if (theme >= 0 && state === 'play') showMsg(THEMES[t].n + 'に入った', 2.2); theme = t; } }
+  // --- 飛びちる物・けむり・爆発 ---
+  for (const d of debris){ if (!d.m.visible) continue; d.life -= dt; if (d.life <= 0 || d.m.position.z > me.z + 60){ d.m.visible = false; continue; } const p = d.m.position; d.vy -= 24 * dt; p.x += d.vx * dt; p.y += d.vy * dt; p.z += d.vz * dt; if (p.y < d.hy){ p.y = d.hy; if (d.vy < -3){ d.vy *= -.3; d.vx *= .6; d.vz *= .6; d.w = d.w.map(v => v * .5); } else { d.vy = 0; d.vx *= 1 - Math.min(1, 5 * dt); d.vz *= 1 - Math.min(1, 5 * dt); d.w = [0, 0, 0]; } }
+    d.m.rotation.x += d.w[0] * dt; d.m.rotation.y += d.w[1] * dt; d.m.rotation.z += d.w[2] * dt; if (d.life < .4) d.m.scale.multiplyScalar(Math.max(0, 1 - 4 * dt)); }
+  for (const p of puffs) if (p.life > 0){ p.life -= dt; if (p.life <= 0){ p.s.visible = false; continue; } const k = 1 - p.life / p.max; p.s.scale.setScalar(p.size * (.5 + k * 1.1)); p.s.material.opacity = .8 * (1 - k); p.s.position.y += p.vy * dt; }
+  for (const f of fires) if (f.life > 0){ f.life -= dt; if (f.life <= 0){ f.m.visible = false; continue; } const k = 1 - f.life / f.max; f.m.scale.setScalar(3 + k * 17); f.m.material.opacity = .9 * (1 - k); f.m.material.color.setHex(k < .4 ? 0xffe08a : 0xff7a1a); }
+  // --- あなたの車の見た目・カメラ・画面 ---
+  me.lean += (me.vx - me.lean) * Math.min(1, 7 * dt); me.m.position.set(me.x, 0, me.z); me.m.rotation.set(0, -me.lean * .022, -me.lean * .007); me.sh.position.set(me.x, .04, me.z); flame.visible = me.boost; if (me.boost) flame.scale.set(R(.8, 1.2), R(.8, 1.2), R(.7, 1.3));
+  if (me.boost && Math.random() < dt * 20) puff(me.x + R(-.5, .5), .8, me.z + me.L / 2 + 1.5, R(1.5, 3), 0xffc070, .4, 1);
+  shake = Math.max(0, shake - dt * 1.8); const sk = shake * shake * 1.3, sr = me.sp / (C.top * 1.45);
+  if (state === 'play'){ camera.position.set(me.x * .86 + R(-sk, sk), 4.3 + me.L * .12 + R(-sk, sk), me.z + 9.8 + me.L * .55 - sr * 1.2); camera.lookAt(me.x * .97, 1.7, me.z - 16); const fv = 64 + sr * 16 + (me.boost ? 6 : 0); if (Math.abs(camera.fov - fv) > .05){ camera.fov += (fv - camera.fov) * Math.min(1, 5 * dt); camera.updateProjectionMatrix(); } }
+  if (engine){ engine.o.frequency.value = 46 + me.sp * 2.1 + (me.boost ? 40 : 0); engine.g.gain.value = state === 'play' ? .05 : 0; }
+  if ((hudT -= dt) <= 0){ hudT = .1; drawHud(); } }
+const km = m => (m / 1000).toFixed(m < 100000 ? 2 : 1) + 'km';
+function drawHud(){ $('timer').innerHTML = '時速 ' + Math.round(me.sp * 3.6) + '<small>km</small>'; $('dist').textContent = '走ったきょり ' + km(stats.dist); $('sc').innerHTML = '<small>スコア</small>' + stats.score.toLocaleString();
+  $('alive').innerHTML = '<span>吹っ飛ばした車 ' + stats.cars + '台　</span><span>こわした建物 ' + stats.bld + 'こ　</span><span>最高の巻き添え ' + stats.combo + '台</span>'; $('nitF').style.width = Math.round(me.nitro * 100) + '%'; $('nit').classList.toggle('full', me.nitro >= .999); }
+
+// ===================== 音 =====================
+let engine = null; function startEngine(){ if (engine || !AC || !master) return; try { const o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.value = 60; f.type = 'lowpass'; f.frequency.value = 520; g.gain.value = 0; o.connect(f); f.connect(g); g.connect(master); o.start(); engine = { o, g }; } catch (e){} }
+
+// ===================== 始め方・やめ方 =====================
+const BEST_KEY = 'race_best_v1'; const loadBest = () => { try { return JSON.parse(localStorage.getItem(BEST_KEY) || '{}') || {}; } catch (e){ return {}; } };
+function drawPick(){ const P = $('pickCar'); P.innerHTML = ''; MYCARS.forEach((c, i) => { const b = document.createElement('button'); b.className = 'opt' + (i === myCar ? ' sel' : ''); b.textContent = c.n; b.onclick = () => { myCar = i; try { localStorage.setItem('race_car', i); } catch (e){} drawPick(); newGame(); }; P.appendChild(b); });
+  const c = MYCARS[myCar], bar = (v, a, b) => '■'.repeat(clamp(Math.round((v - a) / (b - a) * 4) + 1, 1, 5)).padEnd(5, '□'); $('carInfo').innerHTML = `<b>${c.n}</b>：${c.t}<br>速さ ${bar(c.top, 45, 76)}　力 ${bar(c.pow, .85, 2.7)}　曲がりやすさ ${bar(c.grip, 11, 17)}　最高時速 ${Math.round(c.top * 3.6)}km`; }
+function startGame(){ initAudio(); startEngine(); newGame(); state = 'play'; paused = false; for (const id of ['title', 'result', 'pause']) $(id).classList.remove('on'); $('hud').style.display = 'block'; camera.fov = 68; camera.updateProjectionMatrix(); drawHud(); showMsg('相手の車を吹っ飛ばせ！', 2.2); clock.getDelta(); }
+function setPaused(p){ if (state !== 'play') return; paused = p; $('pause').classList.toggle('on', p); if (engine) engine.g.gain.value = 0; if (p) for (const k in keys) keys[k] = false; else clock.getDelta(); }
+/* やめる: 記録を見せて、記録に合わせた チケットを出す (車1台 10円・建物1こ 30円。最大 5000円) */
+function finish(){ if (state !== 'play') return; state = 'over'; paused = false; $('pause').classList.remove('on'); $('hud').style.display = 'none'; if (engine) engine.g.gain.value = 0; const B = loadBest(), pay = Math.min(5000, stats.cars * 10 + stats.bld * 30);
+  const rows = [['スコア', 'score', v => v.toLocaleString() + '点'], ['吹っ飛ばした車', 'cars', v => v + '台'], ['こわした建物', 'bld', v => v + 'こ'], ['最高の巻き添え', 'combo', v => v + '台'], ['大爆発', 'boom', v => v + '回'], ['走ったきょり', 'dist', v => km(v)], ['最高時速', 'top', v => Math.round(v) + 'km']];
+  let h = `<p>乗った車：<b>${me.C.n}</b></p><table class="rec">`; for (const [n, k, f] of rows){ const nw = stats[k] > (B[k] || 0); h += `<tr><td>${n}</td><td>${f(stats[k])}${nw && stats[k] > 0 ? '<b class="new">新記録！</b>' : ''}</td><td>今までの最高 ${f(Math.max(B[k] || 0, stats[k]))}</td></tr>`; B[k] = Math.max(B[k] || 0, stats[k]); } h += '</table>';
+  h += pay > 0 ? `<p>みらいモールで使える<b>${pay.toLocaleString()}円チケット</b>を手に入れた。</p>` : '<p>車を1台も吹っ飛ばしていないので、チケットはなし。</p>'; $('resText').innerHTML = h; try { localStorage.setItem(BEST_KEY, JSON.stringify(B)); } catch (e){}
+  if (pay > 0 && window.WALLET) WALLET.add(pay, '暴走レース'); if (window.ACH && ACH.add){ ACH.add('raceCars', stats.cars); ACH.add('raceBld', stats.bld); } $('result').classList.add('on'); }
+function toTitle(){ state = 'title'; paused = false; for (const id of ['result', 'pause']) $(id).classList.remove('on'); $('title').classList.add('on'); $('hud').style.display = 'none'; newGame(); drawPick(); }
+$('startBtn').onclick = startGame; $('retryBtn').onclick = startGame; $('resumeBtn').onclick = () => setPaused(false); $('quitBtn').onclick = finish; $('toTitle').onclick = toTitle;
+addEventListener('keydown', e => { if ((e.code === 'Escape' || e.code === 'KeyP') && state === 'play'){ if (!e.repeat) setPaused(!paused); e.preventDefault(); return; } keys[e.code] = true; if (state === 'play' && (e.code.startsWith('Arrow') || e.code === 'Space')) e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (state === 'play' && !paused) setPaused(true); });
+
+// ===================== ループ =====================
+const clock = new THREE.Clock(); let titleT = 0, lastTick = 0;
+drawPick(); newGame();
+function loop(){ requestAnimationFrame(loop); tick(); } setInterval(() => { if (performance.now() - lastTick > 120) tick(); }, 33);
+function tick(){ lastTick = performance.now(); const real = Math.min(.25, clock.getDelta()), n = Math.max(1, Math.ceil(real / .034)), dt = real / n;
+  if (dt > 0 && state !== 'over' && !paused) for (let i = 0; i < n; i++) update(dt);
+  if (state === 'title'){ titleT += real; const a = titleT * .16; camera.position.set(me.x + Math.sin(a) * 13, 5.5 + Math.sin(a * .7) * 1.5, me.z + 4 + Math.cos(a) * 13); camera.lookAt(me.x, 1.4, me.z - 6); }
+  renderer.render(scene, camera); }
+window.__ready = true;
+window.__game = { get state(){ return state; }, get player(){ return me && { pos: { get x(){ return me.x; }, set x(v){ me.x = v; }, get z(){ return me.z; }, set z(v){ me.z = v; } } }; }, get me(){ return me; }, cars, chunks, stats, keys, MYCARS, NPCS, setView(){}, set auto(v){ auto = v; }, get paused(){ return paused; }, finish, setPaused,
+  /* 試し用: 自動運転で sec 秒 進める (絵は かかない)。返すのは 記録 */
+  sim(sec, car){ if (car != null){ myCar = car; } if (state !== 'play') startGame(); const a0 = auto; auto = true; const n = Math.round(sec / .033); for (let i = 0; i < n; i++) update(.033); auto = a0; return JSON.stringify(Object.assign({ cars_now: cars.length, chunks: chunks.size, z: Math.round(me.z), sp: Math.round(me.sp) }, stats, { dist: Math.round(stats.dist), top: Math.round(stats.top) })); } };
+loop();
+</script>
+<!-- ===== 実績 (全ゲーム共通。ブラウザに保存される) ===== -->
+<style>
+#achToast{position:fixed;left:50%;top:70px;transform:translate(-50%,-20px);background:linear-gradient(180deg,#ffe08a,#e9b400);color:#1a1200;font-weight:800;font-size:20px;padding:10px 22px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.5);opacity:0;transition:opacity .4s,transform .4s;z-index:60;pointer-events:none;white-space:nowrap}
+#achToast.on{opacity:1;transform:translate(-50%,0)}
+#achToast small{display:block;font-size:13px;font-weight:700;opacity:.8}
+#achBook{z-index:40}
+#achBook .ach{display:flex;gap:12px;align-items:center;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px 12px;margin:8px 0;background:rgba(255,255,255,.04)}
+#achBook .ach .no{font-size:13px;color:#aab;width:34px;text-align:center}
+#achBook .ach .ic{font-size:26px;width:36px;text-align:center}
+#achBook .ach .nm{font-size:19px;font-weight:800}
+#achBook .ach .how{font-size:14px;color:#cfd6e4;line-height:1.5}
+#achBook .ach .dt{font-size:12px;color:#9ab}
+#achBook .ach.lock{opacity:.75}
+#achBook .ach.lock .nm{color:#8a8f9e;letter-spacing:4px}
+#achBook .ach.got{border-color:#e9b400;background:rgba(233,180,0,.1)}
+#achCount{color:#ffe08a;font-weight:700;margin:4px 0 6px}
+</style>
+<div id="achToast"></div>
+<div class="screen" id="achBook"><div class="panel">
+  <h2>実績図鑑</h2>
+  <div id="achCount"></div>
+  <div id="achList"></div>
+  <button class="big" id="achClose">とじる</button>
+  <button class="sub" id="achReborn">リボーン（実績を0個からやり直す）</button>
+</div></div>
+<script>
+(function(){
+  var KEY = 'deathgame_achievements_v1';
+  var LIST = [
+    { id: '01', name: '当り屋',     how: 'おみくじデスゲームで、自分から火矢に当たりに行って死亡する' },
+    { id: '02', name: 'プロ',       how: '全ゲームを20回ずつクリアする' },
+    { id: '03', name: '裏切り者',   how: '首輪マーク当てゲームで、3人だまして殺す' },
+    { id: '04', name: 'ディーラー', how: '地下ブラックジャックを15回クリアする' },
+    { id: '05', name: '知ってた',   how: 'トンネル逃亡ゲームを10回クリアする' },
+    { id: '06', name: '騙された人', how: '首輪マーク当てゲームで、20回マークをまちがえて死亡する' },
+    { id: '07', name: '猛獣ハンター', how: '猛獣ハンターで、猛獣を合計20匹たおす' },
+    { id: '08', name: '運動音痴',   how: 'ドローンレーザーで10回死亡する' },
+    { id: '09', name: '爆弾マニア', how: '缶蹴りで5回死亡する' },
+    { id: '10', name: 'やらかしくん', how: 'L字マンション鬼ごっこで、3回エレベーターを落とす' },
+    { id: '11', name: '連帯責任', how: 'L字マンション鬼ごっこで、自分でグループを作り、仲間が1人以上欠けた状態で死亡する' }
+  ];
+  var GAMES = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'hunter', 'kankeri', 'drone', 'quiz', 'snow', 'survey', 'tower', 'footprint', 'shopping', 'balance', 'disaster', 'labyrinth', 'survival', 'royale', 'rope', 'hotel', 'steel', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio', 'park', 'wash'];
+  function fresh(){ return { unlocked: {}, clears: {}, stats: {} }; }
+  function load(){ try { var d = JSON.parse(localStorage.getItem(KEY)); if (d && d.unlocked) return d; } catch (e){} return fresh(); }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e){} }
+  var D = load();
+  var byId = function(id){ for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; };
+  var toastQ = [], toastOn = false;
+  function toast(a){ toastQ.push(a); if (!toastOn) nextToast(); }
+  function nextToast(){
+    var a = toastQ.shift(), el = document.getElementById('achToast'); if (!a){ toastOn = false; return; }
+    toastOn = true; el.innerHTML = '<small>実績解除！</small>' + a.id + '　' + a.name; el.classList.add('on');
+    setTimeout(function(){ el.classList.remove('on'); setTimeout(nextToast, 500); }, 3200);
+  }
+  function unlock(id){ D = load(); if (D.unlocked[id]) return; D.unlocked[id] = Date.now(); save(); var a = byId(id); if (a) toast(a); }
+  function check(){
+    var c = D.clears, s = D.stats;
+    if (GAMES.every(function(g){ return (c[g] || 0) >= 20; })) unlock('02');
+    if ((s.tricked || 0) >= 3) unlock('03');
+    if ((c.bj || 0) >= 15) unlock('04');
+    if ((c.tunnel || 0) >= 10) unlock('05');
+    if ((s.wrongDeaths || 0) >= 20) unlock('06');
+    if ((s.beastKills || 0) >= 20) unlock('07');
+    if ((s.droneDeaths || 0) >= 10) unlock('08');
+    if ((s.canDeaths || 0) >= 5) unlock('09');
+    if ((s.elevDrops || 0) >= 3) unlock('10');
+  }
+  function render(){
+    D = load();
+    var got = LIST.filter(function(a){ return D.unlocked[a.id]; }).length;
+    document.getElementById('achCount').textContent = '解除した実績：' + got + ' ／ ' + LIST.length;
+    document.getElementById('achList').innerHTML = LIST.map(function(a){
+      var t = D.unlocked[a.id];
+      if (t){ var d = new Date(t); return '<div class="ach got"><div class="no">' + a.id + '</div><div class="ic">🏆</div><div><div class="nm">' + a.name + '</div><div class="how">' + a.how + '</div><div class="dt">' + (d.getMonth() + 1) + '月' + d.getDate() + '日に解除</div></div></div>'; }
+      return '<div class="ach lock"><div class="no">' + a.id + '</div><div class="ic">🔒</div><div><div class="nm">？？？</div><div class="how">解除方法：' + a.how + '</div></div></div>';
+    }).join('');
+  }
+  function open(){ render(); document.getElementById('achBook').classList.add('on'); }
+  /* おさいふ (みらいモールで使えるお金。ゲームをクリアするとチケットがもらえる。実績のリボーンでは消えない) */
+  var WKEY = 'mirai_wallet_v1';
+  function wload(){ try { var w = JSON.parse(localStorage.getItem(WKEY)); if (w && typeof w.yen === 'number'){ w.items = w.items || []; w.log = w.log || []; return w; } } catch (e){} return { yen: 0, items: [], log: [] }; }
+  function wsave(w){ try { localStorage.setItem(WKEY, JSON.stringify(w)); } catch (e){} }
+  function wtoast(t){ var el = document.getElementById('walletToast'); if (!el){ el = document.createElement('div'); el.id = 'walletToast'; el.style.cssText = 'position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:99998;background:linear-gradient(#fff8d0,#f4d060);color:#5a3a00;font:bold 20px "BIZ UDPGothic","Hiragino Sans",sans-serif;padding:12px 24px;border-radius:12px;border:3px solid #c08a10;box-shadow:0 6px 20px rgba(0,0,0,.45);opacity:0;transition:opacity .4s;pointer-events:none;text-align:center;line-height:1.5'; document.body.appendChild(el); } el.innerHTML = t; el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(function(){ el.style.opacity = 0; }, 4500); }
+  /* 着られる物 (名前 → どこに着るか・見た目の変化)。同じ場所の物は1つだけ */
+  var WEAR = {
+    '白いTシャツ': { at: '服', set: { shirt: 0xf4f4f4 } }, '恐竜のTシャツ': { at: '服', set: { shirt: 0x3a9a4a } }, 'しましまTシャツ': { at: '服', set: { shirt: 0x2e5aa8, stripe: true } },
+    'ワイシャツ': { at: '服', set: { shirt: 0xf8f8f8 } }, 'ジャケット': { at: '服', set: { shirt: 0x2a2e3a, blazer: true } }, 'ワンピース': { at: '服', set: { shirt: 0xd06a8a, dress: true } },
+    'ブラウス': { at: '服', set: { shirt: 0xf4e4ee } }, 'カーディガン': { at: '服', set: { shirt: 0xc8a878 } }, 'パーカー': { at: '服', set: { shirt: 0x6a6a72, hood: true } },
+    'トレーナー': { at: '服', set: { shirt: 0x3a5aa0 } }, 'ダウンコート': { at: '服', set: { shirt: 0x1e2a3a } }, 'レインコート': { at: '服', set: { shirt: 0xf4c430, hood: true } },
+    'ダッフルコート': { at: '服', set: { shirt: 0x8a6a4a } }, 'パジャマ': { at: '服', set: { shirt: 0x9ac0e8, pants: 0x9ac0e8 } }, '着ぐるみパジャマ': { at: '服', set: { shirt: 0xf0c8a0, pants: 0xf0c8a0, hood: true, catEars: true } },
+    '半ズボン': { at: 'ズボン', set: { shorts: true } },
+    'キャップ': { at: 'ぼうし', set: { hat: 'cap', hatColor: 0xc62828 } }, '麦わらぼうし': { at: 'ぼうし', set: { hat: 'straw' } }, 'ニット帽': { at: 'ぼうし', set: { hat: 'beanie', hatColor: 0x2e7d32 } },
+    'めがね': { at: '顔', set: { glasses: true } }, 'サングラス': { at: '顔', set: { glasses: true } },
+    'ネクタイ': { at: '首', set: { blazer: true, tieColor: 0xb03030 } }, 'マフラー': { at: '首', set: { scarf: 0xc62828 } }, 'リュック': { at: 'せなか', set: { pack: 0x2a4a8a } }, 'ショルダーバッグ': { at: 'せなか', set: { pack: 0x8a5a3a } }
+  };
+  window.WALLET = {
+    get: function(){ return wload(); },
+    add: function(n, why){ var w = wload(); w.yen += n; w.log.unshift({ t: Date.now(), n: n, why: why || '' }); w.log = w.log.slice(0, 60); wsave(w); wtoast('🎫 ' + n.toLocaleString() + '円チケットをもらった！<br><small>みらいモールで使える（所持金 ' + w.yen.toLocaleString() + '円）</small>'); },
+    spend: function(n, item){ var w = wload(); if (w.yen < n) return false; w.yen -= n; if (item) w.items.push(item); w.log.unshift({ t: Date.now(), n: -n, why: item ? item.name : '' }); w.log = w.log.slice(0, 60); wsave(w); return true; },
+    save: wsave, toast: wtoast,
+    /* スキン: 基本 (肌・髪型・色) + 着ている服や小物 (モールで買った物) */
+    WEAR: WEAR,
+    skin: function(){ var s = wload().skin; return s && s.base ? s : { base: { skin: 0xf1c7a5, hairStyle: 'short', hair: 0x1a1210, shirt: 0x3a7bd5, pants: 0x2c3e50 }, equip: [] }; },
+    setSkin: function(s){ var w = wload(); w.skin = s; wsave(w); },
+    lookOf: function(s){ var b = s.base, o = { shirt: b.shirt, pants: b.pants, hair: b.hair, skin: b.skin, look: { hair: b.hairStyle || 'short' } };
+      (s.equip || []).forEach(function(n){ var p = WEAR[n]; if (!p) return; for (var k in p.set){ if (k === 'shirt' || k === 'pants') o[k] = p.set[k]; else o.look[k] = p.set[k]; } }); return o; },
+    skinLook: function(){ var w = wload(); return w.skin && w.skin.base ? window.WALLET.lookOf(w.skin) : {}; }
+  };
+  window.ACH = {
+    clear: function(g, opt){ D = load(); D.clears[g] = (D.clears[g] || 0) + 1; save(); check(); var pay = opt && typeof opt.pay === 'number' ? opt.pay : 5000; if (pay > 0 && window.WALLET) WALLET.add(pay, g); },
+    add: function(k, n){ D = load(); D.stats[k] = (D.stats[k] || 0) + (n || 1); save(); check(); },
+    unlock: unlock, open: open, data: function(){ return load(); }
+  };
+  check(); // ひらいたときにも、条件を満たしている実績がないか確かめる
+  // タイトル画面に「実績図鑑」ボタン
+  var sb = document.getElementById('startBtn');
+  if (sb){ var b = document.createElement('button'); b.className = 'sub'; b.id = 'achBtn'; b.textContent = '🏆 実績図鑑'; b.onclick = open; sb.parentNode.insertBefore(b, sb.nextSibling); }
+  document.getElementById('achClose').onclick = function(){ document.getElementById('achBook').classList.remove('on'); };
+  document.getElementById('achReborn').onclick = function(){
+    if (!confirm('リボーンすると、解除した実績とクリア回数などの記録がすべて0になります。いいですか？')) return;
+    D = fresh(); save(); render(); document.getElementById('achToast').classList.remove('on');
+  };
+})();
+</script>
+<!-- ===== コントローラー (プロコンなど) でも操作できる。キーボードとマウスの操作はそのまま ===== -->
+<style>
+.gp-focus{outline:4px solid #ffd400!important;outline-offset:3px!important;box-shadow:0 0 0 8px rgba(255,212,0,.35)!important}
+#gpHelp{position:fixed;right:10px;bottom:10px;z-index:99999;background:rgba(10,14,24,.9);color:#fff;font:12px/1.55 "BIZ UDPGothic","Hiragino Sans",sans-serif;padding:10px 13px;border-radius:10px;border:1px solid rgba(255,255,255,.25);pointer-events:none;display:none;max-width:275px;text-align:left}
+#gpHelp b{color:#ffd400}
+#gpToast{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99999;background:rgba(10,14,24,.9);color:#fff;font:bold 15px "BIZ UDPGothic",sans-serif;padding:8px 16px;border-radius:20px;pointer-events:none;opacity:0;transition:opacity .4s}
+</style>
+<div id="gpHelp"><b>コントローラーの操作</b><br>
+左スティック：移動（スティックを押しこむ か ZL：走る）<br>
+右スティック：見回す<br>
+B：スペース（ジャンプ）　A：E<br>
+Y：Q　X：C（かがむ）<br>
+R：F　L：R　ZR：マウスのクリック<br>
+＋：ポーズ　－：M<br>
+十字キー：← 1　↑ 2　→ 3　↓ エンター<br>
+メニューでは、十字キーで選んで <b>A で決定</b>、B でもどる</div>
+<div id="gpToast"></div>
+<script>
+(() => {
+  const DEAD = .18, STICK = .45, LOOK_X = 2.6, LOOK_Y = 1.9;   /* 右スティックをいっぱいに倒すと、1秒で約150°回る */
+  const held = {};   /* コントローラーが押しているキー */
+  let blocked = {}, wasMenu = false, used = false, zrOn = false, helpT = 0, focus = null, prev = [], navHold = '', navT = 0, last = performance.now(), toastT = 0, dragOn = false, vx = innerWidth / 2, vy = innerHeight / 2;
+  const $h = document.getElementById('gpHelp'), $t = document.getElementById('gpToast');
+  const keyName = c => c.startsWith('Key') ? c.slice(3).toLowerCase() : c.startsWith('Digit') ? c.slice(5) : c === 'Space' ? ' ' : c === 'ShiftLeft' ? 'Shift' : c;
+  function key(code, down){ if (!!held[code] === down) return; held[code] = down; document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: keyName(code), bubbles: true, cancelable: true })); }
+  const tap = code => { key(code, true); setTimeout(() => key(code, false), 60); };
+  const releaseAll = () => { for (const c in held) if (held[c]) key(c, false); if (dragOn) endDrag(); if (zrOn){ zrOn = false; mouse('mouseup', 0); } };
+  const cv = () => document.querySelector('canvas') || document.body;
+  function mouse(type, button){ cv().dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button, buttons: type === 'mouseup' || type === 'click' ? 0 : button === 2 ? 2 : 1, clientX: vx, clientY: vy, view: window })); }
+  const DRAGGAME = $h.dataset.mode === 'drag';   /* てんびん: 画面をドラッグして見回すゲーム */
+  function startUsing(){ if (used) return; used = true; /* マウスを画面に閉じこめない遊び方にする (ゲームに「閉じこめられなかった」と知らせる) */ if (!document.pointerLockElement) document.dispatchEvent(new Event('pointerlockerror')); }
+  function endDrag(){ dragOn = false; cv().dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, buttons: 0, clientX: vx, clientY: vy })); }
+  function toast(t){ $t.textContent = t; $t.style.opacity = 1; toastT = 3; }
+  addEventListener('gamepadconnected', () => { toast('コントローラーがつながりました'); helpT = 8; });
+  addEventListener('gamepaddisconnected', () => { releaseAll(); toast('コントローラーがはずれました'); });
+
+  // ---------- メニュー (タイトル・ポーズ・終わりの画面) のボタン選び ----------
+  const SEL = 'button, a[href], .opt, select, [onclick], [data-gp]';
+  const inScroller = el => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement){ const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight + 4){ const r = p.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; } } return false; };
+  const scrollable = () => document.documentElement.scrollHeight > innerHeight + 4;
+  /* ゲームの画面では、タイトル・ポーズ・終わりなどの「画面いっぱいのメニュー」の中のボタンだけを選ぶ (ゲーム中に出ているボタンで歩けなくならないように) */
+  const menuSel = () => !document.querySelector('canvas') || $h.dataset.menu === 'all' ? null : '.screen' + ($h.dataset.menu ? ', ' + $h.dataset.menu : '');
+  function clickables(){
+    const out = [], ms = menuSel();
+    for (const el of document.querySelectorAll(SEL)){
+      if (el.disabled || el.closest('#gpHelp') || (ms && !el.closest(ms))) continue; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) continue;
+      const on = r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+      if (on){ const hit = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2))); if (!hit || !(hit === el || el.contains(hit) || hit.contains(el))) continue; }
+      else if (!(scrollable() || inScroller(el)) || !(el.checkVisibility ? el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : true)) continue;
+      out.push(el); }
+    return out;
+  }
+  function setFocus(el){ if (focus === el) return; if (focus) focus.classList.remove('gp-focus'); focus = el; if (el){ el.classList.add('gp-focus'); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }
+  function firstFocus(list){ return list.find(e => /startBtn|resumeBtn|retryBtn/.test(e.id)) || list.find(e => e.classList.contains('sel')) || list[0]; }
+  function move(list, dir){
+    if (!focus || !list.includes(focus)){ setFocus(firstFocus(list)); return; }
+    const a = focus.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, bs = 1e9;
+    for (const el of list){ if (el === focus) continue; const b = el.getBoundingClientRect(), dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay;
+      const main = dir === 'L' ? -dx : dir === 'R' ? dx : dir === 'U' ? -dy : dy, side = dir === 'L' || dir === 'R' ? Math.abs(dy) : Math.abs(dx); if (main < 4) continue; const s = main + side * 2.2; if (s < bs){ bs = s; best = el; } }
+    if (best) setFocus(best);
+  }
+
+  // 右スティックで見回す (マウスを動かしたのと同じにする)
+  function look(rx, ry, dt){
+    if (rx || ry){
+      if (!DRAGGAME && document.querySelector('canvas')){ const k = document.pointerLockElement ? .0022 : .005; document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, movementX: rx * LOOK_X * dt / k, movementY: ry * LOOK_Y * dt / k, buttons: document.pointerLockElement ? 0 : 1, clientX: vx, clientY: vy, view: window })); }
+      else if (DRAGGAME){ if (!dragOn){ dragOn = true; vx = innerWidth / 2; vy = innerHeight / 2; cv().dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, buttons: 1, clientX: vx, clientY: vy })); } vx += rx * LOOK_X * dt / .005; vy += ry * LOOK_Y * dt / .005; dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 1, clientX: vx, clientY: vy })); }
+      else { vx = Math.min(innerWidth, Math.max(0, vx + rx * 700 * dt)); vy = Math.min(innerHeight, Math.max(0, vy + ry * 500 * dt)); dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: vx, clientY: vy })); }
+    } else if (dragOn) endDrag();
+  }
+  function loop(){ requestAnimationFrame(loop); step(performance.now()); }
+  setInterval(() => { if (performance.now() - last > 120) step(performance.now()); }, 33);   /* 画面が隠れていても止まらないように */
+  function step(now){
+    const dt = Math.min(.1, (now - last) / 1000); last = now;
+    if (toastT > 0 && (toastT -= dt) <= 0) $t.style.opacity = 0;
+    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; const gp = pads[0];
+    if (!gp){ if (Object.values(held).some(Boolean)) releaseAll(); $h.style.display = 'none'; if (focus){ focus.classList.remove('gp-focus'); focus = null; } return; }
+    const raw = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > .5)); for (const i in blocked) if (!raw(i)) delete blocked[i]; const B = i => raw(i) && !blocked[i], ax = i => { const v = gp.axes[i] || 0; return Math.abs(v) < DEAD ? 0 : v; };
+    const now_ = gp.buttons.map((b, i) => B(i)), was = prev, down = i => now_[i] && !was[i]; prev = now_;
+    const lx = ax(0), ly = ax(1), rx = ax(2), ry = ax(3);
+    if (now_.some(Boolean) || lx || ly || rx || ry) startUsing();
+    if (helpT > 0) helpT -= dt;
+    const list = clickables(), menu = list.length > 0;
+    $h.style.display = used && (menu || helpT > 0) ? 'block' : 'none';
+    // ＋ はいつでもポーズ (マウスが閉じこめられていたら外す。外れるとゲームがポーズになる)
+    if (down(9)){ if (document.pointerLockElement) document.exitPointerLock(); else tap('KeyP'); }
+
+    if (menu !== wasMenu){ wasMenu = menu; gp.buttons.forEach((b, i) => { if (raw(i)) blocked[i] = true; }); }   /* メニューとゲームが切りかわったら、押しっぱなしのボタンは一度はなすまで効かない */
+    if (menu){
+      for (const c in held) if (held[c]) key(c, false); if (zrOn){ zrOn = false; mouse('mouseup', 0); }
+      if (!focus || !list.includes(focus)) setFocus(firstFocus(list));
+      const dir = B(12) || ly < -STICK ? 'U' : B(13) || ly > STICK ? 'D' : B(14) || lx < -STICK ? 'L' : B(15) || lx > STICK ? 'R' : '';
+      if (dir && (dir !== navHold || (navT -= dt) <= 0)){ move(list, dir); navT = dir !== navHold ? .38 : .14; } navHold = dir;
+      if (down(1) && focus) focus.click();
+      if (down(0)){ const back = list.find(e => /もどる|戻る|とじる|閉じる|再開|キャンセル/.test(e.textContent)); if (back) back.click(); }
+      if (ry && scrollable()) scrollBy(0, ry * 900 * dt);
+      else if (document.querySelector('canvas')) look(rx, ry, dt);   /* ボタンが出ていても、右スティックで見回せる */
+      if (down(8)) tap('KeyM');
+      return;
+    }
+    if (focus){ focus.classList.remove('gp-focus'); focus = null; } navHold = '';
+
+    // ---------- ゲーム中 ----------
+    key('KeyW', ly < -STICK); key('KeyS', ly > STICK); key('KeyA', lx < -STICK); key('KeyD', lx > STICK);
+    key('ShiftLeft', B(6) || B(10));
+    key('Space', B(0)); key('KeyE', B(1)); key('KeyQ', B(2)); key('KeyC', B(3)); key('KeyR', B(4)); key('KeyF', B(5)); key('KeyM', B(8));
+    key('Digit1', B(14)); key('Digit2', B(12)); key('Digit3', B(15)); key('Enter', B(13));
+    if (B(7) && !zrOn) mouse('mousedown', 0); if (!B(7) && zrOn){ mouse('mouseup', 0); mouse('click', 0); } zrOn = B(7);
+    look(rx, ry, dt);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+<!-- /gamepad -->
+<!-- ===== 手もとのスマホ (全ゲーム共通。phone_hud.js) ===== -->
+<style>
+#phoneHud{position:fixed;right:14px;bottom:14px;width:124px;height:226px;background:#111;border-radius:18px;padding:9px 7px;box-shadow:0 6px 24px rgba(0,0,0,.65);z-index:30;pointer-events:none;transform:rotate(-5deg);display:none;box-sizing:border-box}
+#phoneHud .scr{width:100%;height:100%;background:#fff;border-radius:11px;color:#111;font:700 12px/1.5 "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif;padding:10px 6px;box-sizing:border-box;overflow:hidden;text-align:center;word-break:break-all}
+#phoneHud .scr b{display:block;font-size:13px;margin-bottom:6px;border-bottom:1px solid #111;padding-bottom:4px}
+</style>
+<div id="phoneHud"><div class="scr" id="phoneScr"></div></div>
+<script>
+(function(){ var el = document.getElementById('phoneHud'), sc = document.getElementById('phoneScr'); if (!el) return;
+  function txt(id){ var e = document.getElementById(id); return e ? (e.textContent || '').trim() : ''; }
+  var esc = function(s){ return s.replace(/[&<>]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
+  setInterval(function(){ var hud = document.getElementById('hud'), playing = !!hud && hud.style.display === 'block' && !document.querySelector('.screen.on');
+    el.style.display = playing ? 'block' : 'none'; if (!playing) return;
+    var a = txt('timer'), b = txt('alive'); sc.innerHTML = '<b>' + esc(document.title) + '</b>' + esc(a) + (b ? '<br><br>' + esc(b) : ''); }, 300); })();
+</script>
+<!-- /phonehud -->
+<!-- ===== さよならの記録 (遊んだ時に脱落した人を記録する。映画館の映画「さよならの記録」が読む。2026-11-25) -->
+<script>
+/* どのゲームも window.__game に people / npcs / seats / player を出していて、脱落すると alive が false になる。
+   それを 0.4秒ごとに見て、生きていた人が脱落したら localStorage の sayonara_log_v1 に書く。
+   形: { 'ファイル名': { t: ゲームの名前, p: 遊んだ回数, n: 脱落したのべ人数, c: 名前のない脱落者の数 (数だけ分かるゲーム), d: [{ n: 名前か番号, x: 回数, w: 最後の時こく }] } } */
+(function(){
+  var KEY = 'sayonara_log_v1', file = decodeURIComponent((location.pathname.split('/').pop() || '').replace(/\+/g, ' ')), seenA = new WeakSet(), seenD = new WeakSet(), last = null, cnt0 = 0;
+  function load(){ var o; try { o = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e){ o = {}; } return o && typeof o === 'object' ? o : {}; }
+  function label(o, g, i){ var pl; try { pl = g.player; } catch (e){} if (o === pl || o.isPlayer === true || o.name === 'あなた') return 'あなた'; if (typeof o.name === 'string' && o.name) return o.name; var k = typeof o.no === 'number' ? o.no : typeof o.num === 'number' ? o.num : i + 1; return k + '番'; }
+  setInterval(function(){ var g = window.__game; if (!g) return; var st; try { st = g.state; } catch (e){ return; } var adds = [], plays = 0, cnt = -1;
+    if (st !== last){ if (st === 'play' && (last === 'title' || last === 'over' || last === null)){ plays = 1; cnt0 = 0; } last = st; }
+    var lists = []; ['people', 'npcs', 'seats', 'all'].forEach(function(k){ var a; try { a = g[k]; } catch (e){} if (Array.isArray(a)) lists.push(a); });
+    try { if (g.player && typeof g.player === 'object') lists.push([g.player]); } catch (e){}
+    lists.forEach(function(a){ for (var i = 0; i < a.length; i++){ var o = a[i]; if (!o || typeof o !== 'object') continue; var dead = o.alive === false || o.dead === true; if (!dead){ if (o.alive === true || o.dead === false) seenA.add(o); continue; } if (seenD.has(o)) continue; seenD.add(o); if (!seenA.has(o) || st === 'title') continue; adds.push(label(o, g, i)); } });
+    ['fell', 'outN'].forEach(function(k){ var v; try { v = g[k]; } catch (e){} if (typeof v === 'number' && v > cnt) cnt = v; });   /* 人数だけ分かるゲーム (人生のレール・多数派ゲームなど) */
+    var more = cnt > cnt0 ? cnt - cnt0 : 0; if (cnt >= 0) cnt0 = Math.max(cnt0, cnt);
+    if (!adds.length && !plays && !more) return;
+    var log = load(), e = log[file] || (log[file] = { t: document.title, p: 0, n: 0, c: 0, d: [] }); e.t = document.title; e.p += plays; e.c = (e.c || 0) + more; var now = Date.now();
+    adds.forEach(function(nm){ e.n++; for (var i = 0; i < e.d.length; i++) if (e.d[i].n === nm){ e.d[i].x++; e.d[i].w = now; return; } if (e.d.length < 400) e.d.push({ n: nm, x: 1, w: now }); });
+    try { localStorage.setItem(KEY, JSON.stringify(log)); } catch (er){} }, 400);
+})();
+</script>
+<!-- /sayonara -->
+<!-- ===== みんなの声 (全ゲーム共通。2026-11-30 弟君「声がある全ゲームにさっきの声を入れて（女性は女性の声、男性は男性の声で）」) -->
+<script>
+/* ブラウザの読み上げの声 (speechSynthesis。無料・機械の中の声) で、人が しゃべる。27人の三番勝負 の声と 同じやり方。
+   1) 画面に出た セリフ (試験官「…」・監督「…」・係員「…」・ゲームマスター「…」・○番の人「…」・「…」だけの大きな字) を 声で読む
+   2) 参加者の声: 始まった時・だれかが脱落した時 (本人の さけび＋近くの人の おどろき)・脱落が出たあとの ひとりごと
+   女の人か 男の人かは、人の見た目 (makePerson の look。voice_inject.js が m.look に残す) で決める:
+     スカート・ワンピース・セーラー服・リボン・かみかざり・長いかみ (long/twin/pony/bun/bob) → 女の人の声。それ以外 → 男の人の声。見た目が分からない人は しゃべらない。
+   役の人 (試験官など) は 男の人の声。ゲームごとに変える時は window.__VOX_ROLE = { '係員': 'f' } のように書く。
+   止める: 画面の右下の「声：あり／なし」(タイトルと結果の画面にだけ出る。localStorage の vox_on)。ゲームに settings.voice があれば それにも従う。
+   ゲームの中から使う: window.__VOX.say('セリフ', { who: 人, fem: true/false, seed: 数, pr: 0〜2, vol: 0〜1, label: '○番の人' }) */
+(function(){
+  if (window.__VOX) return;
+  var heard = {};
+  var SS = window.speechSynthesis, ja = [], vm = [], vf = [], last = -1e9, keep = null, subT = 0, sub = null, btn = null, cnt = 0;
+  var MALE = /Ichiro|Keita|Daichi|Naoki|Otoya|Hattori|Male|男/i, FEM = /Haruka|Ayumi|Sayaka|Nanami|Aoi|Mayu|Shiori|Kyoko|O-?ren|Mizuki|Female|女|Google/i;
+  function load(){ if (!SS) return; try { ja = SS.getVoices().filter(function(v){ return /^ja/i.test(v.lang); }); var sc = function(v){ return (/Natural|Neural/i.test(v.name) ? 2 : 0) + (v.localService ? 1 : 0); }; ja.sort(function(a, b){ return sc(b) - sc(a); }); vm = ja.filter(function(v){ return MALE.test(v.name); }); vf = ja.filter(function(v){ return !MALE.test(v.name) && FEM.test(v.name); }); } catch (e){} }
+  if (SS){ load(); try { SS.addEventListener('voiceschanged', load); } catch (e){} }
+  function G(){ return window.__game || null; }
+  function isOn(){ try { if (localStorage.getItem('vox_on') === '0') return false; } catch (e){} var g = G(); try { if (g && g.settings && g.settings.voice === false) return false; } catch (e){} return true; }
+  function clamp(v, a, b){ return v < a ? a : v > b ? b : v; }
+  /* ---- 人の体 (makePerson が返した物) と 見た目 ---- */
+  var mcache = new WeakMap(), mnone = new WeakMap();
+  function modelOf(o){ if (!o || typeof o !== 'object') return null; if (mcache.has(o)) return mcache.get(o); var now0 = performance.now(); if (mnone.get(o) > now0) return null; var m = null; try { if (o.look && o.group) m = o; else { var ks = ['m', 'model', 'fig', 'body', 'mesh', 'person', 'p']; for (var i = 0; i < ks.length && !m; i++){ var c = o[ks[i]]; if (c && typeof c === 'object' && c.group && c.look) m = c; } if (!m) for (var k in o){ var c2 = o[k]; if (c2 && typeof c2 === 'object' && c2.group && c2.look && c2.eyes){ m = c2; break; } } } } catch (e){} if (m) mcache.set(o, m); else mnone.set(o, now0 + 5000); return m; }
+  function femOf(o){ if (o && typeof o.female === 'boolean') return o.female; var m = modelOf(o); if (!m) return null; var L = m.look || {}; return !!(L.skirt || L.dress || L.sailor || L.miniRibbon || L.hairpin || /^(long|twin|pony|bun|bob)$/.test(L.hair || '') || /^(ribbon|flower)$/.test(L.hat || '')); }
+  function noOf(o, i){ return typeof o.no === 'number' ? o.no : typeof o.num === 'number' ? o.num : typeof o.id === 'number' ? o.id : (i | 0) + 1; }
+  function posOf(o){ try { if (o.pos && typeof o.pos.x === 'number') return o.pos; var m = modelOf(o); if (m) return m.group.position; } catch (e){} return null; }
+  function ear(){ var g = G(); try { if (g && g.camera && g.camera.position) return g.camera.position; } catch (e){} try { if (g && g.player && g.player.pos) return g.player.pos; } catch (e){} return null; }
+  function volAt(o, far){ var p = posOf(o), e = ear(); if (!p || !e) return 1; var d = Math.hypot(p.x - e.x, p.z - e.z); if (d > far) return 0; return clamp(1.1 - d / far, .12, 1); }
+  /* ---- 字幕 と 切りかえボタン ---- */
+  function showSub(t, len){ if (!sub){ sub = document.createElement('div'); sub.id = 'voxSub'; sub.style.cssText = 'position:fixed;left:50%;bottom:104px;transform:translateX(-50%);font:800 20px "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif;color:#fff;background:rgba(0,0,0,.5);padding:4px 14px;border-radius:10px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;max-width:92vw;z-index:40;text-shadow:0 1px 4px #000'; document.body.appendChild(sub); } sub.textContent = t; sub.style.opacity = 1; subT = performance.now() + Math.max(1500, 900 + len * 170); }
+  function drawBtn(){ if (!btn) return; btn.textContent = '声：' + (isOn() ? 'あり' : 'なし'); }
+  function makeBtn(){ if (btn || document.getElementById('pickVoice')) return; btn = document.createElement('button'); btn.id = 'voxBtn'; btn.type = 'button'; btn.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:60;font:800 14px "BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif;padding:6px 12px;border-radius:9px;border:2px solid #556;background:rgba(20,24,36,.9);color:#fff;cursor:pointer;display:none'; btn.title = '人の声を 出す／出さない'; btn.onclick = function(){ var v = isOn(); try { localStorage.setItem('vox_on', v ? '0' : '1'); } catch (e){} if (v) stop(); drawBtn(); }; document.body.appendChild(btn); drawBtn(); }
+  function stop(){ try { if (SS) SS.cancel(); } catch (e){} subT = 0; if (sub) sub.style.opacity = 0; }
+  /* ---- しゃべる ---- */
+  function say(text, o){ o = o || {}; if (!text || !isOn() || document.hidden) return false; var fem = o.fem; if (fem == null && o.who) fem = femOf(o.who); if (fem == null) return false;
+    var now = performance.now(), pr = o.pr || 0; heard[text] = now; if (now - last < (pr >= 2 ? 450 : pr ? 1100 : 1900)) return false; if (SS && (SS.pending || (SS.speaking && pr < 2))) return false;
+    var vol = o.vol == null ? (o.who ? volAt(o.who, o.far || 30) : 1) : o.vol; if (vol <= 0) return false; if (o.who){ if (now - (o.who.__voxT || -1e9) < 3500) return false; try { o.who.__voxT = now; } catch (e){} }
+    last = now; if (o.sub !== false) showSub((o.label || '') + '「' + text + '」', text.length);
+    if (SS){ if (!ja.length) load(); if (ja.length){ try { var seed = Math.abs((o.seed != null ? o.seed : o.who ? noOf(o.who, 0) : cnt++) | 0), k = ((seed * 37) % 11) / 10, u = new SpeechSynthesisUtterance(String(text).replace(/…/g, '、').replace(/♠/g, 'スペード').replace(/♥/g, 'ハート').replace(/♦/g, 'ダイヤ').replace(/♣/g, 'クラブ').replace(/[^ -~　-ヿ一-鿿＀-￯]/g, '')); u.lang = 'ja-JP';
+      var pool = fem ? vf : vm; if (pool.length){ u.voice = pool[seed % pool.length]; u.pitch = fem ? .95 + k * .45 : .7 + k * .55; } else { u.voice = ja[seed % ja.length]; var other = (fem ? vm : vf).indexOf(u.voice) >= 0; u.pitch = fem ? (other ? 1.45 : 1.15) + k * .4 : (other ? .35 : .6) + k * .35; }
+      if (o.pitch) u.pitch = clamp(u.pitch * o.pitch, .1, 2); u.rate = (o.rate || 1.04) + ((seed * 13) % 7) * .03; u.volume = clamp(vol, .12, 1); keep = u; SS.speak(u); } catch (e){} } }
+    return true; }
+  /* ---- 参加者の声 (セリフの表。m = 男の人、f = 女の人) ---- */
+  var LN = {
+    start: { m: ['何が始まるんだ', 'いやな予感がする', 'やるしかないか', '生きて帰るぞ', '負けないぞ'], f: ['何が始まるの', 'いやな予感がする', 'やるしかないわね', 'ぜったい、生きて帰る', '負けないから'] },
+    hit: { m: ['うわっ！', 'ぐあっ！', 'うっ！', 'しまった！'], f: ['きゃあっ！', 'いやっ！', 'あっ！', 'うそっ！'] },
+    hit0: { m: ['あっ！', 'しまった！', 'やられた！'], f: ['あっ！', 'しまった！', 'やられた！'] },
+    shock: { m: ['ヤバいぞ！', 'うそだろ…', 'やられたのか…', '次は、おれか…', 'にげろ！'], f: ['ヤバいよ！', 'うそでしょ…', 'やられちゃった…', '次は、わたし…？', 'にげて！'] },
+    nervous: { m: ['ヤバいぞ', 'まだ終わらないのか', '落ち着け、落ち着け', 'こわくなんか、ないぞ', 'あと少しだ'], f: ['ヤバいよ', 'まだ終わらないの', '落ち着いて、落ち着いて', 'こわい…', 'あと少しよ'] } };
+  function line(kind, who){ var f = femOf(who); if (f == null) return false; var L = LN[kind][f ? 'f' : 'm'], n = noOf(who, 0); return L[(n * 7 + (who.__voxN = (who.__voxN || 0) + 1) * 3 + cnt++) % L.length]; }
+  function react(kind, who, o){ var t = line(kind, who); if (!t) return false; o = o || {}; o.who = who; var n = noOf(who, 0); if (o.label == null && (typeof who.no === 'number' || typeof who.num === 'number')) o.label = n + '番の人'; return say(t, o); }
+  var pkeys = null, pkAt = 0;
+  function people(g){ var out = [], pl = null, nowP = performance.now(); try { pl = g.player; } catch (e){}
+    if (!pkeys || nowP > pkAt){ pkAt = nowP + 4000; pkeys = []; var ks = ['people', 'npcs', 'seats', 'all']; try { ks = ks.concat(Object.keys(g)); } catch (e){} for (var q = 0; q < ks.length; q++){ var kk = ks[q]; if (pkeys.indexOf(kk) >= 0) continue; var arr; try { arr = g[kk]; } catch (e){ continue; } if (Array.isArray(arr) && arr.length && arr[0] && typeof arr[0] === 'object' && (q < 4 || typeof arr[0].alive === 'boolean' || typeof arr[0].dead === 'boolean')) pkeys.push(kk); } }
+    pkeys.forEach(function(k){ var a; try { a = g[k]; } catch (e){} if (Array.isArray(a)) for (var i = 0; i < a.length; i++){ var o = a[i]; if (o && typeof o === 'object' && o !== pl && o.isPlayer !== true && out.indexOf(o) < 0) out.push(o); } }); return out; }
+  function shown(o){ var m = modelOf(o); try { return !m || m.group.visible !== false; } catch (e){ return true; } }
+  function nearest(L, p, rad, not){ var b = null, bd = rad; for (var i = 0; i < L.length; i++){ var o = L[i]; if (o === not || o.alive === false || o.dead === true || femOf(o) == null || !shown(o)) continue; var q = posOf(o); if (!q) continue; var d = p ? Math.hypot(q.x - p.x, q.z - p.z) : 0; if (d < bd){ bd = d; b = o; } } return b; }
+  var seenA = new WeakSet(), seenD = new WeakSet(), lastSt = null, deaths = 0, startAt = 0, ambAt = 0, lastHit = -1e9;
+  setInterval(function(){ var now = performance.now(); if (subT && now > subT){ subT = 0; if (sub) sub.style.opacity = 0; }
+    var g = G(); if (!g) return; var st; try { st = g.state; } catch (e){ return; }
+    makeBtn(); if (btn) btn.style.display = st === 'play' ? 'none' : 'block';
+    if (st !== lastSt){ if (st === 'play' && lastSt !== 'play'){ deaths = 0; startAt = now + 2600 + Math.random() * 1500; ambAt = now + 16000; } if (st !== 'play' && lastSt === 'play' && st === 'title') stop(); lastSt = st; }
+    if (st !== 'play' || g.VO) return;   /* VO = そのゲームが 自分の声の仕組みを持っている (27人の三番勝負)。参加者の声は そっちに まかせる */
+    var gore = 1; try { if (g.settings && typeof g.settings.gore === 'number') gore = g.settings.gore; } catch (e){}
+    var L = people(g), e = ear();
+    for (var i = 0; i < L.length; i++){ var o = L[i], dead = o.alive === false || o.dead === true; if (!dead){ if (o.alive === true || o.dead === false) seenA.add(o); continue; } if (seenD.has(o)) continue; seenD.add(o); if (!seenA.has(o) || femOf(o) == null) continue; deaths++;
+      (function(o){ var p = posOf(o), hitOk = now - lastHit > 1300; if (hitOk && react(gore ? 'hit' : 'hit0', o, { pr: 2 })) lastHit = now; if (!hitOk || Math.random() < .5) setTimeout(function(){ var b = nearest(L, p, 10, o); if (b) react('shock', b, { pr: 1 }); }, 700); })(o); }
+    if (startAt && now > startAt){ startAt = 0; var s = nearest(L, e, 26, null); if (s) react('start', s, {}); }
+    if (deaths > 0 && now > ambAt){ ambAt = now + 14000 + Math.random() * 10000; var a = nearest(L, e, 14, null); if (a && Math.random() < .75) react('nervous', a, { vol: .6 }); }
+  }, 250);
+  /* ---- 画面に出た セリフを読む ---- */
+  var ROLE = /(ゲームマスター|試験官|監督|店長|係員|店員|VIP|司会|？？？|[0-9０-９]+番の人)「([^「」]{2,70})」/, dirty = [], timer = 0;
+  function readEl(el){ if (!el || el.nodeType !== 1 || !el.isConnected) return; if (el.id === 'voxSub' || el.id === 'vsub' || el.closest('.screen,button,a,kbd,#voxSub,#vsub,[data-novox]')) return; if (el.children.length > 3) return; var t = el.textContent || ''; if (t.length > 170 || t.indexOf('「') < 0) return;
+    var m = ROLE.exec(t), role = m ? m[1] : '', q = m ? m[2] : ''; if (!m && el.id === 'msg'){ var m2 = /^\s*「([^「」]{2,70})」\s*$/.exec(t); if (m2){ q = m2[1]; role = ''; } } if (!q) return;
+    var now = performance.now(); if (heard[q] && now - heard[q] < 9000) return; heard[q] = now; speakRole(role, q, 0); }
+  function speakRole(role, q, tries){ var o = { pr: 2, sub: false, seed: 3 }, mm = /^([0-9０-９]+)番の人$/.exec(role);
+    if (mm){ var n = parseInt(mm[1].replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 65248); }), 10), g = G(), who = null; if (g){ var L = people(g); for (var i = 0; i < L.length; i++) if (noOf(L[i], i) === n && femOf(L[i]) != null){ who = L[i]; break; } } if (!who) return; o.who = who; o.seed = n; who.__voxT = -1e9; }
+    else { var R = window.__VOX_ROLE || {}, f = R[role || 'ゲームマスター']; o.fem = f === 'f'; o.seed = role ? role.length * 5 + role.charCodeAt(0) : 3; o.pitch = .92; o.rate = 1; }
+    if (!say(q, o) && tries < 4 && isOn()) setTimeout(function(){ speakRole(role, q, tries + 1); }, 700); }
+  try { new MutationObserver(function(recs){ for (var i = 0; i < recs.length; i++){ var t = recs[i].target; if (t && t.nodeType === 3) t = t.parentNode; if (t && dirty.indexOf(t) < 0) dirty.push(t); var ad = recs[i].addedNodes; for (var j = 0; ad && j < ad.length; j++) if (ad[j].nodeType === 1 && dirty.indexOf(ad[j]) < 0) dirty.push(ad[j]); } if (dirty.length > 60) dirty.length = 60; if (!timer) timer = setTimeout(function(){ timer = 0; var d = dirty; dirty = []; if (!isOn()) return; for (var i = 0; i < d.length; i++) readEl(d[i]); }, 150); }).observe(document.body, { childList: true, subtree: true, characterData: true }); } catch (e){}
+  window.__VOX = { say: say, react: react, femOf: femOf, stop: stop, isOn: isOn, lines: LN, voices: function(){ return { ja: ja.map(function(v){ return v.name; }), m: vm.map(function(v){ return v.name; }), f: vf.map(function(v){ return v.name; }) }; } };
+})();
+</script>
+<!-- /voice -->
+<!-- ===== ゆるキャラ (yuru_inject.js) ===== -->
+<style>.yuruC{pointer-events:none;user-select:none;height:auto}.yuruC.side{position:absolute;bottom:5vh;filter:drop-shadow(0 8px 18px rgba(0,0,0,.6))}.yuruC.top{float:right;width:92px;margin:-6px -8px 4px 10px}.yuruC.head{display:block;width:150px;margin:0 auto 8px}</style>
+<script>(function(){ var im = new Image(); im.alt = ''; im.className = 'yuruC'; im.src = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAwIDg4MCIgd2lkdGg9IjEwMDAiIGhlaWdodD0iODgwIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIC05MCkiPgo8cGF0aCBkPSJNNzcwIDgwNiBDIDg1MCA4MzYgOTA2IDgwMCA4OTYgNzQwIiBmaWxsPSJub25lIiBzdHJva2U9IiMyYTFhNGEiIHN0cm9rZS13aWR0aD0iNTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik03NzAgODA2IEMgODUwIDgzNiA5MDYgODAwIDg5NiA3NDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmOGE2NiIgc3Ryb2tlLXdpZHRoPSIyNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iODk2IiBjeT0iNzAwIiByPSI0NiIgZmlsbD0iI2ZmZTY4MCIgc3Ryb2tlPSIjMmExYTRhIiBzdHJva2Utd2lkdGg9IjE0IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPGVsbGlwc2UgY3g9IjM5MiIgY3k9Ijg5NiIgcng9Ijg2IiByeT0iNDQiIGZpbGw9IiM0YTVhZDAiIHN0cm9rZT0iIzJhMWE0YSIgc3Ryb2tlLXdpZHRoPSIxNCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGVsbGlwc2UgY3g9IjYwOCIgY3k9Ijg5NiIgcng9Ijg2IiByeT0iNDQiIGZpbGw9IiM0YTVhZDAiIHN0cm9rZT0iIzJhMWE0YSIgc3Ryb2tlLXdpZHRoPSIxNCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CjxwYXRoIGQ9Ik0yNDAgNTYwIEMgMTgwIDUyMCAxMzAgNDcwIDEwNCA0MjYgQyA3NCAzNzIgMTQyIDMyNiAxODYgMzcwIEMgMjIwIDQwNCAyNTIgNDQwIDI5MCA0ODAgWiIgZmlsbD0iI2ZmOGE2NiIgc3Ryb2tlPSIjMmExYTRhIiBzdHJva2Utd2lkdGg9IjE0IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNNzQwIDQ4MCBDIDgwMCA0ODYgODUwIDUwNiA4ODAgNTM0IEMgOTIwIDU3NCA4ODAgNjMwIDgzMCA2MTIgQyA4MDAgNjAyIDc3MCA1OTAgNzQwIDU4MCBaIiBmaWxsPSIjZmY4YTY2IiBzdHJva2U9IiMyYTFhNGEiIHN0cm9rZS13aWR0aD0iMTQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzNTAgMTk2KSByb3RhdGUoLTIyKSI+PHBhdGggZD0iTS01MiA2MCBDIC01MCAwIC0yNiAtNTYgMCAtNjYgQyAyNiAtNTYgNTAgMCA1MiA2MCBaIiBmaWxsPSIjZmZjZjRkIiBzdHJva2U9IiMyYTFhNGEiIHN0cm9rZS13aWR0aD0iMTQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2NTAgMTk2KSByb3RhdGUoMjIpIj48cGF0aCBkPSJNLTUyIDYwIEMgLTUwIDAgLTI2IC01NiAwIC02NiBDIDI2IC01NiA1MCAwIDUyIDYwIFoiIGZpbGw9IiNmZmNmNGQiIHN0cm9rZT0iIzJhMWE0YSIgc3Ryb2tlLXdpZHRoPSIxNCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPgo8cGF0aCBkPSJNNTAwIDE3MCBDIDY3MiAxNzAgNzUyIDI5MCA3NjggNDUwIEMgNzc4IDU2MCA4MDYgNjIwIDc5NiA3MjAgQyA3ODIgODUyIDY2MCA4OTAgNTAwIDg5MCBDIDM0MCA4OTAgMjE4IDg1MiAyMDQgNzIwIEMgMTk0IDYyMCAyMjIgNTYwIDIzMiA0NTAgQyAyNDggMjkwIDMyOCAxNzAgNTAwIDE3MCBaIiBmaWxsPSIjZmY4YTY2IiBzdHJva2U9IiMyYTFhNGEiIHN0cm9rZS13aWR0aD0iMTQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8cGF0aCBkPSJNNTAwIDI2OCBDIDY1MCAyNjQgNzAwIDMzMCA2OTQgNDA0IEMgNjg4IDQ4NiA2MDYgNTIwIDUwMCA1MjAgQyAzOTQgNTIwIDMxMiA0ODYgMzA2IDQwNCBDIDMwMCAzMzAgMzUwIDI2NCA1MDAgMjY4IFoiIGZpbGw9IiNmZmYzZGYiIHN0cm9rZT0iIzJhMWE0YSIgc3Ryb2tlLXdpZHRoPSIxMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CjxlbGxpcHNlIGN4PSI0MDYiIGN5PSIzODQiIHJ4PSIyNSIgcnk9IjM0IiBmaWxsPSIjMmExYTRhIi8+PGVsbGlwc2UgY3g9IjU5NCIgY3k9IjM4NCIgcng9IjI1IiByeT0iMzQiIGZpbGw9IiMyYTFhNGEiLz48Y2lyY2xlIGN4PSIzOTgiIGN5PSIzNzAiIHI9IjkiIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSI1ODYiIGN5PSIzNzAiIHI9IjkiIGZpbGw9IiNmZmYiLz4KPGVsbGlwc2UgY3g9IjM2MiIgY3k9IjQ0OCIgcng9IjI3IiByeT0iMTciIGZpbGw9IiNmZmFiOWMiLz48ZWxsaXBzZSBjeD0iNjM4IiBjeT0iNDQ4IiByeD0iMjciIHJ5PSIxNyIgZmlsbD0iI2ZmYWI5YyIvPgo8cGF0aCBkPSJNNDQ4IDQzMCBRNTAwIDQ5MCA1NTIgNDMwIiBmaWxsPSJub25lIiBzdHJva2U9IiMyYTFhNGEiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik00NjYgNDQ3IEw0ODggNDU4IEw0NzAgNDc2IFoiIGZpbGw9IiNmZmYiIHN0cm9rZT0iIzJhMWE0YSIgc3Ryb2tlLXdpZHRoPSI3IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPGNsaXBQYXRoIGlkPSJiIj48Y2lyY2xlIGN4PSI1MDAiIGN5PSI3MzIiIHI9IjExMiIvPjwvY2xpcFBhdGg+PGcgY2xpcC1wYXRoPSJ1cmwoI2IpIj48cmVjdCB4PSIzODAiIHk9IjYxMCIgd2lkdGg9IjI0MCIgaGVpZ2h0PSIyNDAiIGZpbGw9IiM0YTNhOGMiLz48Y2lyY2xlIGN4PSI0NDYiIGN5PSI2OTAiIHI9IjIwIiBmaWxsPSIjZmZmMGIwIi8+PHBhdGggZD0iTTM4MCA3ODAgaDQ0IHYtMzQgaDUyIHYxMTAgaC05NiBaIE01NTIgODUwIHYtNzAgaDY2IHY3NiBoLTY2IFoiIGZpbGw9IiMyNDFjNTYiLz48cGF0aCBkPSJNNTE0IDY1MiBMNTIyIDY1MiBMNTQ4IDg1MCBMNDg4IDg1MCBaIiBmaWxsPSIjZmY2ZDRkIi8+PHJlY3QgeD0iNDMyIiB5PSI3NjQiIHdpZHRoPSIxMyIgaGVpZ2h0PSIxNiIgZmlsbD0iI2ZmZTI3YSIvPjxyZWN0IHg9IjQ1NCIgeT0iNzY0IiB3aWR0aD0iMTMiIGhlaWdodD0iMTYiIGZpbGw9IiNmZmUyN2EiLz48cmVjdCB4PSI0MzIiIHk9Ijc5MiIgd2lkdGg9IjEzIiBoZWlnaHQ9IjE2IiBmaWxsPSIjZmZlMjdhIi8+PHJlY3QgeD0iNDU0IiB5PSI3OTIiIHdpZHRoPSIxMyIgaGVpZ2h0PSIxNiIgZmlsbD0iI2ZmZTI3YSIvPjxyZWN0IHg9IjU2MiIgeT0iNzk2IiB3aWR0aD0iMTMiIGhlaWdodD0iMTYiIGZpbGw9IiNmZmUyN2EiLz48L2c+PGNpcmNsZSBjeD0iNTAwIiBjeT0iNzMyIiByPSIxMTIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzJhMWE0YSIgc3Ryb2tlLXdpZHRoPSIxMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CjxwYXRoIGQ9Ik02MDAgNTk2IEw2NDggNTkwIEw2NjggNzAwIEw2MDQgNzA4IFoiIGZpbGw9IiMyZmI5YWQiIHN0cm9rZT0iIzJhMWE0YSIgc3Ryb2tlLXdpZHRoPSIxNCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTIyOCA1MTAgQyAzMzAgNTgwIDY3MCA1ODAgNzcyIDUxMCBDIDgwMCA1MzQgNzk2IDU2OCA3ODAgNTg2IEMgNjcwIDY1NiAzMzAgNjU2IDIyMCA1ODYgQyAyMDQgNTY4IDIwMCA1MzQgMjI4IDUxMCBaIiBmaWxsPSIjMmZiOWFkIiBzdHJva2U9IiMyYTFhNGEiIHN0cm9rZS13aWR0aD0iMTQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxyZWN0IHg9IjU4OCIgeT0iNTU0IiB3aWR0aD0iNzQiIGhlaWdodD0iNzgiIHJ4PSIyMiIgZmlsbD0iIzJmYjlhZCIgdHJhbnNmb3JtPSJyb3RhdGUoLTkgNjI1IDU5MykiIHN0cm9rZT0iIzJhMWE0YSIgc3Ryb2tlLXdpZHRoPSIxNCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjwvc3ZnPg=='; im.draggable = false;
+  var t = document.getElementById('title'), p = t && t.querySelector('.panel'), h = document.querySelector('h1');
+  if (!p){ if (h){ im.className = 'yuruC head'; h.parentNode.insertBefore(im, h.parentNode.firstElementChild); } return; }
+  function put(){ if (!t.classList.contains('on')) return; var r = p.getBoundingClientRect(), sp = r.left; if (sp >= 170){ var w = Math.min(330, sp - 24); im.className = 'yuruC side'; im.style.width = w + 'px'; im.style.left = (sp - w) / 2 + 'px'; if (im.parentNode !== t) t.appendChild(im); } else { im.className = 'yuruC top'; im.style.width = im.style.left = ''; if (im.parentNode !== p) p.insertBefore(im, p.firstChild); } }
+  put(); addEventListener('resize', put); addEventListener('load', put); })();</script>
+<!-- /yuru -->
+</body>
+</html>
