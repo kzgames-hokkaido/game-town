@@ -21,7 +21,7 @@
 <!-- /quiet -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>緑のタイル</title>
+<title>緑のタイル</title><!-- metro_v8 -->
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"BIZ UDPGothic","Yu Gothic UI","Hiragino Kaku Gothic ProN","Meiryo",sans-serif;user-select:none}
@@ -113,7 +113,7 @@ a.sub{text-align:center;text-decoration:none}
   <ul>
     <li>タイルの数は、1ラウンド目 <b>160こ</b>、2ラウンド目 <b>104こ</b>、3ラウンド目 <b>50こ</b>、4ラウンド目 <b>31こ</b>、5ラウンド目は <b>1こ</b>。最後の1人になればクリア</li>
     <li>命がかかっているので、参加者は<b>あせって、なぐり合う</b>。タイルに乗っている人をなぐって外へ出せば、そのタイルを取れる。あなたもねらわれる</li>
-    <li>戦い方は11こ。<b>なぐる</b>（クリック）、<b>ひじ打ち</b>（<kbd>3</kbd>。速い）、<b>頭突き</b>（<kbd>1</kbd>。相手がしばらく動けなくなる。自分も少しいたい）、<b>つき飛ばす</b>（<kbd>E</kbd>）、<b>投げ飛ばす</b>（<kbd>R</kbd>。相手を遠くへ投げて、たおす）、<b>ける</b>（<kbd>Q</kbd>）、<b>足を引っかける</b>（<kbd>F</kbd>）、<b>タックル</b>（走りながらクリック。自分もころぶ）。<b>たおれている相手</b>には、クリックで<b>馬乗りになってなぐる</b>、<kbd>Q</kbd> で<b>ふみつける</b>（相手は起き上がるのがおそくなる）。ほかの参加者は<b>引きずり出す</b>も使う。ころんでいる間・気絶している間は、タイルに乗っていることにならない</li>
+    <li>あなたの技は<b>3つだけ</b>。<b>なぐる</b>（クリック）、<b>つき飛ばす</b>（<kbd>E</kbd>。相手をタイルの外へ出しやすい）、<b>ける</b>（<kbd>Q</kbd>。少し遠くまでとどく）。<b>たおれている相手</b>には、同じボタンで<b>上からなぐる</b>（クリック）・<b>ふみつける</b>（<kbd>Q</kbd>）になる。ほかの参加者は、頭突きや投げ飛ばしなど いろいろな技を使ってくる。ころんでいる間・気絶している間は、タイルに乗っていることにならない</li>
     <li><b>たおれ方は23種類</b>（前にばったり・後ろにひっくり返る・横だおし・ひざからくずれる・しりもち・前転・ごろごろ転がる・大の字・四つんばい など）。何をされたか、どっちへ飛ばされたかで変わる</li>
     <li>線路のふちの<b>ホームドアのガラスはわれる</b>（人がいきおいよくぶつかる・ガラスをなぐる）。われた所から<b>線路に落ちる</b>ことがある。落ちたら、われた所で <kbd>E</kbd> をおしつづけて<b>よじ登れ</b>。線路をはさんだ向かいのホームには行けない</li>
     <li><b>ふんばる</b>：<kbd>C</kbd> をおしている間は、なぐられてもあまり動かない（そのかわり歩けない）</li>
@@ -123,8 +123,8 @@ a.sub{text-align:center;text-decoration:none}
   <div class="pick" id="pickMode"></div>
   <p style="margin:8px 0 0;font-weight:800;font-size:14px">こわい表現</p>
   <div class="pick" id="pickGore"></div>
-  <div class="keys"><b>キーボード</b>：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>：移動　<kbd>シフト</kbd>：走る　クリック：なぐる（走りながらだとタックル）　<kbd>Q</kbd>：ける　<kbd>E</kbd>：つき飛ばす／よじ登る　<kbd>F</kbd>：足を引っかける　<kbd>R</kbd>：投げ飛ばす　<kbd>1</kbd>：頭突き　<kbd>3</kbd>：ひじ打ち　<kbd>C</kbd>：ふんばる　マウス：見回す　幽霊・観戦中 <kbd>スペース</kbd>／<kbd>C</kbd>：上下　<kbd>Q</kbd>：やめる</div>
-  <div class="keys"><b>コントローラー</b>：左スティック 移動（押しこむか ZL で走る）　右スティック 見回す　<kbd>ZR</kbd> なぐる（走りながらだとタックル）　<kbd>Y</kbd> ける　<kbd>A</kbd> つき飛ばす／よじ登る　<kbd>R</kbd> 足を引っかける　<kbd>L</kbd> 投げ飛ばす　十字キー <kbd>←</kbd> 頭突き <kbd>→</kbd> ひじ打ち　<kbd>X</kbd> ふんばる　<kbd>＋</kbd> ポーズ　幽霊・観戦中 <kbd>B</kbd>／<kbd>X</kbd> 上下　<kbd>Y</kbd> やめる</div>
+  <div class="keys"><b>キーボード</b>：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>：移動　<kbd>シフト</kbd>：走る　クリック：なぐる　<kbd>E</kbd>：つき飛ばす／よじ登る　<kbd>Q</kbd>：ける　<kbd>C</kbd>：ふんばる　マウス：見回す　幽霊・観戦中 <kbd>スペース</kbd>／<kbd>C</kbd>：上下　<kbd>Q</kbd>：やめる</div>
+  <div class="keys"><b>コントローラー</b>：左スティック 移動（押しこむか ZL で走る）　右スティック 見回す　<kbd>ZR</kbd> なぐる　<kbd>A</kbd> つき飛ばす／よじ登る　<kbd>Y</kbd> ける　<kbd>X</kbd> ふんばる　<kbd>＋</kbd> ポーズ　幽霊・観戦中 <kbd>B</kbd>／<kbd>X</kbd> 上下　<kbd>Y</kbd> やめる</div>
   <button class="big" id="startBtn">スタート</button>
   <a class="sub" href="街.html">街へもどる</a>
 </div></div>
@@ -940,7 +940,7 @@ function updateMe(dt){ const p = player; if (deadT >= 0) return; if (p.atkCd > 0
   const dx = -Math.sin(yaw) * f + Math.cos(yaw) * sd, dz = -Math.cos(yaw) * f - Math.sin(yaw) * sd, len = Math.hypot(dx, dz), sp = brace || !len ? 0 : (keys.ShiftLeft || keys.ShiftRight) ? 6 : 3.3;
   moveP(p, p.pos.x + (len ? dx / len : 0) * 3, p.pos.z + (len ? dz / len : 0) * 3, sp, dt); bob += p.spd * dt * 2.6; p.canClimb = false;
   if (p.pos.y < -.5){ const g = nearHole(p.pos.z); p.canClimb = !!g && p.pos.x < PX1 + 1.3 && p.pos.z > g.z0 - .3 && p.pos.z < g.z1 + .3; if (p.canClimb && keys.KeyE){ p.climb += dt; if (p.climb > 1.5){ p.climb = 0; p.pos.set(18.9, 0, clamp(p.pos.z, g.z0 + .3, g.z1 - .3)); p.vx = p.vz = p.kx = p.kz = 0; showMsg('ホームにもどった', 1.2); } } else p.climb = 0; atkPress = false; keys.KeyF = keys.KeyQ = keys.KeyR = keys.Digit1 = keys.Digit3 = false; }
-  else { p.climb = 0; let mv = ''; if (atkPress) mv = p.spd > 4.4 ? 'tackle' : 'punch'; else if (keys.KeyE) mv = 'shove'; else if (keys.KeyF) mv = 'trip'; else if (keys.KeyQ) mv = 'kick'; else if (keys.KeyR) mv = 'throw'; else if (keys.Digit1) mv = 'headbutt'; else if (keys.Digit3) mv = 'elbow'; atkPress = false; keys.KeyE = keys.KeyF = keys.KeyQ = keys.KeyR = keys.Digit1 = keys.Digit3 = false;
+  else { p.climb = 0; let mv = ''; if (atkPress) mv = 'punch'; else if (keys.KeyE) mv = 'shove'; else if (keys.KeyQ) mv = 'kick';   /* metro_v8: 自分の技は 3つだけ (なぐる・つき飛ばす・ける) */ atkPress = false; keys.KeyE = keys.KeyF = keys.KeyQ = keys.KeyR = keys.Digit1 = keys.Digit3 = false;
     if (mv && phase === 'count' && p.atkCd <= 0 && p.atkT <= 0 && !brace){ let best = null, bd = MV[mv].rng + .25; const fx = -Math.sin(yaw), fz = -Math.cos(yaw); for (const q of near(p, 1.9)){ const ex = q.pos.x - p.pos.x, ez = q.pos.z - p.pos.z, d = Math.hypot(ex, ez); if ((ex * fx + ez * fz) / (d || 1) > .45 && d < bd){ bd = d; best = q; } } if (best && (best.down > 0 || best.ko > 0)) mv = mv === 'kick' || mv === 'trip' ? 'stomp' : 'gpunch'; attack(p, best, mv); p.atkCd = Math.min(p.atkCd, MV[mv].cd[0] + .1); noiseHit(.12, .05, 1500); } }
   camY += ((brace ? 1.3 : 1.62) - camY) * Math.min(1, dt * 10); camera.position.set(p.pos.x, p.pos.y + camY * p.sc + Math.sin(bob) * (p.spd > .5 ? .035 : 0), p.pos.z); camera.rotation.set(pitch + (p.atkT > 0 ? .03 : 0), yaw, phase === 'monster' ? Math.sin(elapsed * 40) * .004 : -p.stag * .05); }
 function updateGhost(dt){ const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), sd = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), sp = (keys.ShiftLeft || keys.ShiftRight) ? 26 : 10, cp = Math.cos(pitch);
@@ -955,7 +955,7 @@ function hud(){ const n = aliveN(), p = player, me = !!(p && p.alive && !ghost &
   else { $('pBig').textContent = myNo + '番（あなた）'; $('hpBar').style.width = Math.max(0, p.hp) + '%'; $('pSub').textContent = '体力 ' + Math.round(p.hp) + (p.ko > 0 ? '　気絶中（あと ' + Math.ceil(p.ko) + '秒）' : p.down > 0 ? '　ころんでいる' : p.brace ? '　ふんばっている' : '');
     if (p.pos.y < -.5){ o.style.color = '#ff8a8a'; o.textContent = '線路に落ちている！ ガラスのわれた所から よじ登れ'; setPr(p.canClimb ? 'E：ホームによじ登る（おしつづける）' + (p.climb > 0 ? '　' + Math.round(p.climb / 1.5 * 100) + '%' : '') : 'ガラスのわれた所（ホームのかべぎわ）へ行け'); } else if (phase === 'rest'){ o.textContent = ''; setPr(''); } else if (p.on){ o.textContent = '緑のタイルの上にいる'; o.style.color = '#7dff9a'; setPr(phase === 'count' ? 'C：ふんばる　クリック：なぐる　3：ひじ打ち　1：頭突き　E：つき飛ばす　R：投げ飛ばす　Q：ける' : ''); }
     else { let bt = null, bd = 1e9; for (const t of tiles){ if (t.owner) continue; const d = Math.hypot(t.x - p.pos.x, t.z - p.pos.z); if (d < bd){ bd = d; bt = t; } } o.style.color = '#ff8a8a'; if (bt){ const ex = bt.x - p.pos.x, ez = bt.z - p.pos.z, an = Math.atan2(Math.cos(yaw) * ex - Math.sin(yaw) * ez, -Math.sin(yaw) * ex - Math.cos(yaw) * ez); o.textContent = '緑のタイルの外にいる！　空いているタイルは ' + ARW[((an / (Math.PI / 4) + 8.5) | 0) % 8] + ' ' + Math.round(bd) + 'm'; } else o.textContent = phase === 'count' ? '緑のタイルの外にいる！　空いているタイルはない。なぐって取れ' : '緑のタイルの外にいる！'; setPr(phase === 'count' ? 'クリック：なぐる（走りながらだとタックル。たおれた相手には馬乗り）　3：ひじ打ち　1：頭突き　E：つき飛ばす　R：投げ飛ばす　Q：ける（たおれた相手はふみつける）　F：足を引っかける' : ''); } }
-  const lg = $('padLg'), on = padOn(); if (on && !lg.innerHTML) lg.innerHTML = '<b>コントローラー</b><br>左スティック：移動<br>ZL（か 左スティックを押しこむ）：走る<br>右スティック：見回す<br>ZR：なぐる（走りながらだとタックル）<br>Y：ける　A：つき飛ばす／線路からよじ登る<br>R：足を引っかける　L：投げ飛ばす<br>十字キー ←：頭突き　→：ひじ打ち<br>X：ふんばる（なぐられても動きにくい）<br>幽霊・観戦中　B／X：上下　Y：やめる<br>＋：ポーズ'; lg.style.display = on ? 'block' : 'none'; }
+  const lg = $('padLg'), on = padOn(); if (on && !lg.innerHTML) lg.innerHTML = '<b>コントローラー</b><br>左スティック：移動<br>ZL（か 左スティックを押しこむ）：走る<br>右スティック：見回す<br>ZR：なぐる<br>A：つき飛ばす／線路からよじ登る<br>Y：ける<br>X：ふんばる（なぐられても動きにくい）<br>幽霊・観戦中　B／X：上下　Y：やめる<br>＋：ポーズ'; lg.style.display = on ? 'block' : 'none'; }
 function finish(quit){ if (state !== 'play') return; state = 'over'; if (document.pointerLockElement) document.exitPointerLock(); const n = aliveN(), won = !!(player && player.alive && n === 1 && round >= ROUNDS), last = people.find(a => a.alive), watch = settings.mode === 'watch';
   $('resTitle').textContent = won ? 'クリア！ 最後の1人になった' : watch ? '観戦おわり' : player && player.alive ? 'とちゅうでやめた' : (settings.gore ? '怪物に食われた…' : '怪物につかまった…'); $('resTitle').style.color = won ? '#7dff9a' : watch ? '#ffd24a' : '#ff8a8a';
   const endTxt = quit ? `<p>とちゅうでやめた。その時 生き残っていたのは ${n}人。</p>` : n === 1 ? `<p>200人のうち、最後まで生き残ったのは <b>${last.no}番の人</b>${last === player ? '（あなた）' : ''}。</p>` : n === 0 ? '<p>最後のタイルにだれも乗れず、<b>全員</b>が食われた。</p>' : `<p>生き残っているのは ${n}人。</p>`;
