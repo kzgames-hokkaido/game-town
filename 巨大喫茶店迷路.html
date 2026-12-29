@@ -21,7 +21,7 @@
 <!-- /quiet -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>巨大喫茶店迷路</title><!-- kissa_v1 bgm -->
+<title>巨大喫茶店迷路</title><!-- kissa_v1 bgm kissa_v2 kissa_v3 kissa_v4 -->
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"BIZ UDPGothic","Yu Gothic UI","Hiragino Kaku Gothic ProN","Meiryo",sans-serif;user-select:none}
@@ -68,7 +68,7 @@ ul{margin:6px 0 12px;padding-left:1.3em;line-height:1.8;color:#dfe3ee}
 kbd{display:inline-block;border:1px solid #667;border-bottom-width:2px;border-radius:4px;padding:0 6px;font-size:12px;color:#fff;background:#2a2d3a;margin:0 1px}
 #err{position:fixed;left:0;right:0;bottom:0;padding:12px;background:#a02020;color:#fff;text-align:center;display:none;z-index:20}
 a.sub{text-align:center;text-decoration:none}
-#timer{font-size:26px}
+#timer{font-size:21px;top:18px}
 #feed{top:96px;font-size:15px}
 #msg{top:46%;font-size:30px}
 #finder{position:absolute;inset:0;display:none}
@@ -87,6 +87,11 @@ a.sub{text-align:center;text-decoration:none}
 .card b{color:#ffe08a}
 .pg{text-align:center;font-weight:700;margin:4px 0}
 #resText b{color:#ffe08a}
+#rareBox{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 10px}
+#rareBox div{font-size:13px;text-align:center;line-height:1.4}
+#rareBox img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;border:2px solid #e8c040;display:block;margin-bottom:3px}
+.rareT{font-weight:700;color:#ffe08a;margin-top:8px}
+.card.rare{border-color:#e8c040}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
@@ -119,7 +124,10 @@ a.sub{text-align:center;text-decoration:none}
     <li>迷路の形も 異変の場所も、<b>遊ぶたびに 変わる</b>。図鑑は 前に撮った分が 残る</li>
     <li>まよったら、かべの「<b>店内案内図</b>」と「<b>出口</b>」の かんばんを さがそう</li>
     <li>店の中にいる間は、ずっと <b>不気味な音楽</b>が 聞こえてくる</li>
+    <li>30種類のほかに、<b>10％の確率</b>でしか 出ない <b>レア異変</b>が <b>5種類</b> ある（下の 5まいが その絵）</li>
   </ul>
+  <div class="rareT">レア異変（それぞれ 10％の確率で 出る）</div>
+  <div id="rareBox"></div>
   <div class="row"><span class="lab">こわい表現</span>
     <button class="opt sel" data-gore="1">あり（ひかえめ）</button>
     <button class="opt" data-gore="2">ちょいグロ</button>
@@ -284,6 +292,12 @@ const ANOS = [
   { id: 28, k: 'guest', n: 'そっくりな4人', d: '服も 髪も 同じ4人が、ぴったり 同じ動きで コーヒーを飲む。' },
   { id: 29, k: 'guest', n: 'ぺらぺらのお客さん', d: '横から見ると、紙のように うすい。' },
   { id: 30, k: 'guest', n: 'つくえの上の小さなお客さん', d: 'テーブルの上を、小指くらいの人が 歩き回っている。' },
+  // レア異変 (それぞれ 10% の確率で 出る)
+  { id: 31, k: 'booth', rare: true, n: '金色の席', d: 'ソファも テーブルも お客さんも、全部 金に なっている。' },
+  { id: 32, k: 'booth', rare: true, n: 'コーヒーを飲む 巨大なねこ', d: '人より大きな ねこが、席にすわって コーヒーを 飲んでいる。' },
+  { id: 33, k: 'aisle', rare: true, n: 'コーヒーを運ぶ 小さな汽車', d: 'ゆかの線路を、コーヒーをのせた 小さな汽車が 走り回っている。' },
+  { id: 34, k: 'aisle', rare: true, n: '夜空に なった 天井', d: 'この場所だけ 天井が 夜空。月が うかんで、流れ星が 流れる。' },
+  { id: 35, k: 'aisle', rare: true, n: 'コーヒーカップの なる木', d: 'ゆかを つきやぶって、大きな木が 生えている。えだに コーヒーカップが なっている。' },
 ];
 const HINT = { booth: '席の あたり', guest: 'お客さん', wall: 'かべ', aisle: '通路', walk: '歩いている物' };
 const nameOf = A => settings.gore === 0 && A.n0 ? A.n0 : A.n, descOf = A => settings.gore === 0 && A.d0 ? A.d0 : A.d;
@@ -293,11 +307,12 @@ const CELLS = []; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) CELLS.
 const cellAt = (i, j) => CELLS[i * N + j], START = cellAt(OFF, OFF), EXIT = cellAt(EX.i, EX.j); EXIT.w[EX.d] = false; EXIT.deco[EX.d] = 'door';
 const AN_BOOTH = { 1: 'none', 2: 'sofas', 9: 'sofas', 10: 'none', 24: 'none' };
 { const order = shuf(CELLS.filter(c => c !== START && c !== EXIT));
-  for (const A of ANOS){ if (A.k === 'walk') continue; const need = A.k !== 'aisle', k = order.findIndex(c => !need || c.w.some(Boolean)); const c = order.splice(k, 1)[0]; c.an = A; if (need){ c.anD = pick([0, 1, 2, 3].filter(d => c.w[d])); c.deco[c.anD] = 'an'; if (A.k === 'booth' || A.k === 'guest') c.booth = c.anD; } }
+  for (const A of ANOS){ if (A.k === 'walk' || A.rare) continue; const need = A.k !== 'aisle', k = order.findIndex(c => !need || c.w.some(Boolean)); const c = order.splice(k, 1)[0]; c.an = A; if (need){ c.anD = pick([0, 1, 2, 3].filter(d => c.w[d])); c.deco[c.anD] = 'an'; if (A.k === 'booth' || A.k === 'guest') c.booth = c.anD; } }
+  for (const A of ANOS){ if (!A.rare) continue; const need = A.k !== 'aisle', k = order.findIndex(c => !need || c.w.some(Boolean)); const c = order.splice(k, 1)[0]; c.rare = A; c.rareOn = Math.random() < .1; if (need){ c.anD = pick([0, 1, 2, 3].filter(d => c.w[d])); c.deco[c.anD] = 'rare'; c.booth = c.anD; } }   // レア異変の場所は 毎回とっておく (出るかどうかは あとで決める)
   const free = c => [0, 1, 2, 3].filter(d => c.w[d] && !c.deco[d]);
   { const f = free(START); if (f.length) START.deco[f[0]] = 'map'; }
   { const f = free(EXIT); if (f.length) EXIT.deco[pick(f)] = 'counter'; }
-  for (const c of CELLS){ if (c === START || c === EXIT || c.booth >= 0 || (c.an && c.an.k === 'aisle')) continue; const f = free(c); if (f.length && Math.random() < .68){ c.booth = pick(f); c.deco[c.booth] = 'booth'; } }
+  for (const c of CELLS){ if (c === START || c === EXIT || c.booth >= 0 || c.rare || (c.an && c.an.k === 'aisle')) continue; const f = free(c); if (f.length && Math.random() < .68){ c.booth = pick(f); c.deco[c.booth] = 'booth'; } }
   let maps = 3, signs = 7; for (const c of shuf(CELLS.slice())){ if (c === START || c === EXIT) continue; const f = free(c); if (!f.length) continue; if (maps > 0 && DE[c.i][c.j] > 5){ c.deco[pick(f)] = 'map'; maps--; } else if (signs > 0 && DE[c.i][c.j] > 2){ c.deco[pick(f)] = 'sign'; signs--; } }
   for (const c of CELLS) for (const d of free(c)){ const r = Math.random(); c.deco[d] = r < .22 ? 'pic' : r < .27 ? 'clock' : r < .32 ? 'menu' : null; } }
 
@@ -364,6 +379,7 @@ function mapTex(c, d){ const [cv, g] = mk(512, 560); g.fillStyle = '#efe6cc'; g.
 for (const c of CELLS){
   for (let d = 0; d < 4; d++){ const t = c.deco[d]; if (!t || t === 'door') continue; const fr = frameOf(c, d);
     if (t === 'booth' || (t === 'an' && c.booth === d)){ const mode = t === 'an' ? (AN_BOOTH[c.an.id] || 'full') : 'full'; if (mode !== 'none') putBooth(fr, mode); if (t === 'booth' || ![1, 10].includes(c.an.id)) addBox(fr, -1.1, 0, 1.1, 1.38, 1.1); if (t === 'booth') BOOTHS.push({ c, d, fr }); }
+    else if (t === 'rare'){ if (c.rare.id === 32) putBooth(fr, 'full'); addBox(fr, -1.1, 0, 1.1, 1.38, 1.1); }
     else if (t === 'pic'){ const g = grp(fr); framed(g, pick(artTex), R(.7, 1), R(.5, .7), 1.62); }
     else if (t === 'clock'){ const g = grp(fr); CLOCKS.push(clockOn(g, 1.75)); }
     else if (t === 'menu'){ const g = grp(fr); framed(g, T_MENU, 1.2, .8, 1.6); }
@@ -371,8 +387,9 @@ for (const c of CELLS){
     else if (t === 'map'){ const g = grp(fr); g.add(mesh('box', 'wood', 0, 1.5, .02, 1.42, 1.54, .04), mesh('plane', new THREE.MeshBasicMaterial({ map: mapTex(c, d) }), 0, 1.5, .045, 1.3, 1.42, 1)); }
     else if (t === 'counter'){ put(fr, 'box', 'wood', 0, .5, .9, 2.2, 1, .55); put(fr, 'box', 'ttop', 0, 1.02, .9, 2.3, .05, .65); put(fr, 'box', 'metal', -.55, 1.17, .9, .34, .24, .3); put(fr, 'cyl', 'sugar', .5, 1.08, .95, .05, .06, .05); addBox(fr, -1.15, .6, 1.15, 1.2, 1.1); EXIT.counter = fr; }
   }
+  if (c.rare && c.rare.id === 35 && c.rareOn) walls.push({ x0: c.x + .68, x1: c.x + 1.22, z0: c.z + .68, z1: c.z + 1.22, y0: 0, y1: 1.2 });   // 木のみき (出る時だけ)
   // かどの 植木
-  if (c !== START) for (let d = 0; d < 4; d++){ const e = (d + 1) % 4; if (c.w[d] && c.w[e] && c.booth !== d && c.booth !== e && c.deco[d] !== 'counter' && c.deco[e] !== 'counter' && !(c.an && c.an.k !== 'guest' && c.an.k !== 'booth') && Math.random() < .3){ const o = new THREE.Object3D(); o.position.set(c.x + (DX[d] + DX[e]) * 1.45, 0, c.z + (DZ[d] + DZ[e]) * 1.45); o.updateMatrix(); plantParts((g, m, ...a) => put(o, g, m, ...a)); walls.push({ x0: o.position.x - .2, x1: o.position.x + .2, z0: o.position.z - .2, z1: o.position.z + .2, y0: 0, y1: 1 }); break; } }
+  if (c !== START) for (let d = 0; d < 4; d++){ const e = (d + 1) % 4; if (c.w[d] && c.w[e] && c.booth !== d && c.booth !== e && c.deco[d] !== 'counter' && c.deco[e] !== 'counter' && !(c.an && c.an.k !== 'guest' && c.an.k !== 'booth') && !(c.rare && c.rare.k === 'aisle') && Math.random() < .3){ const o = new THREE.Object3D(); o.position.set(c.x + (DX[d] + DX[e]) * 1.45, 0, c.z + (DZ[d] + DZ[e]) * 1.45); o.updateMatrix(); plantParts((g, m, ...a) => put(o, g, m, ...a)); walls.push({ x0: o.position.x - .2, x1: o.position.x + .2, z0: o.position.z - .2, z1: o.position.z + .2, y0: 0, y1: 1 }); break; } }
 }
 // ---------- 出口 (入口のドア)。外は 明るい昼 ----------
 const EXF = frameOf(EXIT, EX.d);
@@ -833,23 +850,105 @@ for (const c of CELLS) if (c.an){ const fr = c.anD >= 0 ? frameOf(c, c.anD) : nu
 // 歩く異変は 写す高さを 別に持つ (pos は 足もと)
 for (const a of AN) if (a.id >= 16 && a.id <= 18){ const w = WALKERS.find(w => w.pos === a.pos); a.pos = new THREE.Vector3(); a.upd = () => a.pos.set(w.pos.x, w.ay, w.pos.z); a.far = true; }
 
+// ===================== レア異変 (それぞれ 10% の確率で 出る)。出ない時も 1回作って、タイトル画面の絵を 本物から撮る (だから 絵と本物は 同じ物) =====================
+const RARE_ON = {}, RARE_IMG = {};
+const GOLD = std({ color: 0xffc640, metalness: .75, roughness: .28, emissive: 0x7a4a00, emissiveIntensity: .55 });
+const T_FUR = texOf(256, 256, (g, w, h) => { g.fillStyle = '#d88c3c'; g.fillRect(0, 0, w, h); for (let y = 10; y < h; y += 30){ g.fillStyle = 'rgba(120,60,14,.55)'; g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x * .09 + y) * 5); for (let x = w; x >= 0; x -= 16) g.lineTo(x, y + 9 + Math.sin(x * .07 + y) * 4); g.fill(); } for (let i = 0; i < 2600; i++){ g.strokeStyle = pick(['rgba(255,220,160,.25)', 'rgba(90,40,10,.25)']); const x = Math.random() * w, y = Math.random() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + R(-2, 2), y + R(3, 8)); g.stroke(); } });
+const T_STAR = texOf(64, 64, (g, w, h) => { g.clearRect(0, 0, w, h); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,240,170,.6)'); gr.addColorStop(1, 'rgba(255,220,120,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(32, 2); g.lineTo(35, 29); g.lineTo(62, 32); g.lineTo(35, 35); g.lineTo(32, 62); g.lineTo(29, 35); g.lineTo(2, 32); g.lineTo(29, 29); g.fill(); }, false);
+const T_BARK = texOf(128, 256, (g, w, h) => { g.fillStyle = '#4a3220'; g.fillRect(0, 0, w, h); for (let i = 0; i < 46; i++){ const x = Math.random() * w; g.strokeStyle = pick(['rgba(20,10,4,.6)', 'rgba(20,10,4,.35)', 'rgba(150,110,70,.3)']); g.lineWidth = R(1, 4); g.beginPath(); g.moveTo(x, 0); for (let y = 0; y <= h; y += 16) g.lineTo(x + Math.sin(y * .05 + i) * 4, y); g.stroke(); } for (let i = 0; i < 8; i++){ g.fillStyle = 'rgba(20,10,4,.5)'; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, R(3, 6), R(6, 12), 0, 0, 7); g.fill(); } });
+const T_LEAFY = texOf(256, 256, (g, w, h) => { g.fillStyle = '#1f4a22'; g.fillRect(0, 0, w, h); for (let i = 0; i < 420; i++){ const x = Math.random() * w, y = Math.random() * h, a = Math.random() * 6.3; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = pick(['#2f7a34', '#3c8a3a', '#256a2c', '#4a9a44', '#5aa84a']); g.beginPath(); g.ellipse(0, 0, R(9, 15), R(4, 7), 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(10,40,12,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-12, 0); g.lineTo(12, 0); g.stroke(); g.restore(); } });
+const T_LEAF1 = texOf(64, 40, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#4a9a44'; g.beginPath(); g.moveTo(2, 20); g.quadraticCurveTo(30, -6, 62, 20); g.quadraticCurveTo(30, 46, 2, 20); g.fill(); g.strokeStyle = '#1f5a22'; g.lineWidth = 2; g.beginPath(); g.moveTo(4, 20); g.lineTo(60, 20); g.stroke(); }, false);
+const limb = (par, mat, a, b, q) => { const d = new THREE.Vector3().subVectors(b, a), m = mesh('cyl', mat, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, q, d.length(), q); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); par.add(m); return m; };
+const T_NIGHT = texOf(512, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#050a24'); gr.addColorStop(.5, '#101a4a'); gr.addColorStop(1, '#2a1a4a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.save(); g.translate(w / 2, h / 2); g.rotate(-.6); for (let i = 0; i < 900; i++){ const x = R(-w, w), y = (Math.random() + Math.random() + Math.random() - 1.5) * 90; g.fillStyle = `rgba(${200 + RI(55)},${200 + RI(55)},255,${R(.05, .3)})`; g.fillRect(x, y, R(1, 3), R(1, 3)); } g.restore(); for (let i = 0; i < 420; i++){ const q = Math.random(); g.fillStyle = `rgba(255,255,${200 + RI(55)},${R(.4, 1)})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, q < .9 ? R(.5, 1.3) : R(1.5, 2.6), 0, 7); g.fill(); } }, false);
+const T_MOON = texOf(256, 128, (g, w, h) => { g.fillStyle = '#f4ecc0'; g.fillRect(0, 0, w, h); for (let i = 0; i < 46; i++){ const x = Math.random() * w, y = R(8, h - 8), q = R(3, 13); g.fillStyle = 'rgba(150,140,110,.45)'; g.beginPath(); g.ellipse(x, y, q, q * .8, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,235,.5)'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, q, q * .8, 0, 3.4, 5.6); g.stroke(); } speck(g, w, h, 500, ['#e0d8a8', '#fff8d8'], 1, 2, .4); }, false);
+const gilt = o => o.traverse(m => { if (m.isMesh && m.material !== MT.pool) m.material = GOLD; });
+const RBUILD = {
+  // 金色の席: 席も お客さんも 全部 金。きらきら光る。出ない時は ふつうの席 (alt) を見せる
+  31(A, c, fr){ const root = new THREE.Group(); scene.add(root); const g = grp(fr); root.add(g); const b = boothGroup(['sofa', 'table', 'items', 'lamp']); gilt(b); g.add(b);
+    const alt = grp(fr); alt.add(boothGroup(['sofa', 'table', 'items', 'lamp'])); alt.visible = false;
+    const ms = [[-1, .7], [1, .7]].map(([sd, z]) => { const m = seat(fr, sd, z, mkLook()); PEOPLE.splice(PEOPLE.indexOf(m.group), 1); gilt(m.group); root.add(m.group); return m; });
+    ms[0].armR.rotation.x = -1.2; ms[1].armL.rotation.x = -.6; { const cup = cupGroup(1.1); gilt(cup); cup.position.copy(W3(fr, -.3, 1.02, .5)); root.add(cup); }
+    const sp = []; for (let i = 0; i < 14; i++){ const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: T_STAR, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); q.position.copy(W3(fr, R(-1.1, 1.1), R(.4, 1.9), R(.15, 1.25))); root.add(q); sp.push([q, R(0, 6), R(1.5, 3)]); }
+    return { root, alt, pos: W3(fr, 0, 1.0, .65), range: 12, cam: [0, 1.45, 2.9], look: [0, .95, .65], upd: t => { for (const [q, ph, v] of sp){ const k = Math.max(0, Math.sin(t * v + ph)); q.material.opacity = k; q.scale.setScalar(.06 + k * .18); } } }; },
+  // コーヒーを飲む 巨大なねこ: ソファにすわって、テーブルのカップを 両手で持っている。頭をかしげ、まばたきし、しっぽをふる
+  32(A, c, fr){ const root = grp(fr), cat = new THREE.Group(); cat.position.set(-.7, .46, .69); cat.rotation.y = Math.PI / 2; root.add(cat);
+    const fur = std({ map: T_FUR, roughness: 1 }), wh = std({ color: 0xfff4e4, roughness: 1 }), pk = std({ color: 0xf09aa8, roughness: .8 }), ey = std({ color: 0x9ad84a, emissive: 0x3a6a10, emissiveIntensity: .6, roughness: .2 }), bk = std({ color: 0x0a0a0a, roughness: .3 });
+    const P = (par, mat, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, geo = 'sph') => { const m = mesh(geo, mat, x, y, z, sx, sy, sz); m.rotation.set(rx, ry, rz); par.add(m); return m; };
+    P(cat, fur, 0, .5, 0, .4, .52, .36); P(cat, wh, 0, .5, .19, .25, .36, .2);
+    for (const sd of [-1, 1]){ P(cat, fur, sd * .3, .15, .1, .16, .16, .27); P(cat, wh, sd * .3, .08, .34, .1, .07, .1); P(cat, fur, sd * .19, .56, .4, .085, .085, .32, .8); P(cat, wh, sd * .14, .33, .64, .1, .07, .12); }
+    const head = new THREE.Group(); head.position.set(0, 1.2, .1); cat.add(head); P(head, fur, 0, 0, 0, .37, .33, .33); const eyes = [];
+    for (const sd of [-1, 1]){ P(head, fur, sd * .21, .33, -.02, .12, .22, .08, 0, 0, -sd * .25, 'cone'); P(head, pk, sd * .21, .31, .012, .07, .15, .05, 0, 0, -sd * .25, 'cone'); eyes.push(P(head, ey, sd * .14, .05, .285, .075, .08, .03), P(head, bk, sd * .14, .05, .31, .02, .065, .012)); P(head, wh, sd * .06, -.08, .3, .09, .07, .07);
+      for (let k = -1; k <= 1; k++) P(head, wh, sd * .27, -.08 + k * .03, .31, .32, .006, .006, 0, -sd * .25, sd * k * .14, 'box'); }
+    P(head, pk, 0, -.035, .355, .032, .024, .022);
+    const tail = []; for (let i = 0; i < 18; i++) tail.push(P(cat, fur, 0, 0, 0, .078 - i * .0018, .078 - i * .0018, .078 - i * .0018));
+    const cup = cupGroup(2.4); cup.position.set(0, .268, .66); cat.add(cup);
+    const st = []; for (let i = 0; i < 3; i++) st.push(P(cat, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .2, depthWrite: false }), 0, .5, .66, .05, .05, .05));
+    return { root, pos: W3(fr, -.6, 1.5, .69), range: 12, cam: [.95, 1.5, 2.9], look: [-.35, 1.15, .69], upd: t => { head.rotation.z = Math.sin(t * .7) * .12; head.rotation.x = .12 + Math.sin(t * .45) * .08; const bl = (t % 3.7) > 3.55 ? .1 : 1; eyes.forEach((e, i) => { e.scale.y = (i % 2 ? .065 : .08) * bl; });
+      tail.forEach((q, i) => { const k = i / 17, sw = Math.sin(t * 1.6 - k * 2.2) * .2 * k; q.position.set(-(.3 + k * .3), .1 + k * k * .8 , -.05 + sw); }); st.forEach((q, i) => { const k = (t * .4 + i / 3) % 1; q.position.set(Math.sin(t + i * 2) * .03, .42 + k * .5, .66); q.material.opacity = .28 * (1 - k); q.scale.setScalar(.04 + k * .09); }); } }; },
+  // コーヒーを運ぶ 小さな汽車: ゆかに 丸い線路。機関車 (けむりを出す) と、カップをのせた貨車 3両
+  33(A, c){ const root = new THREE.Group(); root.position.set(c.x, 0, c.z); scene.add(root); const RR = 1.2, rail = std({ color: 0x9a9fa6, metalness: .8, roughness: .3 }), blk = std({ color: 0x16302a, roughness: .5 }), red = std({ color: 0xb8202a, roughness: .5 }), brass = std({ color: 0xd8a83a, metalness: .6, roughness: .3, emissive: 0x4a3000, emissiveIntensity: .4 });
+    for (const q of [RR - .05, RR + .05]){ const m = new THREE.Mesh(new THREE.TorusGeometry(q, .009, 6, 72), rail); m.rotation.x = Math.PI / 2; m.position.y = .028; root.add(m); }
+    { const im = new THREE.InstancedMesh(GM.box, MT.wood, 44); for (let i = 0; i < 44; i++){ const a = i / 44 * Math.PI * 2; _o.position.set(Math.cos(a) * RR, .01, Math.sin(a) * RR); _o.rotation.set(0, -a, 0); _o.scale.set(.17, .016, .035); _o.updateMatrix(); im.setMatrixAt(i, _o.matrix); } root.add(im); }
+    const wheels = [], wheel = (g, x, z, q) => { const w = mesh('cyl', red, x, q, z, q, .016, q); w.rotation.z = Math.PI / 2; g.add(w); g.add(mesh('box', brass, x * 1.18, q, z, .004, q * 1.5, .008)); wheels.push(w); };
+    const loco = new THREE.Group(); loco.add(mesh('box', blk, 0, .062, 0, .1, .02, .34));
+    { const b = mesh('cyl', blk, 0, .115, .05, .046, .2, .046); b.rotation.x = Math.PI / 2; loco.add(b); for (const z of [-.02, .06, .13]){ const bd = mesh('cyl', brass, 0, .115, z, .048, .012, .048); bd.rotation.x = Math.PI / 2; loco.add(bd); } }
+    loco.add(mesh('box', blk, 0, .135, -.11, .11, .13, .1), mesh('box', red, 0, .206, -.11, .13, .012, .13), mesh('cyl', blk, 0, .185, .12, .016, .06, .016), mesh('cyl', brass, 0, .222, .12, .024, .014, .024), mesh('sph', brass, 0, .165, .03, .022, .022, .022), mesh('sph', 'bulb', 0, .115, .155, .016, .016, .016));
+    for (const sd of [-1, 1]){ loco.add(mesh('box', 'bulb', sd * .056, .155, -.11, .002, .04, .05)); for (const z of [-.1, 0, .1]) wheel(loco, sd * .052, z, .034); }
+    { const cw = mesh('cone', red, 0, .045, .19, .05, .06, .05); cw.rotation.x = Math.PI / 2; loco.add(cw); }
+    const cars = [[loco, 0]]; for (let i = 0; i < 3; i++){ const w = new THREE.Group(); w.add(mesh('box', 'wood', 0, .058, 0, .1, .016, .2), mesh('box', red, 0, .058, .115, .012, .01, .04)); for (const sd of [-1, 1]){ w.add(mesh('box', brass, sd * .05, .078, 0, .006, .03, .2)); for (const z of [-.06, .06]) wheel(w, sd * .052, z, .024); } for (const z of [-.05, .05]){ const cp = cupGroup(.75); cp.position.set(0, .068, z); w.add(cp); } cars.push([w, .25 + i * .19]); }
+    for (const [g] of cars) root.add(g);
+    const smoke = []; for (let i = 0; i < 5; i++){ const q = mesh('sph', new THREE.MeshBasicMaterial({ color: 0xf4f4f4, transparent: true, opacity: .4, depthWrite: false }), 0, .3, 0, .03, .03, .03); root.add(q); smoke.push(q); }
+    const pos = new THREE.Vector3(c.x + RR, .15, c.z);
+    return { root, pos, range: 9, cam: [1.75, .62, .95], look: [.95, .06, -.25], upd: t => { const a0 = t * .5; for (const [g, off] of cars){ const a = a0 - off; g.position.set(Math.cos(a) * RR, 0, Math.sin(a) * RR); g.rotation.y = -a; } for (const w of wheels) w.rotation.x = t * 14;
+      smoke.forEach((q, i) => { const age = (t + i * .32) % 1.6, a = (t - age) * .5 + .1; q.position.set(Math.cos(a) * RR, .24 + age * .34, Math.sin(a) * RR); q.material.opacity = .5 * (1 - age / 1.6); q.scale.setScalar(.02 + age * .05); }); pos.set(c.x + Math.cos(a0) * RR, .15, c.z + Math.sin(a0) * RR); } }; },
+  // 夜空に なった 天井: このマスだけ 天井が 星空。月と 輪のある星が うかび、星が またたき、流れ星が 流れる。ゆかに 青い月明かり
+  34(A, c){ const root = new THREE.Group(); root.position.set(c.x, 0, c.z); scene.add(root);
+    { const sky = mesh('plane', new THREE.MeshBasicMaterial({ map: T_NIGHT, fog: false }), 0, CH - .03, 0, CS - .2, CS - .2, 1); sky.rotation.x = Math.PI / 2; root.add(sky);
+      const ml = mesh('plane', new THREE.MeshBasicMaterial({ map: T_POOL, color: 0x5a86ff, transparent: true, opacity: .4, blending: THREE.AdditiveBlending, depthWrite: false }), 0, .016, 0, 3.6, 3.6, 1); ml.rotation.x = -Math.PI / 2; root.add(ml); }
+    const moon = mesh('sph', new THREE.MeshBasicMaterial({ map: T_MOON, fog: false }), .35, 2.2, -.25, .3, .3, .3); root.add(moon);
+    { const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: T_POOL, color: 0xfff0b0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .55 })); gl.position.set(.35, 2.2, -.25); gl.scale.setScalar(1.5); root.add(gl); }
+    const pl = new THREE.Group(); pl.position.set(-.95, 2.3, .85); pl.rotation.set(.5, 0, .3); pl.add(mesh('sph', new THREE.MeshBasicMaterial({ color: 0xe8a050, fog: false }), 0, 0, 0, .1, .1, .1)); { const rg = new THREE.Mesh(new THREE.TorusGeometry(.17, .012, 6, 40), new THREE.MeshBasicMaterial({ color: 0xf4d8a0, fog: false })); rg.rotation.x = Math.PI / 2; rg.scale.z = .3; pl.add(rg); } root.add(pl);
+    const st = []; for (let i = 0; i < 30; i++){ const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: T_STAR, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); q.position.set(R(-1.7, 1.7), R(1.95, 2.7), R(-1.7, 1.7)); root.add(q); st.push([q, R(0, 6), R(1, 2.6), R(.07, .16)]); }
+    const sh = new THREE.Sprite(new THREE.SpriteMaterial({ map: T_STAR, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })), tr = []; root.add(sh); for (let i = 0; i < 6; i++){ const q = new THREE.Sprite(sh.material.clone()); root.add(q); tr.push(q); }
+    return { root, pos: new THREE.Vector3(c.x + .35, 2.2, c.z - .25), range: 12, cam: [-1.45, 1.05, 1.5], look: [.15, 2.25, -.2], upd: t => { for (const [q, ph, v, sz] of st){ const k = .35 + .65 * Math.max(0, Math.sin(t * v + ph)); q.material.opacity = k; q.scale.setScalar(sz * (.6 + k * .6)); } moon.rotation.y = t * .12; moon.position.y = 2.2 + Math.sin(t * .6) * .04; pl.rotation.y = t * .5;
+      const k = (t % 3.2) / .9, on = k < 1, sx = -1.7 + k * 3.4, sy = 2.68 - k * .35, sz = 1.3 - k * 1.6; sh.visible = on; sh.position.set(sx, sy, sz); sh.scale.setScalar(.2); tr.forEach((q, i) => { const d = (i + 1) * .09; q.visible = on && k - d / 3.4 > 0; q.position.set(sx - d, sy + d * .103, sz + d * .47); q.scale.setScalar(.14 - i * .018); q.material.opacity = .7 - i * .1; }); } }; },
+  // コーヒーカップの なる木: ゆかの板を おし上げて 生えた木。えだに カップが ぶら下がって ゆれる。葉が ひらひら 落ちる。通る人のじゃまに ならないよう マスのすみに 生える
+  35(A, c){ const root = new THREE.Group(); root.position.set(c.x + .95, 0, c.z + .95); scene.add(root); const bark = std({ map: T_BARK, roughness: 1 }), lf = std({ map: T_LEAFY, roughness: .9 }), plank = std({ map: T_FLOOR, roughness: .6 }), V = (x, y, z) => new THREE.Vector3(x, y, z), cl = v => clamp(v, -2.5, .8);
+    { const tr = new THREE.Mesh(new THREE.CylinderGeometry(.2, .34, CH, 16), bark); tr.position.y = CH / 2; root.add(tr, mesh('cyl', 'soil', 0, .02, 0, .72, .04, .72)); }
+    for (let i = 0; i < 7; i++){ const a = i * .9 + .3, m = mesh('sph', bark, Math.cos(a) * .42, .07, Math.sin(a) * .42, .36, .1, .1); m.rotation.y = -a; root.add(m);
+      const pl = mesh('box', plank, Math.cos(a + .45) * .66, .1, Math.sin(a + .45) * .66, .5, .03, .13); pl.rotation.set(0, -(a + .45), -(.35 + (i % 3) * .12)); root.add(pl);
+      const y0 = 1.5 + (i % 3) * .28, len = .8 + (i % 2) * .5; limb(root, bark, V(Math.cos(a) * .15, y0, Math.sin(a) * .15), V(cl(Math.cos(a) * len), Math.min(CH - .25, y0 + .65), cl(Math.sin(a) * len)), .05); }
+    for (let i = 0; i < 30; i++){ const a = i * 2.4, q = .2 + (i % 6) * .36, sz = .3 + (i % 4) * .05, m = mesh('sph', lf, cl(Math.cos(a) * q), 2.2 + (i % 3) * .16, cl(Math.sin(a) * q), sz, sz * .62, sz); m.rotation.y = a; root.add(m); }
+    const hang = []; for (let i = 0; i < 7; i++){ const a = i * 2.4 + 1, q = .55 + (i % 3) * .4, pv = new THREE.Group(), len = .35 + (i % 4) * .14; pv.position.set(cl(Math.cos(a) * q), 2.25, cl(Math.sin(a) * q)); pv.add(mesh('cyl', 'cord', 0, -len / 2, 0, .005, len, .005)); const cp = cupGroup(1.3); cp.position.y = -len - .075; pv.add(cp); root.add(pv); hang.push([pv, i * 1.3]); }
+    const fall = []; for (let i = 0; i < 9; i++){ const m = mesh('plane', new THREE.MeshBasicMaterial({ map: T_LEAF1, transparent: true, alphaTest: .4, side: THREE.DoubleSide }), 0, 1, 0, .11, .07, 1); root.add(m); fall.push([m, R(-1.7, .6), R(-1.7, .6), R(0, 1), R(.18, .3)]); }
+    return { root, pos: new THREE.Vector3(c.x + .4, 1.7, c.z + .4), range: 12, cam: [-1.6, 1.5, -1.6], look: [.6, 1.4, .6], upd: t => { for (const [pv, ph] of hang){ pv.rotation.z = Math.sin(t * 1.1 + ph) * .14; pv.rotation.x = Math.cos(t * .9 + ph) * .1; }
+      for (const [m, x, z, ph, v] of fall){ const k = (t * v + ph) % 1; m.position.set(x + Math.sin(t * 1.3 + ph * 9) * .18, 2.2 - k * 2.18, z + Math.cos(t * 1.1 + ph * 7) * .18); m.rotation.set(t * 1.7 + ph * 5, t * 1.1, Math.sin(t * 2 + ph) * .8); } } }; },
+};
+const thumbCam = new THREE.PerspectiveCamera(48, 16 / 9, .05, 60);
+function rareShot(id, from, to){ thumbCam.position.copy(from); thumbCam.lookAt(to); pLight.position.copy(from); renderer.setSize(480, 270, false); renderer.render(scene, thumbCam); try { RARE_IMG[id] = canvas.toDataURL('image/jpeg', .85); } catch (e){ RARE_IMG[id] = ''; } renderer.setSize(innerWidth, innerHeight); }
+for (const c of CELLS) if (c.rare){ const A = c.rare, fr = c.anD >= 0 ? frameOf(c, c.anD) : null, o = RBUILD[A.id](A, c, fr), on = !!c.rareOn; RARE_ON[A.id] = on; c.rareObj = o; o.fr = fr; if (o.upd) o.upd(0, 0);
+  if (fr) rareShot(A.id, W3(fr, o.cam[0], o.cam[1], o.cam[2]), W3(fr, o.look[0], o.look[1], o.look[2])); else rareShot(A.id, new THREE.Vector3(c.x + o.cam[0], o.cam[1], c.z + o.cam[2]), new THREE.Vector3(c.x + o.look[0], o.look[1], c.z + o.look[2]));
+  if (on) addAn(A, o.pos, o.upd, o.range); else { o.root.visible = false; if (o.alt) o.alt.visible = true; } }
+function rareTest(){ for (const c of CELLS) if (c.rare && !RARE_ON[c.rare.id]){ const o = c.rareObj; RARE_ON[c.rare.id] = true; o.root.visible = true; if (o.alt) o.alt.visible = false; addAn(c.rare, o.pos, o.upd, o.range); } }   // 確かめ用 (admin_warp から): 3つとも出す
+
 // ===================== 画面の文字 =====================
 function showMsg(t, dur){ $('msg').textContent = t; $('msg').style.opacity = 1; msgT = dur; }
 function feed(t){ const d = document.createElement('div'); d.textContent = t; $('feed').prepend(d); while ($('feed').children.length > 5) $('feed').lastChild.remove(); setTimeout(() => d.style.opacity = 0, 6000); setTimeout(() => d.remove(), 7200); }
-const nGot = () => ANOS.filter(A => S.got[A.id]).length;
-function hud(){ $('timer').textContent = `異変図鑑 ${nGot()} ／ 30`; $('alive').textContent = `今回 撮った異変 ${run.size}`;
+const nGot = () => ANOS.filter(A => !A.rare && S.got[A.id]).length, rGot = () => ANOS.filter(A => A.rare && S.got[A.id]).length;
+function hud(){ $('timer').textContent = `異変図鑑 ${nGot()} ／ 30　レア ${rGot()} ／ 5`; $('alive').textContent = `今回 撮った異変 ${run.size}`;
   $('obj').textContent = camOn ? '' : 'F（R）：カメラを かまえる　Q（Y）：異変図鑑　出口を さがそう'; }
 
 // ---------- 異変図鑑 ----------
 let albP = 0, albFrom = null;
-function drawAlbum(){ const per = 6, pages = Math.ceil(ANOS.length / per); albP = clamp(albP, 0, pages - 1); $('albCount').textContent = `${nGot()} ／ 30`;
-  $('albGrid').innerHTML = ANOS.slice(albP * per, albP * per + per).map(A => { const g = S.got[A.id]; return `<div class="card">${g ? (typeof g === 'string' ? `<img src="${g}" alt="">` : '<div class="q">撮</div>') + `<b>No.${A.id}　${esc(nameOf(A))}</b>${run.has(A.id) ? '　<span style="color:#8dffa6">今回</span>' : ''}<br>${esc(descOf(A))}` : `<div class="q">？</div><b>No.${A.id}　？？？</b><br>まだ 撮っていない。手がかり：${HINT[A.k]}`}</div>`; }).join('');
+function drawAlbum(){ const per = 6, pages = Math.ceil(ANOS.length / per); albP = clamp(albP, 0, pages - 1); $('albCount').textContent = `${nGot()} ／ 30　レア ${rGot()} ／ 5`;
+  $('albGrid').innerHTML = ANOS.slice(albP * per, albP * per + per).map(A => { const g = S.got[A.id]; return `<div class="card${A.rare ? ' rare' : ''}">${g ? (typeof g === 'string' ? `<img src="${g}" alt="">` : '<div class="q">撮</div>') + `<b>${A.rare ? 'レア ' : ''}No.${A.id}　${esc(nameOf(A))}</b>${run.has(A.id) ? '　<span style="color:#8dffa6">今回</span>' : ''}<br>${esc(descOf(A))}` : `<div class="q">？</div><b>${A.rare ? 'レア ' : ''}No.${A.id}　？？？</b><br>${A.rare ? 'まだ 撮っていない。10％の確率でしか 出ない' : 'まだ 撮っていない。手がかり：' + HINT[A.k]}`}</div>`; }).join('');
   $('albPage').textContent = `${albP + 1} ／ ${pages} ページ`; }
 function openAlbum(){ if (ui === 'album') return; albFrom = ui; if (ui) $(ui).classList.remove('on'); else if (state === 'title') $('title').classList.remove('on'); ui = 'album'; drawAlbum(); $('album').classList.add('on'); for (const k in keys) keys[k] = false; if (document.pointerLockElement) document.exitPointerLock(); }
 function closeAlbum(){ $('album').classList.remove('on'); ui = albFrom; albFrom = null; if (ui) $(ui).classList.add('on'); else if (state === 'title') $('title').classList.add('on'); else { clock.getDelta(); tryLock(); } }
 $('albPrev').onclick = () => { albP--; drawAlbum(); }; $('albNext').onclick = () => { albP++; drawAlbum(); }; $('albClose').onclick = closeAlbum;
 $('titleAlbBtn').onclick = openAlbum; $('resAlb').onclick = openAlbum;
-function drawTitle(){ const n = nGot(); $('titleAlb').textContent = `異変図鑑 ${n} ／ 30` + (S.esc ? `　脱出 ${S.esc}回` : '') + (S.full ? '　（図鑑 完成ずみ）' : ''); $('albReset').style.display = n ? 'block' : 'none'; $('albReset').textContent = '異変図鑑を 空にして、最初から 集め直す'; $('albReset')._ok = false; }
+function drawTitle(){ const n = nGot(); $('rareBox').innerHTML = ANOS.filter(A => A.rare).map(A => `<div><img src="${RARE_IMG[A.id] || ''}" alt="">${S.got[A.id] ? esc(A.n) + '（撮った）' : '？？？'}</div>`).join('');
+  $('titleAlb').textContent = `異変図鑑 ${n} ／ 30　レア ${rGot()} ／ 5` + (S.esc ? `　脱出 ${S.esc}回` : '') + (S.full ? '　（図鑑 完成ずみ）' : ''); $('albReset').style.display = n || rGot() ? 'block' : 'none'; $('albReset').textContent = '異変図鑑を 空にして、最初から 集め直す'; $('albReset')._ok = false; }
 $('albReset').onclick = () => { const b = $('albReset'); if (!b._ok){ b._ok = true; b.textContent = '本当に 空にする？（もう一度 押すと 消える）'; return; } S.got = {}; S.full = false; save(); drawTitle(); };
 
 // ---------- カメラ ----------
@@ -862,7 +961,7 @@ function shoot(){ if (!camOn || shotCD > 0 || ui || state !== 'play' || paused) 
   noiseHit(.35, .06, 5000); beep(1400, .08, .03); flashO = .85;
   if (!hit){ showMsg('異変は 写っていない', 1.6); return; }
   const A = hit.A, first = !S.got[A.id]; run.add(A.id);
-  if (first){ renderer.render(scene, camera); let img = 1; try { shotG.drawImage(canvas, 0, 0, 224, 126); img = shotC.toDataURL('image/jpeg', .6); } catch (e){} S.got[A.id] = img; save(); showMsg(`異変を 撮った！「${nameOf(A)}」`, 3); feed(`図鑑 No.${A.id}「${nameOf(A)}」（${nGot()} ／ 30）`); beep(990, .12, .12); setTimeout(() => beep(1320, .12, .18), 120); hud(); if (nGot() >= 30 && !S.full){ S.full = true; save(); setTimeout(() => finish('full'), 1600); } }
+  if (first){ renderer.render(scene, camera); let img = 1; try { shotG.drawImage(canvas, 0, 0, 224, 126); img = shotC.toDataURL('image/jpeg', .6); } catch (e){} S.got[A.id] = img; save(); showMsg(`${A.rare ? 'レア異変' : '異変'}を 撮った！「${nameOf(A)}」`, 3); feed(`図鑑 No.${A.id}「${nameOf(A)}」（${A.rare ? 'レア ' + rGot() + ' ／ 5' : nGot() + ' ／ 30'}）`); beep(990, .12, .12); setTimeout(() => beep(1320, .12, .18), 120); hud(); if (nGot() >= 30 && !S.full){ S.full = true; save(); setTimeout(() => finish('full'), 1600); } }
   else showMsg(`もう 図鑑にある：「${nameOf(A)}」`, 2); }
 
 // ---------- 店の中の 不気味な音楽 (中にいる間は ずっと流れる。外へ出ると 消える) ----------
@@ -884,7 +983,7 @@ function bgmTick(){ if (!AC) return; if (!bgm) bgmStart(); if (!bgm) return; con
 function finish(kind){ if (ui === 'result' || state !== 'play') return; won = kind; if (kind === 'esc'){ S.esc++; if (!S.best || runT < S.best) S.best = Math.round(runT); save(); }
   const mm = Math.floor(runT / 60), ss = String(Math.floor(runT % 60)).padStart(2, '0');
   $('resTitle').textContent = kind === 'esc' ? '脱出 成功！' : '異変図鑑 完成！';
-  $('resText').innerHTML = (kind === 'esc' ? `<p>巨大な喫茶店から、外へ ぬけ出した。</p>` : `<p>30種類の異変を、全部 カメラに おさめた。<b>これも 勝ち</b>だ。出口を さがして 外へ出ることも できる。</p>`) + `<p>かかった時間 <b>${mm}分${ss}秒</b>　今回 撮った異変 <b>${run.size}</b>　異変図鑑 <b>${nGot()} ／ 30</b>${S.esc ? `　脱出 <b>${S.esc}回</b>` : ''}</p>` + (kind === 'esc' && nGot() < 30 ? '<p>図鑑は まだ うまっていない。次の迷路で 残りの異変を さがそう（図鑑は 残る）。</p>' : '');
+  $('resText').innerHTML = (kind === 'esc' ? `<p>巨大な喫茶店から、外へ ぬけ出した。</p>` : `<p>30種類の異変を、全部 カメラに おさめた。<b>これも 勝ち</b>だ。出口を さがして 外へ出ることも できる。</p>`) + `<p>かかった時間 <b>${mm}分${ss}秒</b>　今回 撮った異変 <b>${run.size}</b>　異変図鑑 <b>${nGot()} ／ 30</b>　レア <b>${rGot()} ／ 5</b>${S.esc ? `　脱出 <b>${S.esc}回</b>` : ''}</p>` + (kind === 'esc' && nGot() < 30 ? '<p>図鑑は まだ うまっていない。次の迷路で 残りの異変を さがそう（図鑑は 残る）。</p>' : '');
   $('resStay').style.display = kind === 'full' ? 'block' : 'none'; camOn = false; $('finder').style.display = 'none'; ui = 'result'; $('result').classList.add('on'); for (const k in keys) keys[k] = false; if (document.pointerLockElement) document.exitPointerLock(); beep(784, .2, .2); setTimeout(() => beep(988, .2, .25), 180); setTimeout(() => beep(1175, .2, .4), 360); }
 $('resAgain').onclick = () => location.reload();
 $('resStay').onclick = () => { $('result').classList.remove('on'); ui = null; $('cross').style.display = 'block'; clock.getDelta(); tryLock(); };
@@ -915,7 +1014,7 @@ function update(dt){ T += dt; if (!ui) runT += dt; shotCD = Math.max(0, shotCD -
 // ---------- 操作 ----------
 function startGame(){ initAudio(); player = { pos: new THREE.Vector3(START.x, 0, START.z), vy: 0, radius: .3 }; const op = [0, 1, 2, 3].filter(d => !wallAt(START.i, START.j, d)), d = op.length ? pick(op) : 0; yaw = Math.atan2(-DX[d], -DZ[d]); pitch = 0; ui = null; won = null; run.clear(); runT = 0; camOn = false;
   state = 'play'; paused = false; for (const id of ['title', 'result', 'pause', 'album']) $(id).classList.remove('on'); $('hud').style.display = 'block'; $('finder').style.display = 'none'; $('cross').style.display = 'block'; $('feed').innerHTML = ''; hud(); tryLock();
-  showMsg('ここは… 喫茶店？ 出口を さがそう', 3.5); feed('かべの「店内案内図」を 見てみよう'); feed('おかしな物を 見つけたら、F（R）で カメラを かまえて 撮ろう'); }
+  showMsg('ここは… 喫茶店？ 出口を さがそう', 3.5); feed('かべの「店内案内図」を 見てみよう'); feed('おかしな物を 見つけたら、F（R）で カメラを かまえて 撮ろう'); if (Object.values(RARE_ON).some(Boolean)) feed('今回は、レア異変が どこかに 出ている…'); }
 function toTitle(){ state = 'title'; paused = false; for (const id of ['result', 'pause', 'album']) $(id).classList.remove('on'); ui = null; $('hud').style.display = 'none'; $('title').classList.add('on'); drawTitle(); }
 document.querySelectorAll('[data-gore]').forEach(b => b.onclick = () => { settings.gore = Number(b.dataset.gore); document.querySelectorAll('[data-gore]').forEach(x => x.classList.toggle('sel', x === b)); });
 $('startBtn').onclick = startGame;
@@ -959,7 +1058,7 @@ function tick(){
 }
 drawTitle();
 window.__ready = true;
-window.__game = { get state(){ return state; }, get S(){ return S; }, set S(v){ S = v; }, get player(){ return player; }, get ui(){ return ui; }, get camOn(){ return camOn; }, get won(){ return won; }, get bgm(){ return bgm; }, get AC(){ return AC; }, keys, settings, AN, ANOS, CELLS, EXIT, EX, EXF, START, WALKERS, PEOPLE, DE, N, wallAt, cX, cZ,
+window.__game = { get state(){ return state; }, get S(){ return S; }, set S(v){ S = v; }, get player(){ return player; }, get ui(){ return ui; }, get camOn(){ return camOn; }, get won(){ return won; }, RARE_ON, RARE_IMG, rGot, rareTest, get bgm(){ return bgm; }, get AC(){ return AC; }, keys, settings, AN, ANOS, CELLS, EXIT, EX, EXF, START, WALKERS, PEOPLE, DE, N, wallAt, cX, cZ,
   setView(y, p){ yaw = y; pitch = p; }, get scene(){ return scene; }, get camera(){ return camera; }, startGame, toggleCam, shoot, finish, openAlbum, closeAlbum, save, fresh, nGot,
   lookAt(v){ const dx = v.x - player.pos.x, dy = v.y - (player.pos.y + 1.6), dz = v.z - player.pos.z; yaw = Math.atan2(-dx, -dz); pitch = Math.atan2(dy, Math.hypot(dx, dz)); },
   sim(sec, render = true){ const n = Math.round(sec * 30); for (let i = 0; i < n; i++) if (state === 'play') update(1 / 30); if (render) renderer.render(scene, camera); } };
