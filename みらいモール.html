@@ -1379,7 +1379,7 @@ const PHONE = (() => {
 .phHome{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:110px;height:5px;border-radius:3px;background:#ddd;cursor:pointer}
 .phGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;padding:18px 10px}
 .phApp{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:#fff;cursor:pointer;text-shadow:0 1px 2px #000;text-align:center}
-.phApp i{width:50px;height:50px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:28px;font-style:normal;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.phApp i{width:50px;height:50px;border-radius:var(--phR,13px);display:flex;align-items:center;justify-content:center;font-size:28px;font-style:normal;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .phPage{background:#f4f4f8;min-height:100%;padding:10px 12px 30px;box-sizing:border-box;font-size:13px}
 .phPage h4{margin:2px 0 10px;font-size:17px}
 .phRow{display:flex;align-items:center;gap:8px;background:#fff;border-radius:12px;padding:8px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
@@ -1391,7 +1391,11 @@ const PHONE = (() => {
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const box = document.createElement('div'); box.id = 'phone'; box.innerHTML = '<div class="phBody"><div class="phScr"><div class="phBar"><span id="phTime"></span><span id="phNet"></span></div><div class="phMain" id="phMain"></div></div><div class="phHome" id="phHome" title="ホームにもどる"></div></div>';
   document.body.appendChild(box);
-  const $p = id => document.getElementById(id), W = () => window.WALLET, snd = (f, d = .05, v = .07) => { try { beep(f, d, v); } catch (e){} };
+  const $p = id => document.getElementById(id), W = () => window.WALLET, snd = (f, d = .05, v = .07) => { const k = [0, .45, 1, 1.9][PSET('vol', 2)]; if (!k) return; try { beep(f, d * k, v); } catch (e){} }, /* phone_set */ PSET = (k, dflt) => { try { const p = W().get().phone, v = p && p.set && p.set[k]; return v === undefined ? dflt : v; } catch (e){ return dflt; } },
+    HM = d => { const h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0'); return PSET('t12', 0) ? (h < 12 ? '午前 ' : '午後 ') + (h % 12 || 12) + ':' + m : h + ':' + m; },
+    BODYC = [['黒', '#111', '#444'], ['白', '#f2f2f2', '#b8b8b8'], ['赤', '#c0282e', '#7a1418'], ['青', '#2a5ac8', '#173a8a'], ['緑', '#2a9a5a', '#17643a'], ['ピンク', '#f08ab0', '#b85a80'], ['金', '#d8b040', '#8a6a18']],
+    applySet = () => { const b = box.querySelector('.phBody'), sc = box.querySelector('.phScr'), c = BODYC[PSET('body', 0)] || BODYC[0]; b.style.background = c[1]; b.style.boxShadow = '0 0 0 3px ' + c[2] + ',0 20px 60px #000'; sc.style.filter = 'brightness(' + [.6, .8, 1, 1.15][PSET('bright', 2)] + ')'; box.style.setProperty('--phR', ['13px', '50%', '3px'][PSET('icon', 0)]); },
+    wallBg = w => { const t = w.phone.wallT, p = t && loadPhotos().find(p => p.t === t); return p ? '#000 url(' + p.img + ') center / cover no-repeat' : WALLS[w.phone.wall || 0]; };
   const wifi = () => !!window.__WIFI;
   /* アプリ (type: game はミニゲーム。4こまで) */
   const APPS = [
@@ -1420,12 +1424,12 @@ const PHONE = (() => {
   const WALLS = ['linear-gradient(160deg,#4a7ae8,#a05ad8)', 'linear-gradient(160deg,#ff9a5a,#ff5a8a)', 'linear-gradient(160deg,#2ab88a,#1a6a8a)', 'linear-gradient(160deg,#1a1a3a,#4a2a6a)', 'linear-gradient(160deg,#f4d060,#e8803a)'];
   const appOf = id => APPS.find(a => a.id === id);
   const PKEY = 'mirai_photos_v1';
-  const ph = () => { const w = W().get(); w.phone = w.phone || { apps: [], memo: '', best: {} }; return w; };
+  const ph = () => { const w = W().get(); w.phone = w.phone || { apps: [], memo: '', best: {} }; if (!w.phone.apps) w.phone.apps = []; if (!w.phone.best) w.phone.best = {}; if (w.phone.memo === undefined) w.phone.memo = ''; return w; };
   const loadPhotos = () => { try { return JSON.parse(localStorage.getItem(PKEY)) || []; } catch (e){ return []; } };
   const savePhotos = a => { try { localStorage.setItem(PKEY, JSON.stringify(a)); return true; } catch (e){ return false; } };
   let isOpen = false, page = 'home', timer = 0, hostH = {}, viaKey = false, game = null;
   const stopLoop = () => { clearInterval(timer); timer = 0; game = null; };
-  const tick = () => { const d = new Date(); $p('phTime').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); $p('phNet').textContent = (wifi() ? '📶 無料Wi-Fi' : '圏外（Wi-Fiなし）') + '　🔋'; };
+  const tick = () => { const d = new Date(); $p('phTime').textContent = HM(d); $p('phNet').textContent = (wifi() ? '📶 無料Wi-Fi' : '圏外（Wi-Fiなし）') + '　🔋'; };
   /* ---- ホーム画面のページ: 入りきらないアプリは次のページへ。ドラッグ・ホイール・矢印・点で切りかえ
      アプリを長押しすると「並べかえ」になり (アイコンがゆれる)、つかんだまま動かすと場所が変わる。はしで止めると、となりのページへ。下の列 (4つまで) にも入れられる */
   let homePg = 0, hp = null, editMode = false, drag = null;
@@ -1469,13 +1473,13 @@ const PHONE = (() => {
     root._click = e => { const rm = e.target.closest('[data-rm]'); if (rm && editMode){ e.stopPropagation(); e.preventDefault(); removeApp(rm.dataset.rm); return; } if (e.target.closest('#phDone')){ e.stopPropagation(); editMode = false; homeDraw(); return; } if (moved){ moved = false; e.stopPropagation(); e.preventDefault(); return; } const a = e.target.closest('#phArrL,#phArrR'); if (a){ e.stopPropagation(); go(homePg + (a.id === 'phArrL' ? -1 : 1)); return; } if (editMode){ e.stopPropagation(); e.preventDefault(); } };   /* ドラッグしたあと・並べかえ中は、アプリを開かない */
     box.onwheel = e => { e.preventDefault(); if (drag) return; const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (wlock || Math.abs(d) < 15) return; wlock = true; setTimeout(() => wlock = false, 450); go(homePg + (d > 0 ? 1 : -1)); }; }
   function show(p){ stopLoop(); page = p; tick(); const M = $p('phMain'); M.style.background = ''; M.style.overflow = ''; if (drag){ drag.ghost.remove(); drag = null; } editMode = false;
-    if (p === 'home'){ const w = ph(), apps = w.phone.apps.filter(id => appOf(id)); M.style.background = WALLS[w.phone.wall || 0];
+    if (p === 'home'){ const w = ph(), apps = w.phone.apps.filter(id => appOf(id)); M.style.background = wallBg(w);
       const nUn = a => a.id === 'talk' ? Object.values(talkData().unread).reduce((x, y) => x + y, 0) : 0;
       const icon = a => '<div class="phApp" data-open="' + a.id + '"><i style="background:' + a.bg + ';position:relative">' + a.ic + (nUn(a) ? '<b style="position:absolute;top:-6px;right:-6px;background:#e84a4a;color:#fff;border-radius:10px;font:bold 11px sans-serif;padding:1px 6px">' + nUn(a) + '</b>' : '') + '</i>' + a.name + '</div>';
       M.innerHTML = '<div id="phHome" style="display:flex;flex-direction:column;height:100%;user-select:none;touch-action:none"><div style="color:#fff;text-align:center;padding-top:12px"><div style="font-size:40px;font-weight:bold" id="phBig"></div><div style="font-size:11px">' + (wifi() ? '📶 みらいモール 無料Wi-Fi' : 'Wi-Fiなし（みらいモールの中ならつながる）') + '</div></div>'
         + '<div id="phPages" style="flex:1;position:relative;overflow:hidden;min-height:0"></div><div id="phDots" style="display:flex;justify-content:center;gap:7px;height:7px;padding:2px 0 8px"></div>'
         + '<div id="phDock" class="phGrid" style="background:rgba(255,255,255,.22);margin:0 8px 16px;border-radius:22px;padding:10px 6px;min-height:66px;box-sizing:border-box"></div></div>'; M.style.overflow = 'hidden'; { const gn = goneIds(); homePages([...BUILTIN, ...apps.map(appOf)].filter(a => !gn.includes(a.id)), DOCK.filter(a => !gn.includes(a.id)), icon); }
-      const d = new Date(); $p('phBig').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); return; }
+      const d = new Date(); $p('phBig').textContent = HM(d); return; }
     if (p === 'store') return store();
     if (p === 'talk') return talk();
     if (p === 'video') return video();
@@ -1646,9 +1650,15 @@ const PHONE = (() => {
   function msg(){ const w = W().get(), log = (w.log || []).filter(x => x.n > 0).slice(0, 12), d = t => { const x = new Date(t); return (x.getMonth() + 1) + '/' + x.getDate(); };
     page2('💬 メッセージ', '<div class="phRow"><div class="ic" style="background:#2a5a9a">🏬</div><div class="tx"><b>みらいモール</b><br>無料Wi-Fiへようこそ！ アプリストアで、いろいろなアプリを入れてね。</div></div>'
       + log.map(x => '<div class="phRow"><div class="ic" style="background:#f4d060">🎫</div><div class="tx"><b>チケットセンター</b>　<small>' + d(x.t) + '</small><br>ゲームクリアおめでとう！ ' + x.n.toLocaleString() + '円チケットをおくりました。</div></div>').join('')); }
-  function settings(){ const w = ph(), cur = w.phone.wall || 0;
+  function settings(){ const w = ph(), pics = loadPhotos(), cur = w.phone.wallT && pics.some(p => p.t === w.phone.wallT) ? -1 : (w.phone.wall || 0);
+    const opt = (k, label, names, dflt) => '<div style="font-weight:bold;margin:10px 0 4px">' + label + '</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + names.map((n, i) => '<div data-pset="' + k + ':' + i + '" style="padding:6px 10px;border-radius:14px;cursor:pointer;font-size:12px;font-weight:bold;background:' + (PSET(k, dflt) === i ? '#2e7cf6;color:#fff' : '#e4e6ee;color:#333') + '">' + n + '</div>').join('') + '</div>';
     page2('⚙️ 設定', '<div class="phRow"><div class="ic" style="background:#2e7cf6">📶</div><div class="tx"><b>Wi-Fi</b><br><small>' + (wifi() ? 'みらいモール 無料Wi-Fi につながっている' : 'つながっていない（みらいモールの中ならつながる）') + '</small></div></div>'
       + '<div style="font-weight:bold;margin:8px 0 4px">かべ紙</div><div style="display:flex;gap:8px;flex-wrap:wrap">' + WALLS.map((g, i) => '<div data-wall="' + i + '" style="width:44px;height:78px;border-radius:8px;background:' + g + ';cursor:pointer;outline:' + (i === cur ? '3px solid #2e7cf6' : 'none') + '"></div>').join('') + '</div>'
+      + '<div style="font-weight:bold;margin:10px 0 4px">写真を かべ紙にする</div>' + (pics.length ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + pics.map(p => '<div data-wallp="' + p.t + '" style="width:44px;height:78px;border-radius:8px;background:#000 url(' + p.img + ') center / cover no-repeat;cursor:pointer;outline:' + (cur === -1 && p.t === w.phone.wallT ? '3px solid #2e7cf6' : 'none') + '"></div>').join('') + '</div>' : '<small>カメラで 写真を撮ると、ここに出る</small>')
+      + opt('vol', 'そうさ音の大きさ', ['消す', '小', 'ふつう', '大'], 2) + opt('bright', '画面の明るさ', ['暗い', '少し暗い', 'ふつう', '明るい'], 2)
+      + '<div style="font-weight:bold;margin:10px 0 4px">スマホ本体の色</div><div style="display:flex;gap:8px;flex-wrap:wrap">' + BODYC.map((c, i) => '<div data-pset="body:' + i + '" title="' + c[0] + '" style="width:30px;height:30px;border-radius:50%;cursor:pointer;background:' + c[1] + ';border:2px solid ' + c[2] + ';outline:' + (PSET('body', 0) === i ? '3px solid #2e7cf6' : 'none') + '"></div>').join('') + '</div>'
+      + opt('t12', '時計の出し方', ['24時間（15:00）', '午前・午後（午後 3:00）'], 0) + opt('icon', 'アイコンの形', ['角が丸い四角', '丸', '四角'], 0)
+      + '<div data-pset="reset:0" style="margin-top:14px;padding:8px;border-radius:10px;cursor:pointer;text-align:center;font-weight:bold;font-size:12px;background:#f4d8d8;color:#a02020">設定を 最初にもどす</div>'
       + '<div class="phRow" style="margin-top:10px"><div class="ic" style="background:#8a8a92">ℹ️</div><div class="tx"><b>このスマホについて</b><br><small>入れたアプリ ' + w.phone.apps.length + 'こ　写真 ' + loadPhotos().length + 'まい</small></div></div>'); }
   function cal(){ const d = new Date(), y = d.getFullYear(), m = d.getMonth(), first = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate(); let h = '';
     for (let i = 0; i < first; i++) h += '<div></div>'; for (let k = 1; k <= n; k++){ const wd = (first + k - 1) % 7; h += '<div style="text-align:center;padding:7px 0;border-radius:50%;' + (k === d.getDate() ? 'background:#e84a4a;color:#fff;font-weight:bold' : wd === 0 ? 'color:#e84a4a' : wd === 6 ? 'color:#2e7cf6' : '') + '">' + k + '</div>'; }
@@ -2323,14 +2333,16 @@ const PHONE = (() => {
     if (a === 'shs') return shSearch(($p('shQ') || {}).value); if (a === 'shc'){ shCat = +b; shQ = ''; shList = SH_ALL; snd(500, .03); return shop(); }
     if (a === 'shop'){ stShop = +b; snd(500, .03); streetApp(); } else if (a === 'ord') stOrder(+b); else if (a === 'tv') tvSet(+b); else if (a === 'dw') dwDo(b); });
   /* ---- クリックの受けつけ */
-  box.addEventListener('click', e => { const t = e.target.closest('[data-bx],[data-vd],[data-bt],[data-tk],[data-open],[data-ins],[data-del],[data-buy],[data-cam],[data-shot],[data-turn],[data-back],[data-ph],[data-phdel],[data-ck],[data-sw],[data-tel],[data-wall],[data-song],[data-say]'); if (!t) return; const d = t.dataset;
+  box.addEventListener('click', e => { const t = e.target.closest('[data-bx],[data-vd],[data-bt],[data-tk],[data-open],[data-ins],[data-del],[data-buy],[data-cam],[data-shot],[data-turn],[data-back],[data-ph],[data-phdel],[data-ck],[data-sw],[data-tel],[data-wall],[data-song],[data-say],[data-pset],[data-wallp]'); if (!t) return; const d = t.dataset;
     if (d.tk){ PHONE._tk(d.tk, t); return; }
     if (d.bt){ btClick(d.bt); return; }
     if (d.vd){ vClick(d.vd); return; }
     if (d.bx){ bxClick(d.bx); return; }
     if (d.open){ snd(500, .03); show(d.open); } else if (d.ins) install(d.ins); else if (d.del) uninstall(d.del); else if (d.buy) buyCat(+d.buy);
     else if (d.cam) cameraView(); else if (d.shot) shot(); else if (d.turn) camYaw += Number(d.turn) * .35; else if (d.back) show(d.back);
-    else if (d.say !== undefined) PHONE._say(d.say); else if (d.tel) PHONE._tel(d.tel); else if (d.wall !== undefined){ const w = ph(); w.phone.wall = +d.wall; W().save(w); snd(600, .03); settings(); } else if (d.song !== undefined) playSong(+d.song);
+    else if (d.say !== undefined) PHONE._say(d.say); else if (d.tel) PHONE._tel(d.tel); else if (d.wall !== undefined){ const w = ph(); w.phone.wall = +d.wall; w.phone.wallT = 0; W().save(w); snd(600, .03); const st = $p('phMain').scrollTop; settings(); $p('phMain').scrollTop = st; }
+    else if (d.pset){ const [k, v] = d.pset.split(':'), w = ph(); if (k === 'reset'){ delete w.phone.set; w.phone.wallT = 0; w.phone.wall = 0; } else { w.phone.set = w.phone.set || {}; w.phone.set[k] = +v; } W().save(w); applySet(); tick(); snd(600, .03); const st = $p('phMain').scrollTop; settings(); $p('phMain').scrollTop = st; }
+    else if (d.wallp){ const w = ph(); w.phone.wallT = +d.wallp; W().save(w); snd(600, .03); const st = $p('phMain').scrollTop; settings(); $p('phMain').scrollTop = st; } else if (d.song !== undefined) playSong(+d.song);
     else if (d.ph) viewPhoto(+d.ph); else if (d.phdel){ const l = loadPhotos(); l.splice(+d.phdel, 1); savePhotos(l); album('写真をけした'); } else if (d.ck) PHONE._ck(d.ck); else if (d.sw) PHONE._sw(d.sw); });
   $p('phHome').onclick = () => { talkMode = 'list'; talkRoom = null; show('home'); };
   box.addEventListener('click', e => { if (e.target === box) close(); });
@@ -2340,7 +2352,7 @@ const PHONE = (() => {
     e.preventDefault(); e.stopImmediatePropagation(); }, true);
   addEventListener('keyup', e => { if (!isOpen || window.__g3dOpen) return; window.__phKeys[e.code] = false; e.stopImmediatePropagation(); }, true);
   const has = () => W() && W().get().items.some(x => x.name === 'スマホ');
-  function open(byKey){ if (!has()) return false; talkMode = 'list'; talkRoom = null; viaKey = !!byKey; isOpen = true; window.__uiOpen = true; box.classList.add('on'); show('home'); hostH.onOpen && hostH.onOpen(viaKey); return true; }
+  function open(byKey){ if (!has()) return false; talkMode = 'list'; talkRoom = null; viaKey = !!byKey; isOpen = true; window.__uiOpen = true; box.classList.add('on'); applySet(); show('home'); hostH.onOpen && hostH.onOpen(viaKey); return true; }
   function close(){ stopLoop(); clearInterval(songT); PHONE._song = null; isOpen = false; box.classList.remove('on'); window.__phKeys = {}; hostH.onClose && hostH.onClose(viaKey); }
   return { say, _send: send, _tk: tk, addContact, open, close, has, isOpen: () => isOpen, init(h){ hostH = h; } };
 })();
