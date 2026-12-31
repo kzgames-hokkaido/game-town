@@ -22,7 +22,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>鉄骨渡り</title>
-<!-- steel_goal_v1 steel_goal_v2 -->
+<!-- steel_goal_v1 steel_goal_v2 steel_shock_v1 steel_shock_v2 steel_vip_v1 -->
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"BIZ UDPGothic","Yu Gothic UI","Hiragino Kaku Gothic ProN","Meiryo",sans-serif;user-select:none}
@@ -172,13 +172,13 @@ const EXTRA_LOOKS = { '金髪の男': { noName: true, label: '佐原',   /* stee
 /* やられる順番 (弟君が決めた) */
 /* at: その人がどこまで進んだら (m) 起きるか。前の出来事から最低 gap 秒はあける */
 const SCRIPT = [
-  { who: ['けんた'], kind: 'slip', at: 40, gap: 0 },        /* 1. 右の1番目 */
-  { who: ['まさと'], kind: 'back', at: 45, gap: 6 },        /* 2. 右の5番目: もどろうとして落ちる */
-  { who: ['ゆうき'], kind: 'shock', at: 60, gap: 6 },       /* 3. あなたの前の人: 鉄骨にさわって感電 */
-  { who: ['いぶき', 'そうた'], kind: 'wind', at: 70, gap: 6 }, /* 4. 右の残り2人: 強風でどちらも */
-  { who: ['かいと'], kind: 'wob', at: 90, gap: 6 },         /* 5. 左の1番目 */
-  { who: ['ひろと'], kind: 'wob', at: 88, gap: 6 },         /* 6. 左の最後 → のこり3人 */
-  { who: ['けい'], kind: 'wob', at: 0, gap: 6, near: true, meet: true },         /* 7. あなたの後ろの人 (あなたのすぐ後ろで) */
+  { who: ['けんた'], kind: 'touch', at: 40, gap: 0 },        /* 1. 右の1番目 */
+  { who: ['まさと'], kind: 'flee', at: 0, gap: 0, wait: 1.2 },        /* 2. 右の5番目: もどろうとして落ちる */
+  { who: ['ゆうき'], kind: 'touch', at: 60, gap: 0, wait: 7 },       /* 3. あなたの前の人: 鉄骨にさわって感電 */
+  { who: ['いぶき', 'そうた'], kind: 'wind', at: 70, gap: 0, wait: 7 }, /* 4. 右の残り2人: 強風でどちらも */
+  { who: ['かいと'], kind: 'rush', at: 0, gap: 0, wait: 3.5 },         /* 5. 左の1番目 */
+  { who: ['ひろと'], kind: 'grab', at: 0, gap: 0, wait: 5 },         /* 6. 左の最後 → のこり3人 */
+  { who: ['けい'], kind: 'wob', at: 0, gap: 0, wait: 7, near: true, meet: true },         /* 7. あなたの後ろの人 (あなたのすぐ後ろで) */
   { who: ['金髪の男'], kind: 'door', at: 0, gap: 0 } ];      /* 8. 走って足場に飛びつき、にせのゴールのガラスを開けて、空気圧でふき飛ばされる */ /* ひろとは男の子 */
 const MEET = LEN - 18;               /* のこり3人が合流する場所 (ゴールの18m手前) */
 const GUST_DUR = 5, GUST_NEED = 7;  // 風: 5秒以内に E を7回
@@ -256,9 +256,9 @@ for (const r of [RA, RB]){ const H = r.top;
 }
 // 鉄骨 (I形の鋼材) 2本
 for (const L of LANES){
-  addBox('steel', L - BEAM_HALF, H - .04, -1.2, L + BEAM_HALF, H + .02, LEN + .15);
-  addBox('steel', L - .03, H - .42, -1.2, L + .03, H - .04, LEN + .15);
-  addBox('steel', L - BEAM_HALF, H - .46, -1.2, L + BEAM_HALF, H - .4, LEN + .15);
+  addBox('steel', L - BEAM_HALF, H - .04, -1.2, L + BEAM_HALF, H + .02, LEN);
+  addBox('steel', L - .03, H - .42, -1.2, L + .03, H - .04, LEN);
+  addBox('steel', L - BEAM_HALF, H - .46, -1.2, L + BEAM_HALF, H - .4, LEN);
   for (let z = 0; z <= LEN; z += 2.5) addBox('rivet', L - BEAM_HALF - .005, H - .03, z - .04, L + BEAM_HALF + .005, H + .025, z + .04);
   surfaces.push({ x0: L - BEAM_HALF, x1: L + BEAM_HALF, z0: 0, z1: LEN, h0: H, h1: H, beam: L });
 }
@@ -345,7 +345,7 @@ const UPG = LANES.map(L => { const s = STAIR_X(L), cx = (s[0] + s[1]) / 2, g = n
     addG('vipGold', new THREE.CylinderGeometry(.012, .012, .5, 6), x, H + FL - .66, LEN + 2.9); const t = new THREE.TorusGeometry(.7, .025, 6, 24); t.rotateX(Math.PI / 2); addG('vipGold', t, x, H + FL - .92, LEN + 2.9);
     for (let k = 0; k < 8; k++) addG('vipLamp', new THREE.SphereGeometry(.05, 8, 6), x + Math.cos(k * .785) * .7, H + FL - .86, LEN + 2.9 + Math.sin(k * .785) * .7); }
   const PAINT_TEX = (() => { const [c, g] = mk(128, 76); const gr = g.createLinearGradient(0, 0, 0, 76); gr.addColorStop(0, '#2a2a5a'); gr.addColorStop(.55, '#d07a3a'); gr.addColorStop(1, '#3a2a20'); g.fillStyle = gr; g.fillRect(0, 0, 128, 76); g.fillStyle = '#ffd890'; g.beginPath(); g.arc(88, 40, 7, 0, 6.3); g.fill(); g.fillStyle = '#1e1a22'; g.beginPath(); g.moveTo(0, 76); g.lineTo(0, 52); g.lineTo(26, 34); g.lineTo(52, 54); g.lineTo(74, 42); g.lineTo(104, 56); g.lineTo(128, 46); g.lineTo(128, 76); g.fill(); return tx(c, false); })();
-  for (const x of [-4.4, 0, 4.4]){ addBox('vipGold', x - .95, H + 1.15, LEN + RD - .07, x + .95, H + 2.35, LEN + RD - .02); const p = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1), new THREE.MeshBasicMaterial({ map: PAINT_TEX })); p.position.set(x, H + 1.75, LEN + RD - .08); p.rotation.y = Math.PI; scene.add(p); }
+  for (const x of [-4.4, 4.4]){ addBox('vipGold', x - .95, H + 1.15, LEN + RD - .07, x + .95, H + 2.35, LEN + RD - .02); const p = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1), new THREE.MeshBasicMaterial({ map: PAINT_TEX })); p.position.set(x, H + 1.75, LEN + RD - .08); p.rotation.y = Math.PI; scene.add(p); }
 }
 const vipL = new THREE.PointLight(0xffd8a0, 0, 18, 1.2); vipL.position.set(0, H + 2.6, LEN + 2.4); scene.add(vipL);   /* ガラスがあいた時だけ つく、部屋の明かり */
 
@@ -750,6 +750,50 @@ function updateVips(dt){
   const pl = player && player.alive && !player.falling;
   for (const U of UPG){ const on = pl && Math.abs(player.pos.x - U.cx) < 1.3 && player.pos.z > LEN - 2.4 && player.pos.y > H + 1.9; U.o += ((on ? 1 : 0) - U.o) * Math.min(1, dt * 5); U.m.position.set(U.dir * U.o * 1.32, 0, Math.min(1, U.o * 4) * .07); }
 }
+/* ===== VIPのモニター (steel_vip_v1 2026-12-31 本人「VIPはプレイヤーたちをモニターでリアルタイムで見てる」) ===== */
+const RT_A = new THREE.WebGLRenderTarget(384, 216), RT_B = new THREE.WebGLRenderTarget(384, 216);
+const monCamA = new THREE.PerspectiveCamera(46, 16 / 9, .2, 700), monCamB = new THREE.PerspectiveCamera(36, 16 / 9, .2, 700), monAim = new THREE.Vector3(0, H + 1, LEN - 12), monTmp = new THREE.Vector3();
+for (const c of [monCamA, monCamB]){ c.layers.enable(1); scene.add(c); }   /* layers 1 = あなたの「うつし用の体」。中継カメラにだけ 見える */
+monCamA.position.set(0, H + 10, LEN - 1.2); monCamA.lookAt(0, H - 2, LEN - 42);   /* カメラ1: ゴールのビルの上から、2本の鉄骨 全体 */
+monCamB.position.set(0, H + 3, LEN - 6);                                             /* カメラ2: 先頭の人 (落ちている人がいれば その人) を 追いかける */
+{ const liveTex = n => { const [c, g] = mk(128, 40); g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, 128, 40); g.fillStyle = '#ff2a2a'; g.beginPath(); g.arc(18, 20, 9, 0, 6.3); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 24px "BIZ UDPGothic","Yu Gothic UI",sans-serif'; g.textBaseline = 'middle'; g.fillText('中継 ' + n, 36, 21); return tx(c, false); };
+  const L1 = liveTex(1), L2 = liveTex(2), fm = std({ color: 0x0c0c10, roughness: .4, metalness: .5 });
+  const addMonitor = (x, y, z, w, ry, rt, lt) => { const h = w * 9 / 16, g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(w + .14, h + .14, .08), fm));
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: rt.texture })); sc.position.z = .045; g.add(sc);
+    const lb = new THREE.Mesh(new THREE.PlaneGeometry(w * .2, w * .2 * 40 / 128), new THREE.MeshBasicMaterial({ map: lt, transparent: true })); lb.position.set(-w / 2 + w * .12, h / 2 - w * .05, .05); g.add(lb); };
+  addMonitor(0, H + 1.75, LEN + .26, 2.7, 0, RT_B, L2); addMonitor(-4.85, H + 1.75, LEN + .26, 3.3, 0, RT_A, L1); addMonitor(4.85, H + 1.75, LEN + .26, 3.3, 0, RT_A, L1);   /* 前のかべ (VIPが 見ている) */
+  addMonitor(0, H + 2.2, LEN + RD - .06, 2.5, Math.PI, RT_B, L2);                                                                                                  /* 後ろのかべ (ガラスが あくと 外からも 見える) */
+}
+let monF = 0, monWas = false;
+function renderMonitors(){
+  const on = state !== 'title' && (DOORS.some(D => D.t >= 0) || camera.position.z > LEN - .3);   /* VIPの部屋が 見える時だけ えがく */
+  if (!on){ monWas = false; return; }
+  let t = null; for (const p of people) if (p.falling && p.pos.y > 2 && (!t || p.fallT < t.fallT)) t = p;
+  const fallCam = !!t; if (!t) for (const p of people) if (p.alive && !p.falling && !p.goal && (!t || p.pos.z > t.pos.z)) t = p;
+  if (t){ const px = t.pos.x, py = t.pos.y, pz = t.pos.z;
+    if (fallCam){ monCamB.position.set(px * .5, H + 1.5, pz - 2.5); monAim.set(px, py + .8, pz); }
+    else { const k = monWas ? .2 : 1; monCamB.position.lerp(monTmp.set(px + (px > 0 ? -1.7 : 1.7), H + 1.75, Math.min(pz + 3.4, LEN - .45)), k); monAim.lerp(monTmp.set(px, py + 1.1, pz), monWas ? .3 : 1); }
+    monCamB.lookAt(monAim); }
+  monF ^= 1;
+  for (const [rt, cam] of monWas ? [monF ? [RT_A, monCamA] : [RT_B, monCamB]] : [[RT_A, monCamA], [RT_B, monCamB]]){ renderer.setRenderTarget(rt); renderer.render(scene, cam); }   /* 1コマに 1台ずつ */
+  renderer.setRenderTarget(null); monWas = true;
+}
+/* あなたの「うつし用の体」: 自分の目 (layers 0) には 見えず、中継カメラ (layers 1) にだけ うつる */
+function makeAvatar(){
+  const m = makePerson(Object.assign({ shirt: 0x3a7bd5, pants: 0x2c3e50, hair: 0x1a1210, skin: 0xf1c7a5, scale: 1.05, look: {} }, window.WALLET && WALLET.skinLook ? WALLET.skinLook() : {}));
+  m.group.traverse(o => o.layers.set(1)); player.av = { m, pos: player.pos, heading: 0, speedNow: 0, phase: 0, lx: player.pos.x, lz: player.pos.z };
+}
+function updateAvatar(dt){
+  const a = player && player.av; if (!a) return;
+  if (ghost){ scene.remove(a.m.group); player.av = null; return; }   /* 幽霊・観戦になったら、本物の体 (player.m) が 出る */
+  a.heading = yaw + Math.PI;
+  if (player.falling){ a.m.group.position.copy(player.pos); a.m.group.rotation.set(-player.fallT * player.spin, a.heading, player.fallDir * player.fallT * 1.5, 'YXZ'); return; }
+  a.speedNow = dt > 0 ? Math.hypot(player.pos.x - a.lx, player.pos.z - a.lz) / dt : 0; a.lx = player.pos.x; a.lz = player.pos.z; animModel(a, dt);
+  a.m.armL.rotation.z = -.16; a.m.armR.rotation.z = .16;
+  const cr = clamp((1.6 - camY) / .6, 0, 1); if (cr > 0) setBend(a, cr * .85);   /* しゃがむと、手が 鉄骨に 近づく */
+  if (player.shockT !== undefined){ a.m.group.position.x += R(-.05, .05); flashBody(a, true); }
+}
 /* 佐原の ジャンプ (本人「最後の所で走ってジャンプする。扉の前に足場があってそこにつかむ」) */
 const JUMP_T = .62, GRAB_T = 1.2, JUMP_Z0 = LEN - 3.6, JUMP_Z1 = LEN - .9;
 function jumpStep(n, dt){
@@ -782,6 +826,7 @@ const blood = [];
 function newGame(){
   for (const n of npcs){ scene.remove(n.m.group); if (n.tag) scene.remove(n.tag); }
   if (player && player.m) scene.remove(player.m.group);
+  if (player && player.av){ scene.remove(player.av.m.group); player.av = null; }   /* steel_vip_v1 */
   for (const b of blood) scene.remove(b); blood.length = 0;
   npcs = []; people = [];
   // じゅんばん (弟君が決めた): 右の鉄骨は NPC だけ、左の鉄骨の3番目があなた
@@ -795,8 +840,8 @@ function newGame(){
     n.pos.set(x, H, z); n.lane = lane; n.slot = slot; n.heading = 0; n.speed = R(.72, .86); n.hesT = 0; n.key = name;
     animModel(n, 0); npcs.push(n); people.push(n);
   }
-  yaw = Math.PI; pitch = -.1; camY = 1.6;
-  elapsed = 0; lastCount = -1; endT = -1; caughtT = 0; deathBy = ''; ghost = false; gust = null; gustNext = COUNTDOWN + R(12, 16); scriptI = 0; scriptT = 0; for (const D of DOORS){ D.t = -1; D.g.rotation.y = 0; } for (const U of UPG){ U.o = 0; U.m.position.set(0, 0, 0); }
+  makeAvatar(); yaw = Math.PI; pitch = -.1; camY = 1.6;
+  elapsed = 0; lastCount = -1; endT = -1; caughtT = 0; deathBy = ''; ghost = false; gust = null; gustNext = COUNTDOWN + R(12, 16); scriptI = 0; scriptT = 0; scriptBusy = []; lastFallT = -99; updateBolts(null, 0); for (const D of DOORS){ D.t = -1; D.g.rotation.y = 0; } for (const U of UPG){ U.o = 0; U.m.position.set(0, 0, 0); }
   $('ghostTint').style.display = 'none'; $('red').style.opacity = 0; $('feed').innerHTML = ''; $('gust').style.display = 'none';
 }
 // 前の人に近づきすぎない (同じ鉄骨の上・列)
@@ -805,6 +850,34 @@ function aheadOf(p){ let best = null; for (const q of people) if (q !== p && q.a
 // ---------- 感電 ----------
 const zap = new THREE.PointLight(0x9fd0ff, 0, 10, 1.5); scene.add(zap);
 function buzz(){ if (!AC) return; const t0 = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t0); g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.35, t0 + .02); g.gain.setValueAtTime(.35, t0 + .7); g.gain.exponentialRampToValueAtTime(.0001, t0 + .85); o.connect(g).connect(master); o.start(t0); o.stop(t0 + .9); noiseHit(.6, .8, 3000); }
+/* ===== 電流の見た目 (steel_shock_v1 2026-12-31 本人「見た目も何とかしといてな」): いなずまの線・光のつぶ・火花・光る鉄骨・体が青白く光る ===== */
+const GLOW_TEX = (() => { const [c, g] = mk(64, 64); const gr = g.createRadialGradient(32, 32, 1, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.3, 'rgba(190,225,255,.7)'); gr.addColorStop(1, 'rgba(120,180,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return tx(c, false); })();
+const BOLT_N = 16, BOLT_SEG = 9, boltPos = new Float32Array(BOLT_N * (BOLT_SEG - 1) * 6), boltGeo = new THREE.BufferGeometry(); boltGeo.setAttribute('position', new THREE.BufferAttribute(boltPos, 3));
+const bolts = new THREE.LineSegments(boltGeo, new THREE.LineBasicMaterial({ color: 0xe8f6ff, fog: false })), boltGlow = new THREE.Points(boltGeo, new THREE.PointsMaterial({ map: GLOW_TEX, color: 0x9fd0ff, size: .2, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+const beamGlow = new THREE.Mesh(new THREE.PlaneGeometry(.5, 10), new THREE.MeshBasicMaterial({ map: (() => { const [c, g] = mk(8, 128); const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(150,210,255,0)'); gr.addColorStop(.5, 'rgba(220,240,255,1)'); gr.addColorStop(1, 'rgba(150,210,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 8, 128); return tx(c, false); })(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); beamGlow.rotation.x = -Math.PI / 2;
+const SPK_N = 80, spk = [], spkPos = new Float32Array(SPK_N * 3).fill(-999), spkGeo = new THREE.BufferGeometry(); spkGeo.setAttribute('position', new THREE.BufferAttribute(spkPos, 3)); for (let i = 0; i < SPK_N; i++) spk.push({ life: 0, vx: 0, vy: 0, vz: 0 });
+const spkPts = new THREE.Points(spkGeo, new THREE.PointsMaterial({ map: GLOW_TEX, color: 0xffe9a0, size: .09, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+for (const o of [bolts, boltGlow, beamGlow, spkPts]){ o.frustumCulled = false; o.visible = false; scene.add(o); } spkPts.visible = true;
+let boltT = 0, boltWho = null;
+function sparkAt(x, y, z, n){ for (let i = 0; i < SPK_N && n > 0; i++) if (spk[i].life <= 0){ const q = spk[i]; q.life = R(.3, .75); q.vx = R(-2.6, 2.6); q.vy = R(.8, 4.6); q.vz = R(-2.6, 2.6); spkPos[i * 3] = x; spkPos[i * 3 + 1] = y; spkPos[i * 3 + 2] = z; n--; } }
+function flashBody(p, on){ if (!p.m) return; for (const m of p.m.mats) if (m.emissive){ if (on){ m.emissive.setHex(0xa8dcff); m.emissiveIntensity = Math.random() < .55 ? R(.4, 1.3) : 0; } else { m.emissive.setHex(0); m.emissiveIntensity = 1; } } }
+function updateBolts(p, dt){   /* p = 今 電流が流れている人 (いなければ null)。dt = 0 で 全部消す */
+  for (let i = 0; i < SPK_N; i++){ const q = spk[i]; if (q.life <= 0) continue; q.life -= dt; q.vy -= 12 * dt; spkPos[i * 3] += q.vx * dt; spkPos[i * 3 + 1] += q.vy * dt; spkPos[i * 3 + 2] += q.vz * dt; if (q.life <= 0) spkPos[i * 3 + 1] = -999; }
+  if (!p && dt === 0){ spkPos.fill(-999); for (const q of spk) q.life = 0; }
+  spkGeo.attributes.position.needsUpdate = true;
+  if (!p){ bolts.visible = boltGlow.visible = beamGlow.visible = false; boltWho = null; return; }
+  const c = p.shockAt || [p.pos.x, H + .03, p.pos.z + (p.isPlayer ? .35 : 0)], b = p.bodyC || [p.pos.x, p.pos.y + .9, p.pos.z];   /* c = さわった所、b = 体のまん中 */
+  if (boltWho !== p){ boltWho = p; boltT = 0; sparkAt(c[0], c[1] + .05, c[2], 34); }
+  boltT -= dt; beamGlow.material.opacity = R(.35, .95); if (boltT > 0) return; boltT = .045;
+  let k = 0; const put = (x, y, z) => { boltPos[k++] = x; boltPos[k++] = y; boltPos[k++] = z; };
+  for (let i = 0; i < BOLT_N; i++){ let ex, ey, ez; const beam = i < 7, amp = beam ? .16 : .14;
+    if (beam){ ex = c[0] + R(-.1, .1); ey = c[1] + R(.02, .1); ez = c[2] + (i % 2 ? 1 : -1) * R(1, 4.6); }   /* 鉄骨の上を はう いなずま */
+    else { ex = b[0] + R(-.35, .35); ey = b[1] + R(-.65, .8); ez = b[2] + R(-.35, .35); }                    /* 体を つつむ いなずま */
+    let px = c[0], py = c[1], pz = c[2];
+    for (let j = 1; j < BOLT_SEG; j++){ const u = j / (BOLT_SEG - 1), e = j === BOLT_SEG - 1 ? 0 : amp, nx = c[0] + (ex - c[0]) * u + R(-e, e), ny = Math.max(beam ? H + .03 : -1e9, c[1] + (ey - c[1]) * u + R(-e, e)), nz = c[2] + (ez - c[2]) * u + R(-e, e); put(px, py, pz); put(nx, ny, nz); px = nx; py = ny; pz = nz; } }
+  boltGeo.attributes.position.needsUpdate = true;
+  bolts.visible = boltGlow.visible = beamGlow.visible = true; beamGlow.position.set(c[0], H + .035, c[2]); sparkAt(c[0] + R(-.1, .1), c[1] + .05, c[2] + R(-.4, .4), 3);
+}
 function shock(p){
   if (p.shockT !== undefined || p.falling || !p.alive || p.goal) return;
   if (p.isPlayer && window.__godMode) return;
@@ -813,9 +886,12 @@ function shock(p){
 function updateShock(dt){
   let any = null;
   for (const p of people) if (p.shockT !== undefined && !p.falling){ p.shockT -= dt; any = p;
-    if (p.m){ p.m.group.position.x += R(-.05, .05); p.m.group.position.y += R(0, .05); p.m.armL.rotation.x = R(-2, 0); p.m.armR.rotation.x = R(-2, 0); }
-    if (p.shockT <= 0) startFall(p, '鉄骨に手をついて感電した', Math.random() < .5 ? -1 : 1); }
+    if (p.m){ p.m.group.position.x += R(-.05, .05); p.m.group.position.y += R(0, .05); if (!p.shockPose){ p.m.armL.rotation.x = R(-2, 0); p.m.armR.rotation.x = R(-2, 0); } flashBody(p, true); }
+    if (p.shockT <= 0){ flashBody(p, false);   /* steel_shock_v1: さわった形のまま 落ちはじめる */
+      if (p.gp){ p.pos.set(p.gp[0], p.gp[1], p.gp[2]); p.rx0 = p.m.group.rotation.x; p.rz0 = p.m.group.rotation.z; }
+      startFall(p, p.shockWhy || '鉄骨に手をついて感電した', p.shockDir || (Math.random() < .5 ? -1 : 1)); } }
   zap.intensity = any ? R(20, 70) : 0; if (any) zap.position.set(any.pos.x, any.pos.y + .4, any.pos.z);
+  updateBolts(any && !any.falling ? any : null, dt);
   $('shock').style.opacity = player && player.shockT !== undefined && !player.falling ? R(.3, .9) : 0;
 }
 function startFall(p, why, dir){
@@ -823,7 +899,7 @@ function startFall(p, why, dir){
   if (p.isPlayer && window.__godMode) return;
   p.falling = true; p.fallWhy = why; p.fallDir = dir || (Math.random() < .5 ? -1 : 1); p.fallT = 0; p.spin = R(2, 4);
   if (p.isPlayer){ deathBy = why; state = 'caught'; caughtT = 0; if (document.pointerLockElement) document.exitPointerLock(); feed('あなたが' + why); $('gust').style.display = 'none'; }
-  else { feed(`${p.name}が${why}`); if (p.tag) p.tag.visible = false; }
+  else { feed(`${p.name}が${why}`); if (p.tag) p.tag.visible = false; lastFallT = elapsed; }
   noiseHit(.5, .5, 1200);
 }
 function updateFall(p, dt){ // 鉄骨から落ちていく
@@ -832,7 +908,10 @@ function updateFall(p, dt){ // 鉄骨から落ちていく
     if (p.pos.y <= 0){ p.alive = false; p.landT = 0; thump(50, p.isPlayer ? .9 : .35, .5); if (settings.gore === 2){ const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ map: BLOOD_TEX, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(p.pos.x, .05, p.pos.z); scene.add(m); blood.push(m); } } }
   else p.landT = (p.landT || 0) + dt;
   if (!p.m) return;
-  if (p.pos.y > .02){ p.m.group.position.set(p.pos.x, p.pos.y, p.pos.z); p.m.group.rotation.set(-p.fallT * p.spin, p.heading, p.fallDir * p.fallT * 1.5, 'YXZ'); }
+  if (!p.isPlayer){ const m = p.m, k = Math.min(1, dt * 7), q = p.fallT * 9, lp = (o, x, z) => { o.rotation.x += (x - o.rotation.x) * k; o.rotation.y -= o.rotation.y * k; o.rotation.z += (z - o.rotation.z) * k; };   /* steel_shock_v2 */
+    if (p.pos.y > .02){ lp(m.armL, -2.5 + Math.sin(q) * .5, -.5); lp(m.armR, -2.5 - Math.sin(q) * .5, .5); lp(m.legL, Math.sin(q) * .45, -.12); lp(m.legR, -Math.sin(q) * .45, .12); }   /* 落ちていく間: 手を上に、足を ばたばた */
+    else { m.armL.rotation.set(.19, 0, -.45); m.armR.rotation.set(.19, 0, .45); m.legL.rotation.set(.067, 0, -.1); m.legR.rotation.set(.067, 0, .1); } }   /* 地面: ふつうの たおれた形 */
+  if (p.pos.y > .02){ p.m.group.position.set(p.pos.x, p.pos.y, p.pos.z); p.m.group.rotation.set(p.rx0 ? p.rx0 + p.fallT * p.spin : -p.fallT * p.spin, p.heading, (p.rz0 || 0) + p.fallDir * p.fallT * 1.5, 'YXZ'); }
   else { p.m.group.position.set(p.pos.x, .14 * p.m.scale, p.pos.z); p.m.group.rotation.set(-Math.PI / 2, p.heading, 0, 'YXZ');
     for (const e of p.m.eyes) e.visible = false; for (const x of p.m.xEyes) x.visible = true;
     if (!settings.gore && !p.isPlayer && p.landT > .3){ /* ghost_body */ const op = 1 - (p.landT - .3) / 1; for (const m of p.m.mats){ m.transparent = true; m.opacity = Math.max(0, op); } if (op <= 0) p.m.group.visible = false; } }
@@ -843,7 +922,7 @@ function reachGoal(p){
   else { feed(`${p.name}がゴールした`); p.goalSpot = { x: R(-8, 8), z: R(LEN + 6, LEN + 13) }; }
 }
 // ---------- やられる順番 (台本) ----------
-let scriptI = 0, scriptT = 0;
+let scriptI = 0, scriptT = 0, scriptBusy = [], lastFallT = -99;   /* steel_shock_v2: scriptBusy = 今 動いている出来事の人、lastFallT = 最後に人が落ちた時こく */
 const npcByKey = k => npcs.find(n => n.key === k);
 function updateScript(dt){
   if (elapsed < COUNTDOWN || scriptI >= SCRIPT.length) return;
@@ -851,6 +930,7 @@ function updateScript(dt){
   const ts = ev.who.map(npcByKey).filter(n => n && n.alive && !n.falling);
   if (!ts.length){ scriptI++; scriptT = 0; return; }
   if (ev.kind === 'door') return; /* 最後の人は、自分でドアまで歩く */
+  if (scriptBusy.some(n => n.alive && !n.falling) || (ev.wait !== undefined && elapsed - lastFallT < ev.wait)) return;   /* steel_shock_v2: 前の人が落ちてから、間をあける */
   if (scriptT < ev.gap || !ts.every(n => onBeam(n) && n.pos.z >= ev.at) || (ev.kind === 'wind' && gust)) return;
   const pa = player.alive && !player.falling && !player.goal;
   if (ev.near && pa && ts.some(n => player.pos.z - n.pos.z > 3)) return; /* あなたのすぐ後ろに来てから */
@@ -859,8 +939,9 @@ function updateScript(dt){
   if (ev.kind === 'wob') for (const n of ts){ n.wobT = 1.4; n.wobWhy = 'バランスをくずして落ちた'; }
   if (ev.kind === 'back') for (const n of ts) n.backT = 2.4;
   if (ev.kind === 'shock') for (const n of ts) shock(n);
-  if (ev.kind === 'wind') startGust(ts);
-  scriptI++; scriptT = 0;
+  if (ev.kind === 'wind'){ startGust(); const o = ts.slice().sort((a, b) => b.pos.z - a.pos.z); o[0].act = { kind: 'stagger', t: 0, mate: o[1] || null }; if (o[1]) o[1].act = { kind: 'hold', t: 0, mate: o[0] }; }   /* steel_shock_v2: 後ろの人が 前の人を支えようとして、いっしょに落ちる */
+  if (ev.kind === 'touch' || ev.kind === 'flee' || ev.kind === 'rush' || ev.kind === 'grab') for (const n of ts) n.act = { kind: ev.kind, t: 0 };   /* steel_shock_v1 */
+  scriptBusy = ts; scriptI++; scriptT = 0;
 }
 // ---------- にせのゴールのドア ----------
 let puffs = [];
@@ -911,10 +992,69 @@ function drawStreaks(dt){
   for (const s of streaks){ s.x += -gust.dir * s.v * dt * -1; sctx.beginPath(); sctx.moveTo(s.x, s.y); sctx.lineTo(s.x - gust.dir * s.l, s.y); sctx.stroke(); }
   streaks = streaks.filter(s => s.x > -W && s.x < W * 2);
 }
+// ---------- 落ちる人の動き (steel_shock_v1) ----------
+/* かがんで 手を鉄骨につく形。u: 0 = 立つ → 1 = 手がつく。足は その場のまま、こしを まげる */
+function setBend(n, u){
+  const m = n.m, sc = m.scale, a = .25 * u, b = 1.9 * u, f = .86 * sc * (Math.sin(a) - Math.sin(b)), up = .86 * sc * (Math.cos(a) - Math.cos(b));
+  m.group.rotation.x = b; m.legL.rotation.x = m.legR.rotation.x = a - b; m.armL.rotation.set(-b, 0, -.1); m.armR.rotation.set(-b, 0, .1);
+  m.group.position.x += Math.sin(n.heading) * f; m.group.position.z += Math.cos(n.heading) * f; m.group.position.y += up;
+}
+function actStep(n, dt){
+  const A = n.act, m = n.m, L = LANES[n.lane]; A.t += dt; const t = A.t; n.speedNow = 0; n.pos.x = L; n.reach = false;
+  const ez = x => x * x * (3 - 2 * x), ph = (a, b) => clamp((t - a) / (b - a), 0, 1);
+  const wob = k => { const w = Math.sin(elapsed * 14); m.armL.rotation.set(w * k, 0, -.16 - 1.14 * k + w * .5 * k); m.armR.rotation.set(-w * k, 0, .16 + 1.14 * k - w * .5 * k); m.group.rotation.z = w * .25 * k; return w; };
+  const zapOn = (dur, why, dir, msg) => { if (A.z) return; A.z = true; n.shockT = dur; n.shockPose = true; n.shockWhy = why; n.shockDir = dir; buzz(); feed(n.name + msg); };
+  if (A.kind === 'touch' || A.kind === 'grab'){   /* touch: ためらう → ゆっくり かがむ → さわる → 電流。grab: ふらつく → 思わず 手をつく → 電流 */
+    const tc = A.kind === 'touch', t0 = tc ? .7 : .9, t1 = tc ? 1.7 : 1.25;
+    n.heading = 0; animModel(n, dt);
+    if (t < t0) wob(tc ? .25 : 1); else { m.armL.rotation.z = -.16; m.armR.rotation.z = .16; }
+    const u = ez(ph(t0, t1)); if (u > 0) setBend(n, u);
+    n.gp = [m.group.position.x, m.group.position.y, m.group.position.z]; n.shockAt = [L, H + .03, n.pos.z + .68 * m.scale * u]; n.bodyC = [L, H + .9 - .2 * u, n.pos.z + .4 * u];
+    if (t >= t1) zapOn(tc ? 1 : .9, tc ? '鉄骨に手をついて感電した' : 'バランスをくずして鉄骨に手をつき、感電した', Math.random() < .5 ? -1 : 1, tc ? 'が、かがんで鉄骨に手をついた' : 'が、バランスをくずして鉄骨に手をついた');
+    return; }
+  if (A.kind === 'flee'){   /* あせる (2秒) → ふり返る → 走ってにげる → 落ちそう → 足をふみはずす → 体が鉄骨に当たる → 電流 */
+    if (!A.d){ A.d = Math.random() < .5 ? -1 : 1; feed(n.name + 'が、前の人が落ちるのを見て、あせりだした'); }
+    const q = t - 2, pq = (a, b) => clamp((q - a) / (b - a), 0, 1);
+    if (q < 0){ const k = ez(ph(0, .4)), w = Math.sin(elapsed * 22); n.heading = Math.sin(t * 5) * .45 * k; animModel(n, dt);   /* ふるえて、きょろきょろする */
+      m.armL.rotation.set(-1.1 * k + w * .08, 0, -.16 - .35 * k); m.armR.rotation.set(-1.1 * k - w * .08, 0, .16 + .35 * k); m.group.position.x += w * .012; return; }
+    n.heading += (Math.PI - n.heading) * Math.min(1, dt * 7);
+    const run = q > .5 && q < 1.6 ? 2.4 : 0; n.pos.z -= run * dt; n.speedNow = run; animModel(n, dt);
+    if (q < 1.6){ m.armL.rotation.z = -.16; m.armR.rotation.z = .16; return; }
+    if (q < 2.5){ wob(pq(1.6, 1.85)); m.group.rotation.z += A.d * pq(1.9, 2.5) * .3; return; }
+    const u = ez(pq(2.5, 2.85)), fx = A.d * Math.cos(n.heading);
+    m.group.rotation.z = A.d * (.3 + (Math.PI / 2 - .3) * u); m.group.position.x = L + fx * .9 * m.scale * u; m.group.position.y = H + .16 * u;
+    m.armL.rotation.set(-2.4 * u, 0, -.3); m.armR.rotation.set(-2.4 * u, 0, .3); m.legL.rotation.x = .25 * u; m.legR.rotation.x = -.2 * u;
+    n.gp = [m.group.position.x, m.group.position.y, m.group.position.z]; n.shockAt = [L, H + .03, n.pos.z]; n.bodyC = [L, H + .3, n.pos.z];
+    if (q >= 2.85){ if (!A.z){ thump(80, .6, .3); noiseHit(.4, .25, 1800); } zapOn(.9, 'にげようとして足をふみはずし、鉄骨に当たって感電した', fx > 0 ? 1 : -1, 'が、足をふみはずして鉄骨に体を打ちつけた'); }
+    return; }
+  if (A.kind === 'stagger' || A.kind === 'hold'){   /* steel_shock_v2: 強い風。前の人 (stagger) が ふらつき、後ろの人 (hold) が 支えようとして、2人いっしょに落ちる (電流なし) */
+    if (!A.d) A.d = gust ? gust.dir : (Math.random() < .5 ? -1 : 1);
+    const dir = A.d, mate = A.mate && A.mate.alive && !A.mate.falling ? A.mate : null; n.heading = 0;
+    if (A.kind === 'stagger'){
+      animModel(n, dt); const k = ph(.6, 1.5), w = wob(.35 + .65 * k); m.group.rotation.z = w * .2 * k + dir * ph(1.2, 3.2) * .4;
+      if ((!mate && t >= 3.4) || t >= 6){ n.act = null; startFall(n, '風にあおられて、バランスをくずして落ちた', dir); }
+      return; }
+    const far = mate ? mate.pos.z - .62 - n.pos.z : 0, go = t > 1 && far > .02 ? Math.min(2, far / dt) : 0;
+    n.pos.z += go * dt; n.speedNow = go; animModel(n, dt);
+    if (mate && t > 1 && far <= .05 && A.h === undefined){ A.h = 0; feed(n.name + 'が、前の人を支えようとした'); }
+    if (A.h === undefined){ if (t < 1) wob(.3); else { m.armL.rotation.z = -.5; m.armR.rotation.z = .5; } }
+    else { A.h += dt; const hk = clamp(A.h / 1, 0, 1); m.armL.rotation.set(-1.4, 0, -.12); m.armR.rotation.set(-1.4, 0, .12); m.group.rotation.z = dir * hk * .4 + Math.sin(elapsed * 14) * .08; }   /* 前の人の せなかを つかむ */
+    if ((A.h !== undefined && A.h >= 1) || t >= 4.6){ n.act = null; if (mate){ mate.act = null; startFall(mate, '風にあおられて、バランスをくずして落ちた', dir); } startFall(n, mate ? '前の人を支えようとして、いっしょに落ちた' : '風にあおられて、バランスをくずして落ちた', dir); }
+    return; }
+  if (A.kind === 'rush'){   /* みんなが落ちるのを見る → あせって 早歩きで進む → バランスをくずす → 落ちる (電流なし) */
+    const look = t < 1.3 ? ez(ph(0, .4)) * (1 - ez(ph(1, 1.3))) : 0; n.heading = (L > 0 ? -1 : 1) * look;
+    const run = t >= 1.3 && t < 2.5 ? 2.6 : 0; n.pos.z += run * dt; n.speedNow = run; animModel(n, dt);
+    if (t < 1.3){ m.armL.rotation.set(-.5 * look, 0, -.16 - .5 * look); m.armR.rotation.set(-.5 * look, 0, .16 + .5 * look); }
+    else if (t < 2.5){ m.armL.rotation.z = -.55; m.armR.rotation.z = .55; if (!A.f){ A.f = true; feed(n.name + 'が、みんなが落ちるのを見て、あせって進みだした'); } }
+    else { const w = wob(1); if (t >= 3.5){ n.act = null; startFall(n, 'あせって早く進もうとして、バランスをくずして落ちた', w > 0 ? 1 : -1); } }
+    return; }
+  n.act = null;
+}
 // ---------- NPC ----------
 function updateNPC(n, dt, tt){
   if (n.falling){ updateFall(n, dt); return; }
   if (n.jumpT !== undefined && n.jumpT < JUMP_T + GRAB_T){ jumpStep(n, dt); return; }   /* steel_goal_v1 */
+  if (n.act){ actStep(n, dt); return; }   /* steel_shock_v1 */
   if (n.shockT !== undefined){ n.speedNow = 0; animModel(n, dt); return; }
   if (n.backT !== undefined){ /* ふり返って、もどろうとする */
     n.backT -= dt; const walk = n.backT < 1.8 ? .6 : 0; n.heading += (Math.PI - n.heading) * Math.min(1, dt * 5); n.pos.z -= walk * dt; n.speedNow = walk; animModel(n, dt);
@@ -988,6 +1128,7 @@ function update(dt){
   else if (lastCount !== 0){ lastCount = 0; beep(990, .15, .3); showMsg('鉄骨渡り、スタート！', 2.5); }
   updateGust(dt);
   updatePlayer(dt);
+  updateAvatar(dt);   /* steel_vip_v1 */
   updateScript(dt);
   for (const n of npcs) updateNPC(n, dt, tt);
   updateDoors(dt);
@@ -1044,7 +1185,7 @@ function endGame(quit = false){
 
 // ---------- 操作 ----------
 function startGame(){ steelRuns++; initAudio(); newGame(); state = 'play'; paused = false; for (const id of ['title', 'result', 'pause']) $(id).classList.remove('on'); $('hud').style.display = 'block'; tryLock(); }
-function toTitle(){ state = 'title'; paused = false; ghost = false; gust = null; $('ghostTint').style.display = 'none'; $('gust').style.display = 'none'; for (const n of npcs) if (n.tag) n.tag.visible = false; for (const id of ['result', 'pause']) $(id).classList.remove('on'); $('hud').style.display = 'none'; $('red').style.opacity = 0; $('title').classList.add('on'); }
+function toTitle(){ updateBolts(null, 0); state = 'title'; paused = false; ghost = false; gust = null; $('ghostTint').style.display = 'none'; $('gust').style.display = 'none'; for (const n of npcs) if (n.tag) n.tag.visible = false; for (const id of ['result', 'pause']) $(id).classList.remove('on'); $('hud').style.display = 'none'; $('red').style.opacity = 0; $('title').classList.add('on'); }
 document.querySelectorAll('[data-gore]').forEach(b => b.onclick = () => { settings.gore = Number(b.dataset.gore); document.querySelectorAll('[data-gore]').forEach(x => x.classList.toggle('sel', x === b)); });
 $('startBtn').onclick = startGame; $('retryBtn').onclick = startGame;
 let lockFailed = false;
@@ -1082,12 +1223,13 @@ function tick(){
   for (let i = 0; i < steps; i++){ if (state === 'play' && !paused) update(dt); else if (state === 'caught') updateCaught(dt); }
   drawStreaks(paused ? 0 : real);
   if (state === 'title'){ titleT += real * .05; camera.position.set(Math.sin(titleT) * 60 + 20, H + 18, -30 + Math.cos(titleT) * 20); camera.lookAt(0, H - 4, LEN / 2); }
+  renderMonitors();   /* steel_vip_v1 */
   renderer.render(scene, camera);
 }
 window.__ready = true;
-window.__game = { get state(){ return state; }, get people(){ return people; }, get npcs(){ return npcs; }, get player(){ return player; }, get elapsed(){ return elapsed; }, get ghost(){ return ghost; }, get gust(){ return gust; }, shock, get scriptI(){ return scriptI; }, SCRIPT, DOORS, VIPS, UPG, H, LEN, endGame, keys, get camera(){ return camera; }, pressE, onBeam,
+window.__game = { get state(){ return state; }, get people(){ return people; }, get npcs(){ return npcs; }, get player(){ return player; }, get elapsed(){ return elapsed; }, get ghost(){ return ghost; }, get gust(){ return gust; }, shock, get scriptI(){ return scriptI; }, SCRIPT, DOORS, VIPS, UPG, H, LEN, openDoor, endGame, keys, get camera(){ return camera; }, pressE, onBeam,
   setView(y, p){ yaw = y; pitch = p; }, set god(v){ window.__godMode = v; },
-  sim(sec, render = true){ const n = Math.round(sec * 30); for (let i = 0; i < n; i++){ if (state === 'play') update(1 / 30); else if (state === 'caught') updateCaught(1 / 30); } if (render) renderer.render(scene, camera); } };
+  sim(sec, render = true){ const n = Math.round(sec * 30); for (let i = 0; i < n; i++){ if (state === 'play') update(1 / 30); else if (state === 'caught') updateCaught(1 / 30); } if (render){ renderMonitors(); renderer.render(scene, camera); } } };
 loop();
 </script>
 <!-- ===== 実績 (全ゲーム共通。ブラウザに保存される) ===== -->
