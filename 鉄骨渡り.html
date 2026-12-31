@@ -22,6 +22,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>鉄骨渡り</title>
+<!-- steel_goal_v1 steel_goal_v2 -->
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"BIZ UDPGothic","Yu Gothic UI","Hiragino Kaku Gothic ProN","Meiryo",sans-serif;user-select:none}
@@ -103,7 +104,7 @@ a.sub{text-align:center;text-decoration:none}
 
 <div class="screen on" id="title"><div class="panel">
   <h1><small>てっこつ わたり</small>鉄骨渡り</h1>
-  <p>ここは地上22階、ホテルの屋上。となりのビルまで、<b>2本の鉄骨</b>がかかっている。長さはおよそ<b>140メートル</b>。はばは<b>足1つ分</b>しかない。</p>
+  <p>ここは<b>地上74メートル</b>、22階建てのホテルの屋上。となりのビルまで、<b>2本の鉄骨</b>がかかっている。長さはおよそ<b>140メートル</b>。はばは<b>足1つ分</b>しかない。</p>
   <ul>
     <li>参加者は<b>10人</b>。1本の鉄骨を<b>5人</b>ずつ、じゅんばんに渡る</li>
     <li>向こうのビルの<b>ゴール</b>にたどり着けばクリア</li>
@@ -160,12 +161,12 @@ const R = (a, b) => a + (b - a) * Math.random();
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const settings = { gore: 1 };
 const COUNTDOWN = 3, PER_BEAM = 5;
-const H = 22 * 3.6;                 // 22階の屋上の高さ
+const H = 74, FL = 3.6;             // steel_goal_v1: 高さは地上74メートル (本人が決めた)。FL = 1階分の高さ
 const LEN = 140, BEAM_HALF = .15;   // 鉄骨: 長さ140m・はば30cm (足1つ分)
 const LANES = [-2.2, 2.2];          // 2本の鉄骨の x
 /* 右の鉄骨 = LANES[0] (スタートで前を向いたとき右に見える)、左の鉄骨 = LANES[1] */
 const ORDER = [['けんた', '金髪の男', 'いぶき', 'そうた', 'まさと'], ['かいと', 'ゆうき', 'あなた', 'けい', 'ひろと']];
-const EXTRA_LOOKS = { '金髪の男': { noName: true, label: '金髪の男', shirt: 0x2e8b3a, pants: 0x2c3e50, hairColor: 0xe8c860 }, 'ひろと': { hair: 'short', shirt: 0x3a6ab0, pants: 0x2c3e50, hairColor: 0x1a1210 },
+const EXTRA_LOOKS = { '金髪の男': { noName: true, label: '佐原',   /* steel_goal_v1: 本人「金髪の人の名前は佐原で」。この人だけ 名前を出す */ shirt: 0x2e8b3a, pants: 0x2c3e50, hairColor: 0xe8c860 }, 'ひろと': { hair: 'short', shirt: 0x3a6ab0, pants: 0x2c3e50, hairColor: 0x1a1210 },
   'いぶき': { hair: 'spiky', shirt: 0x5b7c99, pants: 0x2c3e50, hairColor: 0x1a1210 }, 'まさと': { hair: 'buzz', shirt: 0xe67e22, pants: 0x34495e, hairColor: 0x111111 },
   'ゆうき': { hair: 'short', shirt: 0xc62828, pants: 0x263238, hairColor: 0x2a1a10 }, 'けい': { hair: 'short', glasses: true, shirt: 0x3f51b5, pants: 0x37474f, hairColor: 0x1a1210 } }; /* 全員男の子 */
 /* やられる順番 (弟君が決めた) */
@@ -178,7 +179,7 @@ const SCRIPT = [
   { who: ['かいと'], kind: 'wob', at: 90, gap: 6 },         /* 5. 左の1番目 */
   { who: ['ひろと'], kind: 'wob', at: 88, gap: 6 },         /* 6. 左の最後 → のこり3人 */
   { who: ['けい'], kind: 'wob', at: 0, gap: 6, near: true, meet: true },         /* 7. あなたの後ろの人 (あなたのすぐ後ろで) */
-  { who: ['金髪の男'], kind: 'door', at: 0, gap: 0 } ];      /* 8. にせのゴールのドアを開けて、空気圧でふき飛ばされる */ /* ひろとは男の子 */
+  { who: ['金髪の男'], kind: 'door', at: 0, gap: 0 } ];      /* 8. 走って足場に飛びつき、にせのゴールのガラスを開けて、空気圧でふき飛ばされる */ /* ひろとは男の子 */
 const MEET = LEN - 18;               /* のこり3人が合流する場所 (ゴールの18m手前) */
 const GUST_DUR = 5, GUST_NEED = 7;  // 風: 5秒以内に E を7回
 let player = null;
@@ -226,18 +227,19 @@ for (const z of [-6, LEN * .25, LEN * .5, LEN * .75, LEN - 3]){ const l = new TH
 // ===================== 屋上・鉄骨・街 =====================
 const walls = [], surfaces = [{ x0: -900, x1: 900, z0: -900, z1: 900, h0: 0, h1: 0 }];
 const geos = {};
-function worldUV(g, su = 6, sv = 3.6){ const p = g.attributes.position, nm = g.attributes.normal, uv = g.attributes.uv;
+function worldUV(g, su = 6, sv = 3.6, oy = 0, ox = 0){ const p = g.attributes.position, nm = g.attributes.normal, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++){ const nx = Math.abs(nm.getX(i)), nz = Math.abs(nm.getZ(i)), x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    if (nx > .5) uv.setXY(i, z / su, y / sv); else if (nz > .5) uv.setXY(i, x / su, y / sv); else uv.setXY(i, x / su, z / su); }
+    if (nx > .5) uv.setXY(i, z / su, (y - oy) / sv); else if (nz > .5) uv.setXY(i, (x - ox) / su, (y - oy) / sv); else uv.setXY(i, x / su, z / su); }
   return g; }
-const addBox = (key, x0, y0, z0, x1, y1, z1, uvw) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); if (uvw) worldUV(g); (geos[key] ??= []).push(g); };
+const WIN_X = -.725;   /* steel_goal_v2: 窓のもようを 横にずらす (階段の先 x = ±1.7 が 窓のまん中あたりに なる) */
+const addBox = (key, x0, y0, z0, x1, y1, z1, uvw) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); if (uvw) worldUV(g, 6, 3.6, H % 3.6, WIN_X); (geos[key] ??= []).push(g); };
 const wall = (key, x0, y0, z0, x1, y1, z1) => { walls.push({ x0, x1, z0, z1, y0, y1 }); if (key) addBox(key, x0, y0, z0, x1, y1, z1); };
 // 2つのビル (スタートのホテル: z < 0、ゴールのビル: z > LEN)
-const GOAL_UP = 8;                 /* 本当のゴール: ゴールのビルの屋上は鉄骨より 8m 高い */
+const GOAL_UP = FL, RD = 6, RX = 7;   /* steel_goal_v1: 本当のゴールは 屋上ではなく 1つ上の階。RD・RX = VIPの部屋の おく行き・横はばの半分 */
 const STAIR_X = L => L < 0 ? [L + BEAM_HALF, L + BEAM_HALF + .7] : [L - BEAM_HALF - .7, L - BEAM_HALF]; /* ガラスの階段は鉄骨の内がわ */
-const RA = { x0: -12, x1: 12, z0: -18, z1: 0, top: H, gaps: LANES.map(L => [L - .6, L + .6]) }, RB = { x0: -12, x1: 12, z0: LEN, z1: LEN + 16, top: H + GOAL_UP, gaps: LANES.map(L => { const s = STAIR_X(L); return [s[0] - .05, s[1] + .05]; }).sort((a, b) => a[0] - b[0]) };
+const RA = { x0: -12, x1: 12, z0: -18, z1: 0, top: H, gaps: LANES.map(L => [L - .6, L + .6]) }, RB = { x0: -12, x1: 12, z0: LEN, z1: LEN + 16, top: H + FL * 3, gaps: [] };
 for (const r of [RA, RB]){ const H = r.top;
-  addBox('facade', r.x0, 0, r.z0, r.x1, H, r.z1, true);
+  if (r === RA) addBox('facade', r.x0, 0, r.z0, r.x1, H, r.z1, true);   /* ゴールのビルは 部屋のあなを あけるので 下で作る */
   surfaces.push({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1, h0: H, h1: H });
   addBox('roof', r.x0, H - .02, r.z0, r.x1, H + .03, r.z1);
   // 屋上のふち (手すりのかべ)。鉄骨の入口だけあける
@@ -254,29 +256,98 @@ for (const r of [RA, RB]){ const H = r.top;
 }
 // 鉄骨 (I形の鋼材) 2本
 for (const L of LANES){
-  addBox('steel', L - BEAM_HALF, H - .04, -1.2, L + BEAM_HALF, H + .02, LEN + 1.2);
-  addBox('steel', L - .03, H - .42, -1.2, L + .03, H - .04, LEN + 1.2);
-  addBox('steel', L - BEAM_HALF, H - .46, -1.2, L + BEAM_HALF, H - .4, LEN + 1.2);
+  addBox('steel', L - BEAM_HALF, H - .04, -1.2, L + BEAM_HALF, H + .02, LEN + .15);
+  addBox('steel', L - .03, H - .42, -1.2, L + .03, H - .04, LEN + .15);
+  addBox('steel', L - BEAM_HALF, H - .46, -1.2, L + BEAM_HALF, H - .4, LEN + .15);
   for (let z = 0; z <= LEN; z += 2.5) addBox('rivet', L - BEAM_HALF - .005, H - .03, z - .04, L + BEAM_HALF + .005, H + .025, z + .04);
   surfaces.push({ x0: L - BEAM_HALF, x1: L + BEAM_HALF, z0: 0, z1: LEN, h0: H, h1: H, beam: L });
 }
-// ゴールのビルのかべ (鉄骨の先はかべとドア)。ガラスの階段のところは、ドアより上をあけておく
-{ let x = RB.x0; const sx = LANES.map(STAIR_X).sort((a, b) => a[0] - b[0]);
-  for (const [a, b] of sx){ wall(null, x, 0, LEN - .02, a, H + GOAL_UP, LEN + .2); wall(null, a, 0, LEN - .02, b, H + 2.6, LEN + .2); x = b; }
-  wall(null, x, 0, LEN - .02, RB.x1, H + GOAL_UP, LEN + .2); }
+// ===== ゴールのビル (steel_goal_v1 2026-12-31。本人「扉じゃなくてガラスで中にVIPがいて外からは見えない。開けた時だけ見れる」「ガラスの階段も屋上じゃなくて1つ上の階」「扉の前に足場」) =====
+const GLASS_X = LANES.map(L => [L - .6, L + .6]).sort((a, b) => a[0] - b[0]);                                              /* にせのゴールのガラス (VIPの階) */
+const UP_X = LANES.map(L => { const s = STAIR_X(L); return [s[0] - .3, s[1] + .3]; }).sort((a, b) => a[0] - b[0]);       /* 本当のゴールの入口 (1つ上の階) */
+const addG = (key, g, x, y, z) => { g.translate(x, y, z); (geos[key] ??= []).push(g); };
+{ const z0 = LEN, zr = LEN + RD, T = RB.top, F2 = H + FL * 2;
+  addBox('facade', RB.x0, 0, zr, RB.x1, T, RB.z1, true);                                  /* おく */
+  addBox('facade', RB.x0, 0, z0, RB.x1, H, zr, true);                                     /* VIPの階より下 */
+  addBox('facade', RB.x0, F2, z0, RB.x1, T, zr, true);                                    /* ゴールの階より上 */
+  addBox('facade', RB.x0, H, z0, -RX, F2, zr, true); addBox('facade', RX, H, z0, RB.x1, F2, zr, true);   /* 部屋の横 */
+  addBox('facade', -RX, H + FL - .4, z0 + .2, RX, H + FL, zr, true);                      /* VIPの部屋の天井 = ゴールの階のゆか */
+  const front = (y, ops, oh) => { let x = -RX; for (const [a, b] of ops){ addBox('facade', x, y, z0, a, y + FL, z0 + .2, true); addBox('facade', a, y + oh, z0, b, y + FL, z0 + .2, true); x = b; } addBox('facade', x, y, z0, RX, y + FL, z0 + .2, true); };
+  front(H, GLASS_X, 2.3); front(H + FL, UP_X, 2.4);
+  /* 当たり判定: かべ全体。1つ上の階の入口だけ あいている。VIPの部屋には 入れない */
+  let x = RB.x0;
+  for (const [a, b] of UP_X){ wall(null, x, 0, LEN - .02, a, T, LEN + .2); wall(null, a, 0, LEN - .02, b, H + GOAL_UP, LEN + .2); wall(null, a, H + GOAL_UP + 2.4, LEN - .02, b, T, LEN + .2); x = b; }
+  wall(null, x, 0, LEN - .02, RB.x1, T, LEN + .2);
+  surfaces.push({ x0: -RX, x1: RX, z0: LEN - .02, z1: zr, h0: H + GOAL_UP, h1: H + GOAL_UP });
+}
 const signTex = (txt, bg) => { const [c, g] = mk(256, 96); g.fillStyle = bg; g.fillRect(0, 0, 256, 96); g.fillStyle = '#fff'; g.font = 'bold 64px "BIZ UDPGothic","Yu Gothic UI",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 128, 52); return tx(c, false); };
-// にせのゴール: 鉄骨の先のドア
+/* 外からは 中が見えない ガラス (夜の街が うつっている) */
+const MIRROR_TEX = (() => { const [c, g] = mk(128, 256); const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#0c1428'); gr.addColorStop(.6, '#1c2a4a'); gr.addColorStop(1, '#0a0f1c'); g.fillStyle = gr; g.fillRect(0, 0, 128, 256);
+  for (let i = 0; i < 30; i++){ g.fillStyle = `rgba(255,${200 + (i * 37) % 50},${120 + (i * 53) % 100},${.16 + (i % 5) * .07})`; g.beginPath(); g.arc((i * 47) % 128, 120 + (i * 29) % 130, 1.4 + (i % 3), 0, 6.3); g.fill(); }
+  g.fillStyle = 'rgba(200,220,255,.11)'; g.beginPath(); g.moveTo(10, 256); g.lineTo(70, 0); g.lineTo(96, 0); g.lineTo(36, 256); g.fill(); g.beginPath(); g.moveTo(60, 256); g.lineTo(112, 0); g.lineTo(120, 0); g.lineTo(68, 256); g.fill();
+  return tx(c, false); })();
+const mirrorMat = () => std({ map: MIRROR_TEX, emissive: 0xffffff, emissiveMap: MIRROR_TEX, emissiveIntensity: .45, metalness: .3, roughness: .12 });
+const frameMat = std({ color: 0x2a2c32, metalness: .8, roughness: .35 }), barMat = std({ color: 0xc8ccd2, metalness: .6, roughness: .3 });
+const GRATE_TEX = (() => { const [c, g] = mk(64, 64); g.fillStyle = '#4a4e56'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#a4a8b0'; g.lineWidth = 5; g.strokeRect(0, 0, 64, 64); g.fillStyle = '#2a2c32'; g.fillRect(14, 14, 36, 36); const t = tx(c); t.repeat.set(9, 6); return t; })();
+// にせのゴール: 鉄骨の先の ガラス戸
 const DOORS = LANES.map(L => {
-  const g = new THREE.Group(); g.position.set(L - .55, H, LEN - .08); scene.add(g);
-  const m = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.3, .08), std({ color: 0xd8d4c8, metalness: .3, roughness: .5 })); m.position.set(.55, 1.15, 0); g.add(m);
-  const k = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6), std({ color: 0xc8a050, metalness: .8 })); k.position.set(.95, 1.05, -.06); g.add(k);
+  const g = new THREE.Group(); g.position.set(L - .6, H, LEN - .03); scene.add(g);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.3, .05), mirrorMat()); m.position.set(.6, 1.15, 0); g.add(m);
+  for (const [x, y, w, h] of [[.6, 2.27, 1.2, .06], [.6, .03, 1.2, .06], [.03, 1.15, .06, 2.3], [1.17, 1.15, .06, 2.3]]){ const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, .07), frameMat); f.position.set(x, y, 0); g.add(f); }
+  const k = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .5, 8), barMat); k.position.set(1.03, 1.1, -.09); g.add(k);
+  for (const y of [.9, 1.3]){ const j = new THREE.Mesh(new THREE.BoxGeometry(.03, .03, .08), barMat); j.position.set(1.03, y, -.05); g.add(j); }
   const s = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .52), new THREE.MeshBasicMaterial({ map: signTex('ゴール', '#c0392b') })); s.position.set(L, H + 2.75, LEN - .09); s.rotation.y = Math.PI; scene.add(s);
   return { L, g, t: -1 };
 });
-// 本当のゴール: ほとんど見えないガラスの階段 (鉄骨の内がわ) をのぼった、ビルの屋上
+// ガラスの前の 足場 (両方の鉄骨の先にある)。金あみの台・ななめの ささえ・つかまる棒
+for (const L of LANES){
+  surfaces.push({ x0: L - .9, x1: L + .9, z0: LEN - 1.3, z1: LEN, h0: H, h1: H, pad: true });
+  addBox('grate', L - .9, H - .05, LEN - 1.3, L + .9, H + .03, LEN);
+  addBox('hazard', L - .9, H - .05, LEN - 1.36, L + .9, H + .034, LEN - 1.3);
+  for (const sd of [-1, 1]){ const x = L + sd * .86;
+    addBox('frame', x - .04, H - .2, LEN - 1.3, x + .04, H - .05, LEN);
+    const br = new THREE.BoxGeometry(.06, .06, 1.7); br.rotateX(.76); addG('frame', br, x, H - .76, LEN - .64);
+    const bx = L + sd * .78; addG('bar', new THREE.CylinderGeometry(.022, .022, 1.1, 8), bx, H + 1.25, LEN - .1);
+    for (const y of [.8, 1.7]) addBox('bar', bx - .02, H + y - .02, LEN - .1, bx + .02, H + y + .02, LEN); }
+}
+// 本当のゴール: ほとんど見えないガラスの階段 (鉄骨の内がわ) をのぼった、1つ上の階
+const NST = Math.round(GOAL_UP / .4), SZ = LEN - NST * .4;
 for (const L of LANES){ const [a, b] = STAIR_X(L);
-  surfaces.push({ x0: a, x1: b, z0: LEN - 14, z1: LEN - 8, h0: H + .05, h1: H + .05, stair: true }); addBox('glass', a, H - .01, LEN - 14, b, H + .05, LEN - 8); /* 階段の手前の、ガラスの足場 (6m) */
-  for (let i = 0; i < 20; i++){ const z0 = LEN - 8 + i * .4, h = H + .4 * (i + 1); surfaces.push({ x0: a, x1: b, z0, z1: z0 + .4, h0: h, h1: h, stair: true }); addBox('glass', a, h - .06, z0, b, h, z0 + .4); } }
+  surfaces.push({ x0: a, x1: b, z0: SZ - 6, z1: SZ, h0: H + .05, h1: H + .05, stair: true }); addBox('glass', a, H - .01, SZ - 6, b, H + .05, SZ); /* 階段の手前の、ガラスの足場 (6m) */
+  for (let i = 0; i < NST; i++){ const z0 = SZ + i * .4, h = H + .4 * (i + 1); surfaces.push({ x0: a, x1: b, z0, z1: z0 + .4, h0: h, h1: h, stair: true }); addBox('glass', a, h - .06, z0, b, h, z0 + .4); } }
+/* 1つ上の階の入口。階段をのぼって来た人が 近づくと 少し引っこんでから 横にすべって あく */
+/* steel_goal_v2: 本人「本当のゴールは普通の窓にしといて」→ 板は ビルのかべと 同じもよう (ふつうの窓)。材料は 下で mats.facade に かえる */
+const UPG = LANES.map(L => { const s = STAIR_X(L), cx = (s[0] + s[1]) / 2, g = new THREE.BoxGeometry(1.3, 2.4, .05); g.translate(cx, H + GOAL_UP + 1.2, LEN + .025); worldUV(g, 6, 3.6, H % 3.6, WIN_X); const m = new THREE.Mesh(g, frameMat); scene.add(m); return { L, m, cx, dir: L < 0 ? 1 : -1, o: 0 }; });
+// 部屋の中 (うら返しの箱)
+{ const bs = p => new THREE.MeshStandardMaterial(Object.assign({ side: THREE.BackSide, roughness: .9 }, p));
+  const inRoom = (x0, y0, z0, x1, y1, z1, wm, fm, cm) => { const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), [wm, wm, cm, fm, wm, wm]); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); scene.add(m); };
+  const vipTex = (() => { const [c, g] = mk(128, 128); g.fillStyle = '#3a2416'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 4; i++){ g.fillStyle = i % 2 ? '#48301e' : '#34200f'; g.fillRect(i * 32 + 3, 34, 26, 84); } g.fillStyle = '#5a1420'; g.fillRect(0, 0, 128, 24); g.fillStyle = '#c09a40'; g.fillRect(0, 24, 128, 3); g.fillRect(0, 122, 128, 6); const t = tx(c); t.repeat.set(7, 1); return t; })();
+  const carpetTex = (() => { const [c, g] = mk(64, 64); g.fillStyle = '#6a1018'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#8a2c22'; g.lineWidth = 2; g.strokeRect(6, 6, 52, 52); g.fillStyle = '#c09a40'; g.beginPath(); g.arc(32, 32, 4, 0, 6.3); g.fill(); const t = tx(c); t.repeat.set(10, 4); return t; })();
+  const carpet = () => bs({ map: carpetTex, emissive: 0xffffff, emissiveMap: carpetTex, emissiveIntensity: .25 });
+  /* VIPの部屋 */
+  inRoom(-RX + .01, H + .01, LEN + .21, RX - .01, H + FL - .41, LEN + RD - .01, bs({ map: vipTex, emissive: 0xffffff, emissiveMap: vipTex, emissiveIntensity: .3 }), carpet(), bs({ color: 0x2a1c14 }));
+  /* ゴールの部屋 (1つ上の階) */
+  inRoom(-RX + .01, H + FL + .01, LEN + .21, RX - .01, H + FL * 2 - .01, LEN + RD - .01, bs({ color: 0xe8dcc0, emissive: 0xe8dcc0, emissiveIntensity: .35 }), carpet(), bs({ color: 0xf4f0e0, emissive: 0xf4f0e0, emissiveIntensity: .5 }));
+  { const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.27), new THREE.MeshBasicMaterial({ map: signTex('ゴール', '#1e8a3a') })); sg.position.set(0, H + FL + 2.2, LEN + RD - .05); sg.rotation.y = Math.PI; scene.add(sg); }
+  /* VIPの部屋の家具: 白い布の長いテーブル・いす・皿・ワイングラス・びん・金のしょく台・シャンデリア・絵 */
+  const zt0 = LEN + 2.2, zt1 = LEN + 3.1, zc = LEN + 3.6;
+  addBox('vipCloth', -5.7, H + .01, zt0, 5.7, H + .76, zt1); addBox('vipVelvet', -5.7, H + .76, zt0 + .3, 5.7, H + .765, zt1 - .3);
+  for (let i = 0; i < 9; i++){ const x = -4.8 + i * 1.2;
+    addBox('vipDark', x - .28, H + .01, zc - .2, x + .28, H + .4, zc + .3); addBox('vipVelvet', x - .3, H + .4, zc - .25, x + .3, H + .5, zc + .3); addBox('vipVelvet', x - .32, H + .5, zc + .24, x + .32, H + 1.45, zc + .34); addBox('vipGold', x - .34, H + 1.45, zc + .22, x + .34, H + 1.5, zc + .36);
+    addG('vipCloth', new THREE.CylinderGeometry(.12, .1, .012, 16), x - .12, H + .772, LEN + 2.8);
+    addG('vipGlassw', new THREE.CylinderGeometry(.042, .016, .09, 12), x + .2, H + .9, LEN + 2.72); addG('vipGlassw', new THREE.CylinderGeometry(.006, .006, .09, 6), x + .2, H + .81, LEN + 2.72); addG('vipGlassw', new THREE.CylinderGeometry(.035, .035, .008, 12), x + .2, H + .769, LEN + 2.72);
+    addG('vipRed', new THREE.CylinderGeometry(.034, .02, .045, 12), x + .2, H + .885, LEN + 2.72);
+    if (i % 3 === 1){ addG('vipWine', new THREE.CylinderGeometry(.04, .04, .22, 12), x + .55, H + .875, LEN + 2.6); addG('vipWine', new THREE.CylinderGeometry(.014, .03, .1, 10), x + .55, H + 1.035, LEN + 2.6); } }
+  for (const x of [-3.6, 0, 3.6]){
+    addG('vipGold', new THREE.CylinderGeometry(.07, .09, .02, 12), x, H + .775, LEN + 2.45); addG('vipGold', new THREE.CylinderGeometry(.012, .012, .3, 8), x, H + .93, LEN + 2.45); addBox('vipGold', x - .15, H + 1.06, LEN + 2.44, x + .15, H + 1.08, LEN + 2.46);
+    for (const d of [-.14, 0, .14]){ addG('vipCloth', new THREE.CylinderGeometry(.01, .01, .1, 6), x + d, H + 1.13, LEN + 2.45); addG('vipLamp', new THREE.ConeGeometry(.014, .045, 6), x + d, H + 1.2, LEN + 2.45); } }
+  for (const x of [-3.4, 3.4]){
+    addG('vipGold', new THREE.CylinderGeometry(.012, .012, .5, 6), x, H + FL - .66, LEN + 2.9); const t = new THREE.TorusGeometry(.7, .025, 6, 24); t.rotateX(Math.PI / 2); addG('vipGold', t, x, H + FL - .92, LEN + 2.9);
+    for (let k = 0; k < 8; k++) addG('vipLamp', new THREE.SphereGeometry(.05, 8, 6), x + Math.cos(k * .785) * .7, H + FL - .86, LEN + 2.9 + Math.sin(k * .785) * .7); }
+  const PAINT_TEX = (() => { const [c, g] = mk(128, 76); const gr = g.createLinearGradient(0, 0, 0, 76); gr.addColorStop(0, '#2a2a5a'); gr.addColorStop(.55, '#d07a3a'); gr.addColorStop(1, '#3a2a20'); g.fillStyle = gr; g.fillRect(0, 0, 128, 76); g.fillStyle = '#ffd890'; g.beginPath(); g.arc(88, 40, 7, 0, 6.3); g.fill(); g.fillStyle = '#1e1a22'; g.beginPath(); g.moveTo(0, 76); g.lineTo(0, 52); g.lineTo(26, 34); g.lineTo(52, 54); g.lineTo(74, 42); g.lineTo(104, 56); g.lineTo(128, 46); g.lineTo(128, 76); g.fill(); return tx(c, false); })();
+  for (const x of [-4.4, 0, 4.4]){ addBox('vipGold', x - .95, H + 1.15, LEN + RD - .07, x + .95, H + 2.35, LEN + RD - .02); const p = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1), new THREE.MeshBasicMaterial({ map: PAINT_TEX })); p.position.set(x, H + 1.75, LEN + RD - .08); p.rotation.y = Math.PI; scene.add(p); }
+}
+const vipL = new THREE.PointLight(0xffd8a0, 0, 18, 1.2); vipL.position.set(0, H + 2.6, LEN + 2.4); scene.add(vipL);   /* ガラスがあいた時だけ つく、部屋の明かり */
 
 // 街 (はるか下)
 const city = [];
@@ -287,8 +358,11 @@ for (let i = 0; i < 12; i++){ const x = (i % 2 ? 1 : -1) * R(30, 60), z = R(-80,
     for (let k = 0; k < 4; k++){ const x = 12 + k * 62; g.fillStyle = k % 3 === 1 ? '#f4d890' : k === 3 ? '#e8c070' : '#1a2234'; g.fillRect(x, 30, 46, 70); }
     const t = tx(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
   const mats = { facade: std({ map: winT, roughness: .8, emissive: 0xffffff, emissiveMap: winT, emissiveIntensity: .35 }), roof: std({ color: 0x6a6c72, roughness: 1 }), roofDark: std({ color: 0x4a4c54, roughness: .9 }),
-    parapet: std({ color: 0x9a9890, roughness: .9 }), steel: std({ color: 0xb04a2a, metalness: .6, roughness: .5 }), rivet: std({ color: 0x5a2a1a, metalness: .6 }), glass: new THREE.MeshStandardMaterial({ color: 0xd8f0ff, transparent: true, opacity: .07, roughness: .05, metalness: .2, depthWrite: false }), goalLine: new THREE.MeshBasicMaterial({ color: 0xffffff }) };
+    parapet: std({ color: 0x9a9890, roughness: .9 }), steel: std({ color: 0xb04a2a, metalness: .6, roughness: .5 }), rivet: std({ color: 0x5a2a1a, metalness: .6 }), glass: new THREE.MeshStandardMaterial({ color: 0xd8f0ff, transparent: true, opacity: .07, roughness: .05, metalness: .2, depthWrite: false }), goalLine: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    /* steel_goal_v1 */ grate: std({ map: GRATE_TEX, metalness: .6, roughness: .5 }), hazard: std({ color: 0xe8c020, roughness: .6 }), frame: frameMat, bar: barMat, vipCloth: std({ color: 0xf4f0e8, roughness: .8 }), vipVelvet: std({ color: 0x6a1420, roughness: .9 }), vipGold: std({ color: 0xd0a040, metalness: .4, roughness: .35, emissive: 0x3a2a08 }), vipDark: std({ color: 0x1e1612, roughness: .7 }),
+    vipGlassw: new THREE.MeshStandardMaterial({ color: 0xe8f4ff, transparent: true, opacity: .35, roughness: .05 }), vipRed: std({ color: 0x7a0c1c, roughness: .3 }), vipWine: std({ color: 0x14301c, roughness: .25, metalness: .2 }), vipLamp: new THREE.MeshBasicMaterial({ color: 0xffe6a8 }) };
   for (const k in geos) scene.add(new THREE.Mesh(mergeGeometries(geos[k]), mats[k]));
+  for (const U of UPG) U.m.material = mats.facade;   /* steel_goal_v2 */
   scene.add(new THREE.Mesh(mergeGeometries(city), std({ map: winT, roughness: .9, emissive: 0xffffff, emissiveMap: winT, emissiveIntensity: .3 })));
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), std({ color: 0x1e2028, roughness: 1 })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
   // ビルのあいだの道路 (車のライト)
@@ -660,6 +734,35 @@ const LOOKS = {
 };
 const HAIRS = [0x1a1210,0x2a1a10,0x3b2a1a,0x0f0f0f,0x5a3a20];
 
+// ----- VIP (steel_goal_v1): ガラスの向こうの部屋で 見ている人たち。名前なし。ガラスがあいた時だけ 外から見える -----
+const VIPS = [];
+{ const JK = [0x15151c, 0x1c2238, 0x3a1420, 0x2a2a30, 0x33281c], HC = [0xb8b8b8, 0xe6e6e6, 0x2a2420, 0x8a8a8a, 0x1a1210], HS = ['slick', 'short', 'buzz'], TIE = [0xb03030, 0x2a4a9a, 0xc8a030, 0x6a2a8a];
+  for (let i = 0; i < 9; i++){ const sc = 1 + (i * 7 % 5) / 100, m = makePerson({ shirt: JK[i % 5], pants: JK[(i + 2) % 5], hair: HC[i % 5], skin: [0xf1c7a5, 0xe8b894, 0xd9a47f][i % 3], scale: sc, look: { hair: HS[i % 3], blazer: true, tieColor: TIE[i % 4], glasses: i % 4 === 1 } });
+    m.group.position.set(-4.8 + i * 1.2, H + .5 - .86 * sc, LEN + 3.6); m.group.rotation.set(0, Math.PI, 0, 'YXZ'); m.legL.rotation.x = m.legR.rotation.x = -1.5; m.armL.rotation.set(-1, 0, .12); m.armR.rotation.set(-1, 0, -.12); VIPS.push({ m, i, seat: true, c: 0 }); }
+  for (const sd of [-1, 1]){ const m = makePerson({ shirt: 0x101014, pants: 0x101014, hair: 0x111111, skin: 0xe8b894, scale: 1.08, look: { hair: 'buzz', blazer: true, tieColor: 0x101014, glasses: true } }); m.group.position.set(sd * 6.3, H + .01, LEN + 1.3); m.group.rotation.set(0, Math.PI + sd * .5, 0, 'YXZ'); VIPS.push({ m, i: 9, seat: false, c: 0 }); }
+}
+function updateVips(dt){
+  const openD = DOORS.some(D => D.t >= 0 && D.t < 4.6);
+  vipL.intensity += ((openD ? 60 : 0) - vipL.intensity) * Math.min(1, dt * 8);
+  for (const v of VIPS){ if (!v.seat) continue; v.c += ((openD ? 1 : 0) - v.c) * Math.min(1, dt * 4);   /* あいたら、わらって 手をたたく */
+    const a = elapsed * 10 + v.i * 1.7, k = v.c, w = .28 + Math.sin(a * 1.8) * .2;
+    v.m.armL.rotation.set(-1 - k * .45, 0, .12 + k * w); v.m.armR.rotation.set(-1 - k * .45, 0, -.12 - k * w); v.m.group.rotation.x = k * Math.sin(a) * .07; }
+  const pl = player && player.alive && !player.falling;
+  for (const U of UPG){ const on = pl && Math.abs(player.pos.x - U.cx) < 1.3 && player.pos.z > LEN - 2.4 && player.pos.y > H + 1.9; U.o += ((on ? 1 : 0) - U.o) * Math.min(1, dt * 5); U.m.position.set(U.dir * U.o * 1.32, 0, Math.min(1, U.o * 4) * .07); }
+}
+/* 佐原の ジャンプ (本人「最後の所で走ってジャンプする。扉の前に足場があってそこにつかむ」) */
+const JUMP_T = .62, GRAB_T = 1.2, JUMP_Z0 = LEN - 3.6, JUMP_Z1 = LEN - .9;
+function jumpStep(n, dt){
+  n.jumpT += dt; const u = Math.min(1, n.jumpT / JUMP_T), m = n.m;
+  n.pos.x = LANES[n.lane]; n.heading = 0; n.speedNow = 0; n.reach = false;
+  if (u < 1){ n.pos.z = JUMP_Z0 + (JUMP_Z1 - JUMP_Z0) * u; n.pos.y = H + Math.sin(u * Math.PI) * .6; }
+  else { n.pos.z = JUMP_Z1; n.pos.y = H; if (!n.landed){ n.landed = true; thump(90, .5, .25); noiseHit(.35, .25, 2400); } }
+  animModel(n, dt);
+  if (u < 1){ m.group.rotation.x = .3; m.armL.rotation.set(-2.3, 0, -.25); m.armR.rotation.set(-2.3, 0, .25); m.legL.rotation.x = -1; m.legR.rotation.x = .8; }
+  else { const k = (n.jumpT - JUMP_T) / GRAB_T, c = 1 - clamp((k - .5) / .5, 0, 1);   /* c: 1 = 棒をつかんで 前かがみ → 0 = 立つ */
+    m.group.rotation.x = .55 * c; m.legL.rotation.x = -.8 * c; m.legR.rotation.x = -.25 * c; m.armL.rotation.set(-1.5 - .3 * c, 0, -.42); m.armR.rotation.set(-1.5 - .3 * c, 0, .42); }
+}
+
 // ===================== ゲーム本体 =====================
 let people = [], npcs = [], state = 'title', paused = false, locked = false;
 let ghost = false, ghostWin = false; const gpos = new THREE.Vector3();
@@ -693,7 +796,7 @@ function newGame(){
     animModel(n, 0); npcs.push(n); people.push(n);
   }
   yaw = Math.PI; pitch = -.1; camY = 1.6;
-  elapsed = 0; lastCount = -1; endT = -1; caughtT = 0; deathBy = ''; ghost = false; gust = null; gustNext = COUNTDOWN + R(12, 16); scriptI = 0; scriptT = 0; for (const D of DOORS){ D.t = -1; D.g.rotation.y = 0; }
+  elapsed = 0; lastCount = -1; endT = -1; caughtT = 0; deathBy = ''; ghost = false; gust = null; gustNext = COUNTDOWN + R(12, 16); scriptI = 0; scriptT = 0; for (const D of DOORS){ D.t = -1; D.g.rotation.y = 0; } for (const U of UPG){ U.o = 0; U.m.position.set(0, 0, 0); }
   $('ghostTint').style.display = 'none'; $('red').style.opacity = 0; $('feed').innerHTML = ''; $('gust').style.display = 'none';
 }
 // 前の人に近づきすぎない (同じ鉄骨の上・列)
@@ -764,14 +867,15 @@ let puffs = [];
 const PUFF_TEX = (() => { const [c, g] = mk(64, 64); const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(235,240,250,.9)'); gr.addColorStop(1, 'rgba(235,240,250,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return tx(c, false); })();
 function openDoor(D){
   if (D.t >= 0) return; D.t = 0; noiseHit(1.3, 1.6, 320); noiseHit(.8, 1.2, 1600); thump(38, 1, 1);
-  for (const q of people) if (q.alive && !q.falling && onBeam(q) && Math.abs(q.pos.x - D.L) < .7 && q.pos.z > LEN - 4){ q.blast = true; q.vy = 4; startFall(q, 'ゴールのドアを開けたら、空気圧でふき飛ばされた', q.pos.x < 0 ? -1 : 1); }
+  for (const q of people) if (q.alive && !q.falling && onBeam(q) && Math.abs(q.pos.x - D.L) < 1 && q.pos.z > LEN - 4){ q.blast = true; q.vy = 4; startFall(q, 'ゴールのガラスを開けたら、空気圧でふき飛ばされた', q.pos.x < 0 ? -1 : 1); }
   for (let i = 0; i < 16; i++){ const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: PUFF_TEX, transparent: true, depthWrite: false })); s.position.set(D.L + R(-.4, .4), H + R(.3, 2), LEN - .3); s.scale.setScalar(R(.6, 1.2)); scene.add(s); puffs.push({ s, t: 0, vz: -R(8, 16), vx: R(-2, 2), vy: R(-1, 2) }); }
 }
 function updateDoors(dt){
+  updateVips(dt);
   for (const D of DOORS) if (D.t >= 0){ D.t += dt; D.g.rotation.y = D.t < 4 ? -Math.min(1, D.t * 5) * 1.8 : -Math.max(0, 1 - (D.t - 4) * 1.5) * 1.8; if (D.t > 5) D.t = -1; }
   for (let i = puffs.length - 1; i >= 0; i--){ const p = puffs[i]; p.t += dt; p.s.position.x += p.vx * dt; p.s.position.y += p.vy * dt; p.s.position.z += p.vz * dt; p.s.scale.multiplyScalar(1 + dt * 1.5); p.s.material.opacity = Math.max(0, 1 - p.t / 1.6); if (p.t > 1.6){ scene.remove(p.s); puffs.splice(i, 1); } }
 }
-const nearDoor = p => onBeam(p) && p.pos.z > LEN - 1.6 ? DOORS.find(D => Math.abs(p.pos.x - D.L) < .6) : null;
+const nearDoor = p => onBeam(p) && p.pos.z > LEN - 1.6 ? DOORS.find(D => Math.abs(p.pos.x - D.L) < .95) : null;
 // ---------- 風 ----------
 function startGust(forced){
   gust = { t: 0, dir: Math.random() < .5 ? -1 : 1, presses: 0, ok: false, failT: {} };
@@ -810,6 +914,7 @@ function drawStreaks(dt){
 // ---------- NPC ----------
 function updateNPC(n, dt, tt){
   if (n.falling){ updateFall(n, dt); return; }
+  if (n.jumpT !== undefined && n.jumpT < JUMP_T + GRAB_T){ jumpStep(n, dt); return; }   /* steel_goal_v1 */
   if (n.shockT !== undefined){ n.speedNow = 0; animModel(n, dt); return; }
   if (n.backT !== undefined){ /* ふり返って、もどろうとする */
     n.backT -= dt; const walk = n.backT < 1.8 ? .6 : 0; n.heading += (Math.PI - n.heading) * Math.min(1, dt * 5); n.pos.z -= walk * dt; n.speedNow = walk; animModel(n, dt);
@@ -830,6 +935,9 @@ function updateNPC(n, dt, tt){
     if (scriptI < SCRIPT.length - 1 && n.pos.z >= MEET) sp = 0; /* 合流する場所で待つ。眼鏡の人が落ちてから、ドアへ歩きだす */
     { const a = aheadOf(n); if (a && a.pos.z - n.pos.z < 2.2) sp = 0; } /* 前の人にはぶつからない */
     if (scriptI < SCRIPT.length - 1 && n.pos.z > LEN - 10) sp = 0;
+    if (scriptI >= SCRIPT.length - 1 && n.jumpT === undefined){ /* steel_goal_v1: 最後の9mは走って、足場へ ジャンプ */
+      if (n.pos.z >= LEN - 9){ sp = gust ? 0 : 4.4; }
+      if (n.pos.z >= JUMP_Z0 - .05){ n.jumpT = 0; n.pos.z = JUMP_Z0; feed(n.name + 'が走って、ガラスの前の足場に飛びついた'); } }
     if (n.pos.z >= LEN - .95){ sp = 0; if (scriptI >= SCRIPT.length - 1){ n.doorT = (n.doorT || 0) + dt; n.reach = n.doorT > .6; if (n.doorT > 1.4) openDoor(DOORS[n.lane]); } } }
   const ox = n.pos.z;
   n.pos.x += (LANES[n.lane] - n.pos.x) * Math.min(1, dt * 4); n.pos.z = Math.min(LEN - .95, n.pos.z + sp * dt);
@@ -858,14 +966,14 @@ function updatePlayer(dt){
   if (player.pos.y < H - .35 && !player.falling) startFall(player, '鉄骨から足をふみはずして落ちた', Math.sign(player.pos.x - LANES[laneOf(player)]) || 1);
   if (player.pos.z > LEN + .6 && player.pos.y > H + GOAL_UP - 1) reachGoal(player);
   const crouching = keys.KeyC || keys.ControlLeft, crouch = crouching ? 1.0 : 1.6;
-  if (crouching && beam && player.alive && camY < 1.15) shock(player); /* しゃがんで鉄骨に手がついた */ camY += (crouch - camY) * Math.min(1, dt * 6);
+  if (crouching && beam && player.alive && camY < 1.15 && player.pos.z < LEN - 1.3) shock(player); /* しゃがんで鉄骨に手がついた */ camY += (crouch - camY) * Math.min(1, dt * 6);
   const sway = gust && onBeam(player) ? Math.sin(elapsed * 9) * .02 * gust.dir : 0;
   camera.position.set(player.pos.x + sway, player.pos.y + camY + Math.sin(bob) * (moved > .001 ? .03 : 0), player.pos.z);
   camera.rotation.set(pitch, yaw, gust && onBeam(player) ? gust.dir * .05 : 0);
   // 案内
   let pr = '';
   if (gust && gust.mine && !gust.ok) pr = '';
-  else if (beam && player.alive && nearDoor(player)) pr = 'E：ゴールのドアを開ける';
+  else if (beam && player.alive && nearDoor(player)) pr = 'E：ゴールのガラスを開ける';
   else if (player.pos.z < 0 && elapsed >= COUNTDOWN && player.alive){ const a2 = aheadOf(player); pr = a2 && a2.pos.z < 0 ? '前の人が鉄骨に乗るのを待とう' : '鉄骨の上を、まっすぐ歩け'; }
   $('prompt').style.display = pr ? 'block' : 'none'; $('prompt').textContent = pr;
 }
@@ -977,7 +1085,7 @@ function tick(){
   renderer.render(scene, camera);
 }
 window.__ready = true;
-window.__game = { get state(){ return state; }, get people(){ return people; }, get npcs(){ return npcs; }, get player(){ return player; }, get elapsed(){ return elapsed; }, get ghost(){ return ghost; }, get gust(){ return gust; }, shock, get scriptI(){ return scriptI; }, SCRIPT, DOORS, endGame, keys, get camera(){ return camera; }, pressE, onBeam,
+window.__game = { get state(){ return state; }, get people(){ return people; }, get npcs(){ return npcs; }, get player(){ return player; }, get elapsed(){ return elapsed; }, get ghost(){ return ghost; }, get gust(){ return gust; }, shock, get scriptI(){ return scriptI; }, SCRIPT, DOORS, VIPS, UPG, H, LEN, endGame, keys, get camera(){ return camera; }, pressE, onBeam,
   setView(y, p){ yaw = y; pitch = p; }, set god(v){ window.__godMode = v; },
   sim(sec, render = true){ const n = Math.round(sec * 30); for (let i = 0; i < n; i++){ if (state === 'play') update(1 / 30); else if (state === 'caught') updateCaught(1 / 30); } if (render) renderer.render(scene, camera); } };
 loop();
