@@ -976,6 +976,41 @@ const CINE = (() => {
     anim(s, u){ const H2 = Math.PI / 2, ct = .62, ox = LP(-13, 2.2, sg(u, 0, ct)) + sg(u, ct, 1) * 1.2; pose(s.o, ox, 0, .5, -H2, { ph: u * 80, amp: u < ct ? .8 : .2, armR: u > .5 && u < ct + .1 ? -1.5 : undefined, rx: u < ct ? .15 : 0 });
       s.r.forEach((a, i) => { const lead = 3 + i * 2.6, cau = i === 0 && u > ct, x = cau ? LP(-13, 2.2, 1) + lead * .28 : LP(-13 + lead, 3.4 + lead * 2.2, sg(u, 0, .9)); a.m.group.visible = !cau || u < ct + .08; pose(a, x, 0, .2 + i * .55, -H2, { ph: u * 90 + i * 2, amp: cau ? 0 : .85, armL: i === 2 ? -2.4 : undefined, rx: .12 }); });
       s.gh.visible = u > ct + .06; const k = sg(u, ct + .06, 1); s.gh.position.set(2.2 + 3 * .28, 1 + k * 1.2, .2); s.gh.rotation.y = Math.sin(u * 30) * .4; } },
+  tsuri: { n: 'みらいつりぼり', lose: 'このゲームに負けはない。釣って、料理してもらって、食べる', tip: '魚によって 好きな餌が ちがう。ウキが しずんだ時に 竿を立てる', tn: '大きな サクラマス', sky: 0xa8d4f4, cam: [1.2, 3.6, 11.5, 1.2, 1.3, 0], ty: 1, amb: 1.4,   /* cinema_v20 */
+    build(g){ const H2 = Math.PI / 2; bx(g, 0, -.05, 0, 40, .1, 30, 0x6aa84a); bx(g, -8, .0, -1, 13, .1, 11, 0x4a9ea6); bx(g, -8, .0, -1, 11, .104, 9, 0x3f8f98);
+      for (const [x, z, w, d] of [[-8, 4.7, 13.6, .5], [-8, -6.7, 13.6, .5], [-14.7, -1, .5, 11.9], [-1.3, -4.2, .5, 5.5], [-1.3, 3.3, .5, 3.3]]) bx(g, x, .12, z, w, .3, d, 0xb8b4a8);
+      bx(g, -2.4, .34, .6, 4.2, .12, 1.7, 0x9a7048); for (const x of [-4.2, -2.4]) for (const z of [-.1, 1.3]) cy(g, x, .15, z, .08, .4, 0x5a4028);
+      for (let i = 0; i < 9; i++){ const x = -17 + i * 4.3 + (i % 2) * .8, z = -9.5 - (i % 3) * 1.2, h = 3.4 + (i % 3) * .9; cy(g, x, .7, z, .18, 1.4, 0x5a4028); co(g, x, 1.2 + h / 2, z, 1.3, h, i % 2 ? 0x2e6b3a : 0x3a7a3a); }
+      for (const [x, r, h, c] of [[-13, 8, 8, 0x5a8a6a], [-1, 10, 11, 0x4f7e62], [12, 8.5, 9, 0x5a8a6a]]) co(g, x, h / 2, -19, r, h, c); co(g, -1, 9.6, -19, 2.6, 2.9, 0xf4f8ff);
+      bx(g, 9.6, 1.6, -5, 7.4, 3.2, 5, 0x9a6a3a); for (let k = 0; k < 4; k++) bx(g, 9.6, .5 + k * .75, -2.48, 7.44, .06, .04, 0x6b4a2a); for (let k = 0; k < 4; k++) bx(g, 9.6, 3.4 + k * .45, -5, 8.4 - k * 1.7, .45, 6, 0x5a3a26);
+      bx(g, 8.2, 1.1, -2.47, 1.1, 2.2, .06, 0x3a2a1c); bx(g, 11.2, 1.8, -2.47, 1.6, 1.1, .06, 0xffd88a, 1); label(g, '受付・食堂', 9.6, 2.85, -2.44, 2.6, .5, '#fff', '#8a2a1a');
+      for (const x of [-.2, 5.2]) cy(g, x, 1.9, -7.4, .16, 3.8, 0x6b4a2a); bx(g, 2.5, 3.7, -7.4, 6.4, .3, .3, 0x6b4a2a); label(g, 'みらいつりぼり', 2.5, 3.0, -7.36, 5, .95, '#fff', '#1a6a5a');
+      cy(g, -5.6, .55, 4.4, .03, 1.1, 0x5a4028); label(g, '2番', -5.6, 1.0, 4.42, .5, .34, '#1a5a4a', '#fff');
+      bx(g, 6.2, .5, 1, 1.7, 1, .85, 0x2c2c30); bx(g, 6.2, 1.01, 1, 1.5, .04, .65, 0xff5a20, 1); for (let i = 0; i < 7; i++) bx(g, 5.6 + i * .2, 1.05, 1, .03, .03, .7, 0x888888);
+      bx(g, 9.6, .95, 1.8, 1.7, .08, 1, 0xd8b078); for (const x of [8.9, 10.3]) for (const z of [1.4, 2.2]) bx(g, x, .46, z, .08, .92, .08, 0x8a6a48); const pl = cy(g, 9.5, 1.0, 1.8, .42, .03, 0xf4f4f0); pl.scale.z = .5;
+      const fishG = (col, belly, L) => { const f = grp(g), b = sp(f, 0, 0, 0, .5, col); b.scale.set(L, L * .26, L * .13); const be = sp(f, 0, -L * .035, 0, .5, belly); be.scale.set(L * .93, L * .2, L * .136); const t = co(f, -L * .56, 0, 0, L * .14, L * .24, col); t.rotation.z = -H2; t.scale.z = L * .04; const d = co(f, -.02 * L, L * .15, 0, L * .07, L * .1, col); d.scale.z = L * .03;
+        for (const z of [-1, 1]) sp(f, L * .37, L * .035, z * L * .052, L * .022, 0x111111); return f; };
+      const s = { a: actor(g, 0x2a8a6a, 0x4a4030, { look: { hair: 'short', hat: 'straw' } }), c: actor(g, 0xf4f4f4, 0x2c3e50, { look: { hair: 'short', hat: 'bandana', hatColor: 0xf4f4f4 } }), e: actor(g, 0xe8a030, 0x34495e, { look: { hair: 'bob' } }), rod: grp(g), fl: grp(g), sh: [], smoke: [] };
+      bx(s.rod, -2.1, 0, 0, 4.2, .05, .05, 0x22242c); bx(s.rod, .2, 0, 0, .5, .08, .08, 0xb8864a); cy(s.rod, -.1, -.1, 0, .08, .08, 0x9aa2aa);
+      cy(s.fl, 0, .08, 0, .05, .2, 0xe02020); cy(s.fl, 0, -.06, 0, .05, .1, 0xf4f4f4); cy(s.fl, 0, .26, 0, .012, .18, 0xf2a020);
+      s.line = bx(g, 0, 0, 0, 1, 1, 1, 0xffffff, 1); s.rip = cy(g, -5.4, .11, .6, .5, 1, 0xffffff, .28);
+      for (let i = 0; i < 5; i++){ const m = sp(g, 0, 0, 0, .5, 0x1f4a52); m.scale.set(.9 + (i % 2) * .3, .02, .2); s.sh.push(m); }
+      s.fish = fishG(0x7a8c9c, 0xeef2f4, 1.25); s.gf = fishG(0xa8702e, 0xd8a058, 1.05); for (let i = 0; i < 5; i++) s.smoke.push(sp(g, 0, 0, 0, .5, 0xe8e8e8, .4));
+      s.threat = s.fish; return s; },
+    anim(s, u){ u = Math.min(1, u * 1.7);   /* 映画は 場面の前半だけを 映すので、食べる所まで 入るように 早回しする */
+      const H2 = Math.PI / 2, hit = ez(sg(u, .28, .36)), rodA = LP(.3, 1.05, hit) - ez(sg(u, .56, .64)) * .45, back = ez(sg(u, .64, .72));
+      pose(s.a, -1.2, .4, .6, -H2, { armR: LP(-1.15, -2.05, hit) + back * .9, armL: LP(-1.15, -2.05, hit) + back * .9, rx: -hit * .12 * (1 - back) });
+      s.rod.position.set(-1.66, LP(1.6, 2.1, hit) - back * .5, .6); s.rod.rotation.z = -(rodA - back * .5); const ra = rodA - back * .5, tx = -1.66 - Math.cos(ra) * 4.2, ty = s.rod.position.y + Math.sin(ra) * 4.2;
+      const sink = sg(u, .22, .28), fy0 = .2 + (u < .22 ? Math.sin(u * 70) * .025 : 0) - sink * .5, k = ez(sg(u, .3, .54)), fx = LP(-5.4, -2.5, k), fy = LP(-.3, 1.55, k) + Math.sin(k * Math.PI) * 1.1, has = u >= .3 && u < .64;
+      s.fl.visible = u < .3 || u >= .64; s.fl.position.set(u < .3 ? -5.4 : tx, u < .3 ? fy0 : ty - 1.6, .6);
+      const ex = has ? fx : s.fl.position.x, ey = has ? fy + .62 : s.fl.position.y + .3, dx = ex - tx, dy = ey - ty; s.line.position.set((tx + ex) / 2, (ty + ey) / 2, .6); s.line.scale.set(.025, Math.hypot(dx, dy), .025); s.line.rotation.z = Math.atan2(-dx, dy);
+      s.fish.visible = has; s.fish.position.set(fx, fy, .6); s.fish.rotation.set(0, 0, H2 + Math.sin(u * 75) * .4 * (1 - sg(u, .5, .62)));
+      const rk = sg(u, .22, .52); s.rip.visible = u > .22 && u < .52; s.rip.scale.set(.5 + rk * 2.4, .01, .5 + rk * 2.4);
+      s.sh.forEach((m, i) => { const a = u * 2.4 + i * 1.9; m.position.set(-9 + Math.cos(a) * (1.6 + i * .55), .06, -1.6 + Math.sin(a) * (1.8 + i * .45)); m.rotation.y = -a - H2; });
+      const q = sg(u, .64, 1), plate = u > .87, eat = sg(u, .9, 1); s.gf.visible = u >= .64 && eat < .75; s.gf.position.set(plate ? 9.5 : 6.2, plate ? 1.1 : 1.16 + Math.sin(sg(u, .74, .8) * Math.PI) * .3, plate ? 1.8 : 1); s.gf.rotation.set(plate ? 0 : ez(sg(u, .74, .8)) * Math.PI, 0, 0);
+      s.smoke.forEach((m, i) => { const p = (q * 4 + i / 5) % 1; m.visible = u >= .64 && !plate; m.position.set(6.2 + Math.sin(i * 2 + p * 3) * .25, 1.3 + p * 1.9, 1); m.scale.setScalar(.25 + p * .7); });
+      pose(s.c, 6.2, 0, .15, 0, { armR: u >= .64 && !plate ? -1.05 + Math.sin(u * 55) * .18 : plate ? -1.3 : -.1, armL: -.1 });
+      pose(s.e, 10.75, 0, 1.8, -H2, { armR: plate ? -1.35 - Math.sin(u * 70) * .35 : -.1, armL: -.1 }); } },
   mame: { n: '何でも豆知識屋', lose: 'ここはゲームではない。全ゲームの攻略と豆知識を読める店', tip: 'こまったら、ここで攻略を読む', tn: '豆知識の本だな', sky: 0x3a2a1c, cam: [.4, 2.4, 7.6, 0, 1.4, 0], amb: 1.1,
     build(g){ bx(g, 0, -.05, 0, 20, .1, 12, 0x8a623a); bx(g, 0, 2.4, -3.2, 20, 4.8, .3, 0x5a3e24); const C = [0xb03a2e, 0x2e6ab0, 0x3a8a4a, 0xd8a020, 0x7a4aa0, 0xe8dcc0];
       for (const x of [-5.2, -2.6, 2.6, 5.2]){ bx(g, x, 1.9, -2.9, 2.3, 3.8, .5, 0x6a4424); for (let r = 0; r < 5; r++){ bx(g, x, .5 + r * .7, -2.62, 2.2, .06, .1, 0x8a623a); for (let i = 0; i < 11; i++){ const hh = .42 + rr(i + r * 13 + x) * .16; bx(g, x - 1 + i * .2, .53 + r * .7 + hh / 2, -2.72, .15, hh, .3, C[Math.floor(rr(i * 7 + r + x * 3) * 6)]); } } }
@@ -2060,9 +2095,9 @@ window.FIG = FIG;
         for (const e of s.szE) e.visible = Math.floor(u * 40) % 9 !== 0; if (sc > 0 && u < .9){ at(s.xE2[0], H, 1.75); mark(s.xE2[1], 5.6 - bk, 1.72, .5); } }
     } };
   { const tmp = new THREE.Group(); ROSTER.push(roster(VCAST, 5, '映画「毎日一人死ぬ村」　村の人 10人', -LW + .15, 28, Math.PI / 2, v => v.mk(tmp).m)); }   /* cinema_v11: 村の住民一覧 (だれが どうなるかは 書かない)。cinema_v12: 南のかべ (8番スクリーンになった) から 西のかべへ */
-  const IDS = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'beast', 'can', 'drone', 'quiz', 'snow', 'survey', 'tower', 'foot', 'shop', 'balance', 'disaster', 'maze', 'city', 'royale', 'rope', 'hotel', 'steel', 'steel1', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio', 'race', 'konbini', 'host', 'kissa', 'chou'];   /* cinema_v19: race・host */   /* cinema_v17: kissa。cinema_v18: chou */
+  const IDS = ['mansion', 'stadium', 'collar', 'bj', 'tunnel', 'hang', 'omikuji', 'hide', 'beast', 'can', 'drone', 'quiz', 'snow', 'survey', 'tower', 'foot', 'shop', 'balance', 'disaster', 'maze', 'city', 'royale', 'rope', 'hotel', 'steel', 'steel1', 'ar', 'hall', 'kenpa', 'ship', 'rail', 'majority', 'casino2', 'tank', 'quad', 'sushi', 'war', 'metro', 'trio', 'race', 'konbini', 'host', 'kissa', 'chou', 'tsuri'];   /* cinema_v19: race・host。cinema_v20: tsuri */   /* cinema_v17: kissa。cinema_v18: chou */
   const PLACES = ['mame', 'news', 'mall', 'kindo', 'yoko'];   /* cinema_v16: ゲームではない 街の場所 (予告編・街ができるまで の おしまいの方に出す) */
-  const DATES = { mansion: '9月26日', stadium: '9月27日', beast: '9月28日', hide: '9月28日', can: '9月29日', quiz: '9月30日', tower: '10月1日', balance: '10月2日', disaster: '10月3日', royale: '10月5日', rope: '10月6日', steel: '10月7日', hall: '10月8日', ship: '10月29日', rail: '11月1日', casino2: '11月3日', tank: '11月5日', quad: '11月9日', sushi: '11月10日', war: '11月15日', metro: '11月18日', trio: '11月29日', race: '12月19日', konbini: '12月21日', host: '12月24日', kissa: '12月29日', chou: '12月29日' };
+  const DATES = { mansion: '9月26日', stadium: '9月27日', beast: '9月28日', hide: '9月28日', can: '9月29日', quiz: '9月30日', tower: '10月1日', balance: '10月2日', disaster: '10月3日', royale: '10月5日', rope: '10月6日', steel: '10月7日', hall: '10月8日', ship: '10月29日', rail: '11月1日', casino2: '11月3日', tank: '11月5日', quad: '11月9日', sushi: '11月10日', war: '11月15日', metro: '11月18日', trio: '11月29日', race: '12月19日', konbini: '12月21日', host: '12月24日', kissa: '12月29日', chou: '12月29日', tsuri: '1月1日' };
   const BUILT = {};
   function showClip(id, u, mode, p){ for (const k in BUILT) BUILT[k].g.visible = false; const c = CLIPS[id]; let b = BUILT[id]; if (!b){ const g = new THREE.Group(); MS.add(g); b = BUILT[id] = { g, s: c.build(g) }; } b.g.visible = true; c.anim(b.s, u); const e = c.dyn ? c.dyn(u, b.s) : c;
     MS.background.setHex(e.sky); MS.fog.color.setHex(e.sky); MS.fog.near = e.fog ? e.fog[0] : 40; MS.fog.far = e.fog ? e.fog[1] : 170; mHL.intensity = e.amb ?? 1.25; mDL.intensity = (e.amb ?? 1.25) * .7; const cm = e.cam;
