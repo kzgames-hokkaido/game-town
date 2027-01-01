@@ -93,6 +93,11 @@ a.sub{text-align:center;text-decoration:none}
 #ten .tt{font-size:22px;color:#ffe14d}
 #catch{position:absolute;left:50%;top:22%;transform:translateX(-50%);background:rgba(250,250,244,.96);color:#1a2030;border:3px solid #e8a020;border-radius:14px;padding:10px 26px;font-weight:900;font-size:26px;text-align:center;display:none;line-height:1.4}
 #catch small{display:block;font-size:17px;color:#a04a10}
+#sakeT{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(42,20,54,.88);border:2px solid #d8b0ff;border-radius:12px;padding:5px 16px;font-weight:800;font-size:17px;display:none;white-space:nowrap}
+#roul{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);display:none}
+.fx{position:fixed;inset:0;pointer-events:none}
+#fxRain{display:none;mix-blend-mode:color;background:linear-gradient(115deg,#ff2020,#ff9010,#ffe810,#20d040,#10c0f0,#3040f0,#c030e0,#ff2020,#ff9010,#ffe810,#20d040,#10c0f0,#3040f0,#c030e0,#ff2020)}
+#fxWet{opacity:0;transition:opacity .5s;background:linear-gradient(#2a8a80,#14504c)}
 #end table{margin:8px auto;border-collapse:collapse;font-size:18px}
 #end td{padding:3px 16px}
 </style>
@@ -102,6 +107,8 @@ a.sub{text-align:center;text-decoration:none}
 </head>
 <body>
 <canvas id="c"></canvas>
+<div class="fx" id="fxRain"></div>
+<div class="fx" id="fxWet"></div>
 <div id="hud">
   <div id="info" data-novox></div>
   <div id="book" data-novox></div>
@@ -109,6 +116,8 @@ a.sub{text-align:center;text-decoration:none}
   <div id="pw" data-novox>投げる強さ<div class="bar"><i></i></div></div>
   <div id="ten" data-novox><div class="tt" id="tenT"></div><div class="bar"><i></i></div><div class="d" id="tenD"></div></div>
   <div id="catch" data-novox></div>
+  <div id="sakeT" data-novox></div>
+  <canvas id="roul" width="400" height="430"></canvas>
   <div id="msg"></div>
   <div id="cross"></div>
   <div id="prompt"></div>
@@ -123,6 +132,7 @@ a.sub{text-align:center;text-decoration:none}
     <li><b>投げる</b>：マウスの左ボタンを 長くおして 強さを決め、はなすと投げる。水色の輪の所に 落ちる</li>
     <li><b>合わせる</b>：<b>ウキが しずんで「今だ！」と出たら</b> クリック（3秒くらい 待ってくれる。早く おしても 失敗にならない）。左下の<b>水中カメラ</b>で、魚が餌に食いつく所が見える</li>
     <li><b>引き合い</b>：左ボタンを おしている間 リールを巻く。<b>魚が走っている時だけ ボタンをはなす</b>（おしたままだと ピーピー鳴って、糸が切れる）</li>
+    <li><b>お酒</b>（無料）：食堂のカウンターの まん中で 飲める。<b>ふらふら酒・虹色酒・歪み酒・幻覚酒・日本酒</b>（日本酒は ルーレットで この4つの どれかになる）。飲むと <b>副作用</b>が 90秒 つづく。お水を 飲むと 消える</li>
     <li><b>食堂</b>で 魚をわたすと、目の前で料理してくれる（9品）。魚を<b>買い取って</b>もらうと、ゲームの街の所持金がふえる</li>
   </ul>
   <div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>：移動　マウス：見回す　<kbd>シフト</kbd>：走る　<b>マウスの左ボタン</b>：投げる・合わせる・巻く　<kbd>R</kbd>：仕かけを上げる　<kbd>Q</kbd>：餌をかえる・やめる　<kbd>E</kbd>：話す・すわる・食べる　<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>：えらぶ<br>コントローラー：左スティック 移動／右スティック 見回す／ZL 走る／<b>ZR</b>＝マウスの左ボタン（投げる・合わせる・巻く）／<b>L</b>＝R（仕かけを上げる）／<b>Y</b>＝Q／<b>A</b>＝E／<b>十字キー ←・↑・→</b>＝1・2・3／＋ 一時停止</div>
@@ -147,7 +157,8 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 /* ===== みらいつりぼり (tsuri_v1。2027-01-01 弟君の注文「新しいゲーム みらいつりぼり」) =====
    本人が決めた事: つりぼりで魚を釣る・釣竿を投げる所と かみつかれた時もある・餌もリアル・魚もリアル・
    釣った魚は お店で 唐揚げや料理に (リアルで 食べられる。張りぼては無し)・魚は ヤマメと サクラマスと もう1種類 (私が ニジマスに決めた)。
-   作り方: node tsuri_build.js (tsuri_tpl.html に tsuri_world.js → tsuri_fish.js → tsuri_rod.js → tsuri_cook.js → tsuri_main.js を入れてから hide_build)。
+   作り方: node tsuri_build.js (tsuri_tpl.html に tsuri_world.js → tsuri_fish.js → tsuri_rod.js → tsuri_cook.js → tsuri_sake.js → tsuri_main.js を入れてから hide_build)。
+   お酒 (同じ日の注文): ふらふら酒・虹色酒・歪み酒・幻覚酒・日本酒 (ルーレット)。中身は tsuri_sake.js。
    向き: カメラの前 = (-sin yaw, -cos yaw)。人と魚の前 = (sin h, cos h)。水面の高さ WY。
    保存 = localStorage 'tsuribori_v1' { best: { 魚: センチ }, n: { 魚: ひき }, dish: { 料理: 回 }, sold } */
 const $ = id => document.getElementById(id);
@@ -1136,6 +1147,128 @@ const REL = { niji: [-4, 17.05, -4, 15.2], yama: [-16.1, 9, -18.2, 9], saku: [-1
 function stkStep(dt){ const a = STK; if (a.path){ walk(a, dt); return; } a.speedNow = 0;
   if (a.st === 'pour'){ a.t += dt; a.arms = -1.1; a.bk.rotation.x = Math.min(1.3, a.t * 1.6); const r = REL[a.pid]; if (Math.random() < dt * 8) splash(r[2] + R(-.3, .3), r[3] + R(-.3, .3), 3, .6); if (a.t > 2.4){ a.bk.rotation.x = 0; a.arms = null; let n = 0; for (const sp in QUOTA[a.pid]) for (let i = fishCount(a.pid, sp); i < QUOTA[a.pid][sp] && n < 6; i++, n++){ const f = addFish(a.pid, sp, null, r[2] + R(-.4, .4), r[3] + R(-.4, .4)); pickTarget(f); f.st = 'flee'; f.t = R(.6, 1.2); } a.st = ''; stkT = R(30, 45); } return; }
   if ((stkT -= dt) <= 0){ stkT = 12; let worst = null, wn = 1; for (const pid in QUOTA){ let q = 0, c = 0; for (const sp in QUOTA[pid]){ q += QUOTA[pid][sp]; c += fishCount(pid, sp); } if (q - c > wn){ wn = q - c; worst = pid; } } if (worst){ a.pid = worst; const r = REL[worst]; go(a, r[0], r[1], () => { a.st = 'pour'; a.t = 0; a.heading = Math.atan2(r[2] - r[0], r[3] - r[1]); say(a, '魚を 放流します', 2.6); }); } else if (Math.random() < .4){ const r = REL[pick(Object.keys(REL))]; go(a, r[0] + R(-2, 2), r[1] + (r[1] > 0 ? 1.2 : 0), null, 1.2); } } }
+// ===================== お酒と 副作用 (tsuri_sake.js) =====================
+/* 2027-01-01 弟君の注文「お酒を追加（無料）。お酒には副作用がある」。
+   ふらふら酒 = ふらふらして 焦点が合わない・つりぼりに 落ちる事もある (落ちるのは ふらふらの時だけ)。虹色酒 = 見える物が 全部 虹色。
+   歪み酒 = 見ている所の 2か所が 歪む。幻覚酒 = 無い物が 出てきて 釣りに 集中できない。日本酒 = この4つから ルーレットで 決まる。
+   飲む所 = 食堂のカウンターの まん中 (CNT.sake)。副作用は SAKE_SEC 秒。いくつも 重なる。お水で 消える (お水は 私が足した)。
+   drunk.○ = のこり秒。ui.k: 'roul' (ルーレット) → 'drink' (飲む動き) */
+CNT.sake = 15.9;
+const SAKE_SEC = 90, SAKEK = ['fura', 'rain', 'yuga', 'gen'];
+const SAKE = {
+  fura: { ms: 'ふらふらする・池に 落ちる事も', n: 'ふらふら酒', s: 'ふらふら', tip: 'ふらふらして 焦点が 合わない。池に 落ちる事もある', liq: 0xf0e2b0, bot: 0x6a3a1a, lab: '#f4ead0', ink: '#3a1a08', rc: '#e0a040' },
+  rain: { ms: '全部 虹色に 見える', n: '虹色酒', s: '虹色', tip: '見える物が 全部 虹色になる', liq: 0xff9ad0, bot: 0xffffff, lab: '#ffffff', ink: '#a01a6a', rc: '#e8508a' },
+  yuga: { ms: '2か所が 歪んで 見える', n: '歪み酒', s: '歪み', tip: '見ている所の 2か所が 歪む', liq: 0xb0f0c0, bot: 0x1a6a3a, lab: '#d8f0d0', ink: '#0a3a1a', rc: '#3aa868' },
+  gen: { ms: '無い物が 見える', n: '幻覚酒', s: '幻覚', tip: '無い物が 見えて、釣りに 集中できない', liq: 0xc8a0ff, bot: 0x4a1a7a, lab: '#e8d8ff', ink: '#2a0a4a', rc: '#7a4ad8' },
+  nihon: { ms: 'ルーレットで 決まる', n: '日本酒', s: '日本酒', tip: 'ルーレットで、上の 4つの どれかに なる', liq: 0xf8f8f0, bot: 0x2a4a2a, lab: '#fafaf2', ink: '#101010', rc: '#fff' },
+  mizu: { ms: '副作用が 消える', n: 'お水', s: 'お水', tip: '副作用が 全部 すぐ消える', liq: 0xcfeaff },
+};
+const drunk = { fura: 0, rain: 0, yuga: 0, gen: 0 };
+const sakeK = t => clamp(Math.min((SAKE_SEC - t) / 2, t / 4), 0, 1);   /* 始まりと 終わりは じわっと */
+
+/* ----- カウンターの上の びん・おちょこ・水差し ----- */
+const RAINBOW = ['#ff3030', '#ff9020', '#ffe020', '#30c840', '#20b8f0', '#3050f0', '#b040e0'];
+function sakeBottle(k, x, z){ const s = SAKE[k], g = grp(x, CNT.y + .05, z), bend = k === 'yuga' ? ge => { const p = ge.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + Math.sin(p.getY(i) * 19) * .013); ge.computeVertexNormals(); } : null;
+  const gm = std({ color: s.bot, roughness: .16, metalness: .15 }); if (k === 'rain') gm.map = canvasTex(64, 128, (c, w, h) => { RAINBOW.forEach((q, i) => { c.fillStyle = q; c.fillRect(0, i * h / 7, w, h / 7 + 1); }); }, 1, 1, false); if (k === 'gen'){ gm.emissive = new THREE.Color(0x3a0a6a); gm.emissiveIntensity = .7; }
+  const b = lathe([[0, 0], [.046, 0], [.049, .012], [.049, .2], [.042, .245], [.02, .3], [.017, .355], [.021, .36], [.021, .378], [0, .378]], gm, g, 20); if (bend) bend(b.geometry);
+  const lt = canvasTex(128, 192, (c, w, h) => { c.fillStyle = s.lab; c.fillRect(0, 0, w, h); c.strokeStyle = s.ink; c.lineWidth = 5; c.strokeRect(6, 6, w - 12, h - 12); const n = s.n.length, fs = Math.min(64, (h - 30) / n); for (let i = 0; i < n; i++) txt(c, s.n[i], w / 2, 18 + fs * (i + .5), fs * .92, s.ink); }, 1, 1, false);
+  const lg = new THREE.CylinderGeometry(.0498, .0498, .15, 16, 1, true, Math.PI * 1.5 - .95, 1.9); lg.translate(0, .115, 0); if (bend) bend(lg); mesh(lg, std({ map: lt, roughness: .8, side: THREE.DoubleSide }), 0, 0, 0, g);
+  const cg = new THREE.CylinderGeometry(.023, .023, .034, 12); cg.translate(0, .372, 0); if (bend) bend(cg); mesh(cg, std({ color: k === 'nihon' ? 0xd8b040 : 0x2a2a2a, roughness: .4, metalness: .5 }), 0, 0, 0, g); return g; }
+const CUP_M = std({ color: 0xfafaf6, roughness: .22 }), cupPts = [[0, 0], [.017, 0], [.019, .004], [.029, .03], [.031, .032], [.0275, .03], [.016, .008], [0, .008]];
+{ const z0 = CNT.sake; ['fura', 'rain', 'yuga', 'gen', 'nihon'].forEach((k, i) => sakeBottle(k, 22.3, z0 - .56 + i * .28));
+  box(21.93, CNT.y + .05, z0 - .5, 22.13, CNT.y + .062, z0 + .5, M.woodD); for (let i = 0; i < 5; i++){ const c = grp(22.03, CNT.y + .062, z0 - .36 + i * .18); lathe(cupPts, CUP_M, c, 16); }   /* おぼんと おちょこ */
+  const pg = grp(22.2, CNT.y + .05, z0 + .95); lathe([[0, 0], [.06, 0], [.066, .02], [.066, .2], [.058, .23], [.062, .25]], std({ color: 0xd8f0ff, roughness: .05, transparent: true, opacity: .42 }), pg, 20); cyl(.058, .058, .15, 0, .085, 0, std({ color: 0x9ad0f0, roughness: .05, transparent: true, opacity: .55 }), pg, 20); const hd = mesh(new THREE.TorusGeometry(.045, .008, 6, 14, Math.PI), std({ color: 0xd8f0ff, roughness: .05, transparent: true, opacity: .5 }), 0, .13, .066, pg); hd.rotation.set(0, Math.PI / 2, -Math.PI / 2);   /* 水差し */
+  sign('お酒（無料・副作用あり）', 1.7, .3, CNT.x0 - .02, .62, z0, -Math.PI / 2, '#5a2a8a', '#fff');
+  board(2.9, .78, 640, CNT.x0 - .06, 2.32, z0, -Math.PI / 2, (g, W, H) => { g.fillStyle = '#2a1436'; g.fillRect(0, 0, W, H); g.strokeStyle = '#d8b0ff'; g.lineWidth = 6; g.strokeRect(4, 4, W - 8, H - 8); txt(g, 'お酒（無料）　※飲むと 副作用が 出ます', W / 2, 34, 27, '#ffe6a8'); txt(g, 'ふらふら酒・虹色酒・歪み酒・幻覚酒', W / 2, 84, 30, '#fff', 'center', 800); txt(g, '日本酒（ルーレットで 決まる）　お水で 消える', W / 2, 134, 25, '#d8c8ff', 'center', 700); }); for (const s of [-1.25, 1.25]) cyl(.008, .008, .4, CNT.x0 - .06, 2.9, z0 + s, M.dark, null, 5); }
+
+/* ----- 手に持った おちょこ (飲む動き) ----- */
+const cupG = new THREE.Group(); camera.add(cupG); cupG.visible = false; cupG.scale.setScalar(1.25); lathe(cupPts, CUP_M, cupG, 18);
+const cupL = mesh(new THREE.CircleGeometry(.0268, 18), std({ color: 0xffffff, roughness: .05 }), 0, .027, 0, cupG); cupL.rotation.x = -Math.PI / 2;
+function startDrink(k, via){ ui = { k: 'drink', t: 0, key: k, via, g: 0 }; cupL.material.color.setHex(SAKE[k].liq); cupL.visible = true; cupG.visible = true; }
+function sakeOn(k, via){ if (k === 'mizu'){ const had = SAKEK.some(q => drunk[q] > 0); for (const q of SAKEK) drunk[q] = 0; showMsg(had ? 'お水を 飲んだ。副作用が 全部 消えた' : 'お水を 飲んだ。すっきり', 3); beep(1046, .08, .12); return; }
+  drunk[k] = SAKE_SEC; if (k === 'fura') lurchT = R(3, 6); showMsg(`${via ? '日本酒は ' + SAKE[k].n + 'に なった' : SAKE[k].n + 'を 飲んだ'}… ${SAKE[k].tip}（${SAKE_SEC}秒）`, 4.5); beep(330, .1, .3); setTimeout(() => beep(262, .1, .4), 200); }
+function sakeMenu(){ menu('お酒：どれを 飲む？（無料）', ['fura', 'rain', 'yuga', 'gen', 'nihon', 'mizu'].map(k => ({ t: SAKE[k].n, s: SAKE[k].ms, k })), o => { say(order ? REC : COOK, o.k === 'mizu' ? 'お水 どうぞ' : 'どうぞ。副作用に 気をつけて', 2.6); if (o.k === 'nihon') startRoul(); else startDrink(o.k); }, `<div class="hint">副作用は ${SAKE_SEC}秒 つづく。ちがう お酒を 飲むと 重なる</div>`); }
+
+/* ----- 日本酒の ルーレット ----- */
+const roulC = $('roul'), roulG = roulC.getContext('2d');
+function startRoul(){ const res = RI(4), a0 = R(0, 6.28), tb = -Math.PI / 2 - (res * Math.PI / 2 + R(.2, Math.PI / 2 - .2)); let a1 = tb; while (a1 < a0 + Math.PI * 9) a1 += Math.PI * 2; ui = { k: 'roul', t: 0, res, a0, a1, seg: -1 }; roulC.style.display = 'block'; drawRoul(a0, ''); }
+function drawRoul(ang, res){ const g = roulG, W = roulC.width, cx = W / 2, cy = 236, r = 170; g.clearRect(0, 0, W, roulC.height);
+  g.fillStyle = 'rgba(16,10,30,.9)'; g.beginPath(); g.roundRect(0, 0, W, roulC.height, 22); g.fill(); txt(g, '日本酒 ルーレット', cx, 28, 28, '#ffe6a8');
+  g.save(); g.translate(cx, cy); g.rotate(ang);
+  SAKEK.forEach((k, i) => { const a = i * Math.PI / 2; if (k === 'rain') RAINBOW.forEach((q, j) => { g.fillStyle = q; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, a + j * Math.PI / 14, a + (j + 1) * Math.PI / 14 + .01); g.closePath(); g.fill(); }); else { g.fillStyle = SAKE[k].rc; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, a, a + Math.PI / 2); g.closePath(); g.fill(); }
+    g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); g.stroke();
+    g.save(); g.rotate(a + Math.PI / 4); g.translate(r * .6, 0); g.rotate(Math.PI / 2); g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.75)'; g.font = `900 27px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeText(SAKE[k].n, 0, 0); txt(g, SAKE[k].n, 0, 0, 27, '#fff'); g.restore(); });
+  g.restore(); g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, r, 0, 6.29); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, 15, 0, 6.29); g.fill();
+  g.fillStyle = '#ff3a2a'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx - 17, cy - r - 20); g.lineTo(cx + 17, cy - r - 20); g.lineTo(cx, cy - r + 14); g.closePath(); g.fill(); g.stroke();
+  if (res){ g.fillStyle = 'rgba(0,0,0,.78)'; g.beginPath(); g.roundRect(cx - 150, cy - 34, 300, 68, 14); g.fill(); txt(g, res + '！', cx, cy + 2, 40, '#ffe14d'); } }
+
+/* ----- 歪み: かいた画面を 写し取って、2つの 丸い所だけ ねじって かき直す ----- */
+const WARP = { tex: null, sc: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), m: [], sz: new THREE.Vector2(), z2: new THREE.Vector2() };
+for (let i = 0; i < 2; i++){ const mat = new THREE.ShaderMaterial({ uniforms: { tD: { value: null }, uC: { value: new THREE.Vector2() }, uR: { value: new THREE.Vector2() }, uT: { value: 0 }, uK: { value: 1 } }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vP; uniform vec2 uC; uniform vec2 uR; void main(){ vP = position.xy; gl_Position = vec4(uC + position.xy * uR, 0., 1.); }',
+    fragmentShader: 'uniform sampler2D tD; uniform vec2 uC; uniform vec2 uR; uniform float uT; uniform float uK; varying vec2 vP; void main(){ float d = length(vP); if (d >= 1.) discard; float f = (1. - d) * (1. - d); float a = f * (3.4 * sin(uT * .9) + 1.6) * uK; float s = sin(a), c = cos(a); vec2 q = vec2(vP.x * c - vP.y * s, vP.x * s + vP.y * c); q *= 1. + f * 1.1 * sin(uT * 1.7 + 1.) * uK; q += f * .3 * uK * vec2(sin(uT * 3.1 + vP.y * 9.), cos(uT * 2.7 + vP.x * 9.)); vec2 uv = (uC + q * uR) * .5 + .5; gl_FragColor = texture2D(tD, clamp(uv, 0., 1.)); }' });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); m.frustumCulled = false; WARP.sc.add(m); WARP.m.push(m); }
+function warpPost(){ if (!(drunk.yuga > 0) || state !== 'play') return; renderer.getDrawingBufferSize(WARP.sz); const w = WARP.sz.x, h = WARP.sz.y;
+  if (!WARP.tex || WARP.tex.image.width !== w || WARP.tex.image.height !== h){ if (WARP.tex) WARP.tex.dispose(); WARP.tex = new THREE.FramebufferTexture(w, h); WARP.tex.minFilter = WARP.tex.magFilter = THREE.LinearFilter; }
+  renderer.copyFramebufferToTexture(WARP.z2, WARP.tex); const k = sakeK(drunk.yuga), t = clockT, r = .62;
+  WARP.m.forEach((m, i) => { const u = m.material.uniforms; u.tD.value = WARP.tex; u.uC.value.set(Math.sin(t * .23 + i * 2.6) * .5 + (i ? .3 : -.3), Math.cos(t * .31 + i * 1.7) * .42); u.uR.value.set(r * h / w, r); u.uT.value = t + i * 4; u.uK.value = k; });
+  const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(WARP.sc, WARP.cam); renderer.autoClear = ac; }
+
+/* ----- 幻覚: 空を泳ぐ魚・池から とび出す 大きな魚・にせ物の ウキ・水の上を歩く 人影 (どれも 本当は いない) ----- */
+let GEN = null;
+function genBuild(){ GEN = { fish: [], fl: [], ph: [], big: null, bigT: 2.5, jump: null };
+  for (let i = 0; i < 7; i++){ const m = fishMesh(SPK[i % 3], R(70, 170)); m.material.color.setHex([0xff9af0, 0x9affea, 0xffe46a, 0xffffff, 0xa0b4ff][i % 5]); m.material.emissive.setHex(0x30203a); m.material.userData.u.uAmp.value = .09; m.rotation.order = 'YXZ'; scene.add(m); GEN.fish.push({ m, a: R(0, 6.28), r: R(1.5, 4.6), y: R(.9, 2.5), w: R(.3, .75) * (i % 2 ? 1 : -1), ph: R(0, 6) }); }
+  GEN.big = fishMesh('saku', 330); GEN.big.rotation.order = 'YXZ'; GEN.big.material.userData.u.uAmp.value = .07; scene.add(GEN.big);
+  for (let i = 0; i < 2; i++){ const f = floatG.clone(); scene.add(f); GEN.fl.push({ m: f, ox: 0, oz: 0, t: R(1, 4), dip: 0, set: false }); }
+  for (let i = 0; i < 2; i++){ const a = person([{ hat: 'straw' }, { hat: 'cap', hatColor: 0xffffff }][i], { shirt: 0xf4f4ff, pants: 0xdadaf0 }); a.m.group.traverse(o => { if (o.material){ o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .55; o.material.depthWrite = false; } }); a.hide = 0; GEN.ph.push(a); genPhNew(a, i); } }
+function genPhNew(a, i){ const p = PONDS[(i + RI(3)) % 3]; a.x0 = R(p.x0 + 1, p.x1 - 1); a.z0 = R(p.z0 + 1, p.z1 - 1); a.x1 = R(p.x0 + 1, p.x1 - 1); a.z1 = R(p.z0 + 1, p.z1 - 1); a.pos.set(a.x0, 0, a.z0); a.dir = 1; }
+function genStep(dt, k){ if (!GEN){ if (k <= 0) return; genBuild(); } const on = k > 0, p = player.pos;
+  for (const f of GEN.fish){ f.m.visible = on; if (!on) continue; f.a += f.w * dt; f.ph += dt * 9; const rr = f.r + Math.sin(clockT * .5 + f.ph * .05) * .8; f.m.position.set(p.x + Math.cos(f.a) * rr, f.y + Math.sin(clockT * .8 + f.r) * .35, p.z + Math.sin(f.a) * rr); const s = Math.sign(f.w); f.m.rotation.set(Math.sin(clockT * .8 + f.r) * .2, Math.atan2(-Math.sin(f.a) * s, Math.cos(f.a) * s), 0); f.m.material.userData.u.uPh.value = f.ph; }
+  /* 大きな魚: 見ている方の 池から とび出す */
+  const b = GEN.big, j = GEN.jump; if (!on){ b.visible = false; GEN.jump = null; } else if (j){ j.t += dt; const q = j.t / 1.7, y = WY - .6 + Math.sin(q * Math.PI) * 3.4; b.visible = true; b.position.set(j.x + j.dx * q * 4.2, y, j.z + j.dz * q * 4.2); b.rotation.set(-Math.cos(q * Math.PI) * 1.15, Math.atan2(j.dx, j.dz), 0); b.material.userData.u.uPh.value = clockT * 16; if (!j.s1 && q > .1){ j.s1 = true; splash(j.x + j.dx * .5, j.z + j.dz * .5, 26, 1.7); noiseHit(.16, .4, 800); } if (q >= .9 && !j.s2){ j.s2 = true; splash(j.x + j.dx * 3.8, j.z + j.dz * 3.8, 30, 1.9); noiseHit(.2, .5, 600); } if (q >= 1){ b.visible = false; GEN.jump = null; GEN.bigT = R(5, 9); } }
+  else if ((GEN.bigT -= dt) <= 0){ let best = null, bs = -9; for (const pd of PONDS){ const cx = (pd.x0 + pd.x1) / 2, cz = (pd.z0 + pd.z1) / 2, d = Math.hypot(cx - p.x, cz - p.z) || 1, s = (-Math.sin(yaw) * (cx - p.x) - Math.cos(yaw) * (cz - p.z)) / d - d * .03; if (s > bs){ bs = s; best = pd; } } const a = R(0, 6.28), dx = Math.sin(a), dz = Math.cos(a), x = clamp(R(best.x0 + 1, best.x1 - 1), best.x0 + 1, best.x1 - 1), z = R(best.z0 + 1, best.z1 - 1); GEN.jump = { t: 0, x: clamp(x - dx * 2, best.x0 + .5, best.x1 - .5), z: clamp(z - dz * 2, best.z0 + .5, best.z1 - .5), dx, dz }; const e = GEN.jump; if (!pondAt(e.x + dx * 4, e.z + dz * 4)){ e.dx = -dx; e.dz = -dz; } }
+  /* にせ物の ウキ: 本物の 近くで ういたり しずんだり */
+  const fishing = on && (rod.st === 'wait' || rod.st === 'nib' || rod.st === 'bite'); for (const f of GEN.fl){ if (!fishing){ f.m.visible = false; f.set = false; continue; } if (!f.set){ f.set = true; for (let n = 0; n < 8; n++){ f.ox = R(-1.3, 1.3); f.oz = R(-1.3, 1.3); if (Math.hypot(f.ox, f.oz) > .45 && pondAt(fPos.x + f.ox, fPos.z + f.oz)) break; } f.t = R(1.5, 5); f.dip = 0; } const x = fPos.x + f.ox, z = fPos.z + f.oz; f.m.visible = !!pondAt(x, z);
+    if (f.dip > 0){ f.dip -= dt; if (f.dip <= 0){ f.t = R(2, 6); if (Math.random() < .4) f.set = false; } } else if ((f.t -= dt) <= 0){ f.dip = R(.7, 1.6); ripple(x, z, .7, 1.1); noiseHit(.05, .08, 1800); } f.m.position.set(x, WY + Math.sin(clockT * 2.2 + f.ox * 5) * .008 - (f.dip > 0 ? .13 : 0), z); }
+  /* 水の上を 歩く 人影: 近づくと 消える */
+  GEN.ph.forEach((a, i) => { const g = a.m.group; if (!on){ if (g.parent) scene.remove(g); return; } if (a.hide > 0){ a.hide -= dt; if (g.parent) scene.remove(g); if (a.hide <= 0) genPhNew(a, i); return; } if (!g.parent) scene.add(g);
+    const tx = a.dir > 0 ? a.x1 : a.x0, tz = a.dir > 0 ? a.z1 : a.z0, dx = tx - a.pos.x, dz = tz - a.pos.z, d = Math.hypot(dx, dz); if (d < .15) a.dir = -a.dir; else { a.pos.x += dx / d * .9 * dt; a.pos.z += dz / d * .9 * dt; a.heading += wrapA(Math.atan2(dx, dz) - a.heading) * Math.min(1, dt * 6); } a.speedNow = .9; animModel(a, dt); g.position.y = WY + .02;
+    if (Math.hypot(a.pos.x - p.x, a.pos.z - p.z) < 3){ a.hide = R(5, 9); puff(a.pos.x, 1.0, a.pos.z, 0xf0f0ff); } }); }
+
+/* ----- ふらふら: よろける・池に 落ちる ----- */
+let lurchT = 5, lurch = null, fallS = null, wetT = 0;
+function lurchStep(dt, busy){ const p = player.pos; if (!(drunk.fura > 0) || busy){ lurch = null; return; }
+  if (!lurch){ if ((lurchT -= dt) <= 0){ lurchT = R(6, 12); const a = R(0, 6.28), d = R(.22, .5); lurch = { vx: Math.cos(a) * d / .5, vz: Math.sin(a) * d / .5, t: .5, sx: p.x, sz: p.z, side: RI(2) ? 1 : -1 }; } return; }
+  const ox = p.x, oz = p.z; p.x += lurch.vx * dt; p.z += lurch.vz * dt;
+  for (const b of blk){ const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1), ex = p.x - cx, ez = p.z - cz, d = Math.hypot(ex, ez); if (d < .27){ if (d > 1e-5){ p.x = cx + ex / d * .27; p.z = cz + ez / d * .27; } else { p.x = ox; p.z = oz; } } }
+  p.x = clamp(p.x, BND.x0, BND.x1); p.z = clamp(p.z, BND.z0, BND.z1); bob += Math.hypot(p.x - ox, p.z - oz) * 3;
+  /* 水ぎわ (5センチ) まで よろけたら 落ちる。落ちなかった時は、歩ける所まで おしもどす (水ぎわの 帯に はまらないように) */
+  if (inWater(p.x, p.z, .05)){ const nx = lurch.vx, nz = lurch.vz, l = Math.hypot(nx, nz) || 1; for (let i = 0; i < 6 && !pondAt(p.x, p.z); i++){ p.x += nx / l * .12; p.z += nz / l * .12; } if (pondAt(p.x, p.z)){ startFall(lurch.sx, lurch.sz, lurch.side); lurch = null; return; } p.x = lurch.sx; p.z = lurch.sz; lurch = null; return; }
+  if ((lurch.t -= dt) <= 0){ if (inWater(p.x, p.z, .285)) bandOut(p, lurch.sx, lurch.sz); lurch = null; } }
+function bandOut(p, sx, sz){ const m = .29; for (let it = 0; it < 2; it++) for (const q of PONDS) if (p.x > q.x0 - m && p.x < q.x1 + m && p.z > q.z0 - m && p.z < q.z1 + m){ const a = p.x - (q.x0 - m), b = q.x1 + m - p.x, c = p.z - (q.z0 - m), d = q.z1 + m - p.z, k = Math.min(a, b, c, d); if (k === a) p.x = q.x0 - m; else if (k === b) p.x = q.x1 + m; else if (k === c) p.z = q.z0 - m; else p.z = q.z1 + m; } if (inWater(p.x, p.z, .28)){ p.x = sx; p.z = sz; } }
+function startFall(sx, sz, side){ const p = player.pos; fallS = { t: 0, sx, sz, side, wet: false }; splash(p.x, p.z, 34, 2); splash(p.x, p.z, 20, 1.2); noiseHit(.3, .6, 500); setTimeout(() => noiseHit(.18, .5, 900), 160); scareAt(p.x, p.z, 5);
+  let b = null, bd = 12; for (const a of ANG){ const d = Math.hypot(a.pos.x - p.x, a.pos.z - p.z); if (d < bd && !a.sit){ bd = d; b = a; } } if (b) say(b, '落ちた！ だいじょうぶ？', 2.6); showMsg('ふらふらして、つりぼりに 落ちた！', 2.4); }
+function fallStep(dt){ const f = fallS; if (!f) return; f.t += dt; if (f.t > .3 && !f.wet){ f.wet = true; $('fxWet').style.opacity = .62; } if (Math.random() < dt * 5) splash(player.pos.x + R(-.3, .3), player.pos.z + R(-.3, .3), 3, .6);
+  if (f.t > 2.6){ player.pos.set(f.sx, 0, f.sz); fallS = null; wetT = 1.2; $('fxWet').style.opacity = 0; lurchT = R(6, 10); showMsg('びしょぬれで はい上がった。ふちから はなれて 立つと 落ちにくい', 3.6); noiseHit(.1, .3, 1400); } }
+
+/* ----- 毎回: 時間・ルーレット・飲む動き・画面の色 ----- */
+let sakeTxt = '', fxCss = '';
+function sakeStep(dt, busy){
+  for (const k of SAKEK) if (drunk[k] > 0 && (drunk[k] -= dt) <= 0){ drunk[k] = 0; showMsg(SAKE[k].n + 'の 副作用が 消えた', 2.6); }
+  const t = SAKEK.filter(k => drunk[k] > 0).map(k => `${SAKE[k].s} あと ${Math.ceil(drunk[k])}秒`).join('　'); if (t !== sakeTxt){ sakeTxt = t; $('sakeT').style.display = t ? 'block' : 'none'; $('sakeT').textContent = '副作用：' + t; }
+  const u = ui;
+  if (u && u.k === 'roul'){ u.t += dt; const q = Math.min(1, u.t / 3.6), ang = u.a0 + (u.a1 - u.a0) * (1 - Math.pow(1 - q, 3)), seg = Math.floor(ang / (Math.PI / 2)); if (seg !== u.seg){ u.seg = seg; if (q < 1) beep(880, .05, .03); } const done = q >= 1; drawRoul(ang, done ? SAKE[SAKEK[u.res]].n : ''); if (done && !u.hit){ u.hit = true; beep(1046, .1, .12); setTimeout(() => beep(1568, .1, .22), 140); } if (u.t > 4.8){ roulC.style.display = 'none'; startDrink(SAKEK[u.res], true); } }
+  else if (u && u.k === 'drink'){ u.t += dt; const a = sstep(u.t / .5), b = sstep((u.t - .5) / .7), c = sstep((u.t - 1.5) / .4); cupG.position.set(LP(.14, .02, a) + c * .12, LP(-.34, -.15, a) + b * .05 - c * .2, LP(-.42, -.3, a)); cupG.rotation.set(b * 1.15 * (1 - c), 0, 0); cupL.visible = u.t < 1.25; const g = Math.floor((u.t - .6) / .3); if (g > u.g - 1 && g >= 0 && g < 3 && u.g <= g){ u.g = g + 1; noiseHit(.07, .07, 500); } if (u.t > 1.9){ cupG.visible = false; ui = null; sakeOn(u.key, u.via); } }
+  lurchStep(dt, busy || !!fallS); fallStep(dt); if (wetT > 0) wetT -= dt;
+  genStep(dt, sakeK(drunk.gen) > 0 ? 1 : 0);
+  /* 虹色 = 上に 虹の色を かぶせる。ふらふら = ぼやけたり はっきりしたり */
+  const kr = sakeK(drunk.rain), kf = sakeK(drunk.fura), e = $('fxRain'); e.style.display = kr > 0 ? 'block' : 'none'; if (kr > 0){ e.style.opacity = (kr * .92).toFixed(2); e.style.filter = `hue-rotate(${Math.round(clockT * 70) % 360}deg)`; }
+  const bl = kf > 0 ? kf * (.5 + 3.6 * Math.abs(Math.sin(clockT * .8) * Math.sin(clockT * 1.9 + 1))) : 0, css = (bl > .05 ? `blur(${bl.toFixed(1)}px) ` : '') + (kr > 0 ? `saturate(${(1 + kr * .7).toFixed(2)})` : ''); if (css !== fxCss){ fxCss = css; canvas.style.filter = css || 'none'; } }
+/* カメラ: ふらふらの ゆれ・池に 落ちた時の 高さ (update で カメラを置いた すぐ後に よぶ) */
+function sakeCam(){ const kf = sakeK(drunk.fura), t = clockT;
+  if (kf > 0){ camera.rotation.y += (Math.sin(t * .83) * .08 + Math.sin(t * 1.9 + 1) * .035) * kf; camera.rotation.x += (Math.sin(t * 1.13 + 2) * .05 + Math.sin(t * 2.3) * .022) * kf; camera.rotation.z += (Math.sin(t * .7 + .5) * .1 + Math.sin(t * 1.7) * .035) * kf; camera.position.x += Math.sin(t * .9) * .05 * kf; camera.position.y += Math.sin(t * 1.3) * .03 * kf; }
+  if (lurch) camera.rotation.z += Math.sin((.5 - lurch.t) / .5 * Math.PI) * .16 * lurch.side;
+  if (fallS){ const k = sstep(fallS.t / .45), up = sstep((fallS.t - 2.1) / .5); camera.position.y = LP(LP(1.6, WY - .55, k), 1.2, up) + (k >= 1 ? Math.sin(t * 3) * .05 : 0); camera.rotation.z += k * (1 - up) * .45 * fallS.side; camera.rotation.x += k * (1 - up) * .25; } }
 // ===================== あなた・画面・操作 (tsuri_main.js) =====================
 const keys = {}; let state = 'title', paused = false, locked = false, lockFailed = false, yaw = 0, pitch = 0, bob = 0, msgT = 0, eTap = false, qTap = false, num = 0, ui = null, clockT = 0, leaving = false, runScare = 0, birdT = 4, recT = 0, streamG = null;
 rodG.visible = floatG.visible = hookG.visible = lineM.visible = false;
@@ -1153,6 +1286,7 @@ const inCabin = () => player.pos.x > CAB.x0 + .3 && player.pos.z > CAB.z0 && pla
 function near(){ const p = player.pos;
   if (p.z > 30.3 && Math.abs(p.x) < 2.2) return { k: 'exit', t: '街へもどる' };
   if (p.x > 20.5 && p.x < 21.9 && Math.abs(p.z - CNT.bait) < 1.4) return { k: 'bait', t: '餌をもらう（無料）' };
+  if (p.x > 20.5 && p.x < 21.9 && Math.abs(p.z - CNT.sake) < 1.15) return { k: 'sake', t: 'お酒を 飲む（無料・副作用あり）' };
   if (p.x > 20.5 && p.x < 21.9 && Math.abs(p.z - CNT.eatZ) < 1.5){ if (order && order.st === 'ready') return holdDish ? { k: 'none', t: '先に、持っている料理を 食べよう' } : { k: 'take', t: order.d.n + 'を 受け取る' }; if (order) return { k: 'none', t: '料理中… ' + order.d.n + '（台所を 見ていよう）' }; if (holdDish) return { k: 'none', t: '料理は、いすの近くで E を おすと 食べられる' }; if (!creel.length) return { k: 'none', t: 'びくが 空。魚を釣ってから 来よう' }; return { k: 'shop', t: '魚を 料理してもらう・買い取ってもらう' }; }
   if (holdDish){ let b = null, bd = 1.15; for (const s of SEATS) if (!s.who){ const d = dist(s.x, s.z); if (d < bd){ bd = d; b = s; } } if (b) return { k: 'sit', s: b, t: 'すわって 食べる' }; }
   return null; }
@@ -1160,6 +1294,7 @@ function useE(q){ if (q.k === 'exit'){ leaving = true; if (document.pointerLockE
   else if (q.k === 'bait') menu('受付：どの餌を もらう？（無料・1回 10こ）', [{ t: '4種類 全部', s: '10こずつ', all: true }, ...BAITK.map(k => ({ t: BAIT[k].n, s: BAIT[k].tip, k }))], o => { for (const k of o.all ? BAITK : [o.k]) rod.n[k] = Math.min(30, rod.n[k] + 10); if (!o.all) rod.bait = o.k; setHookBait(rod.bait); rod.show = 2.4; say(REC, 'どうぞ！ よく釣れますように', 2.8); showMsg(o.all ? '餌を 4種類 もらった。Q（コントローラーは Y）で かえられる' : `${BAIT[o.k].n}を もらった：${BAIT[o.k].tip}`, 3.4); beep(1046, .08, .1); drawInfo(); });
   else if (q.k === 'take'){ holdDish = order.dish; order = null; showMsg(holdDish.d.n + 'を 受け取った。いすに すわって 食べよう', 2.8); beep(900, .06, .08); drawInfo(); }
   else if (q.k === 'shop'){ const sum = creel.reduce((a, f) => a + priceOf(f), 0); menu('食堂：どうする？', [{ t: '料理してもらう', s: '無料', k: 'cook' }, { t: '全部 買い取ってもらう', s: creel.length + 'ひきで ' + yenT(sum), k: 'sell' }, { t: 'やめる', k: 'no' }], o => { if (o.k === 'sell') sellAll(); else if (o.k === 'cook') fishMenu(); }); }
+  else if (q.k === 'sake') sakeMenu();
   else if (q.k === 'sit') sitDown(q.s); }
 function fishMenu(){ const L = creel.map((f, i) => ({ f, i })).sort((a, b) => SPK.indexOf(a.f.sp) - SPK.indexOf(b.f.sp) || b.f.len - a.f.len).slice(0, 8); menu('どの魚を 料理する？', L.map(q => ({ t: SPEC[q.f.sp].n, s: q.f.len + 'センチ', i: q.i })), o => dishMenu(o.i), creel.length > 8 ? '<div class="hint">（大きい順に 8ひきまで 出ている）</div>' : ''); }
 function dishMenu(i){ const f = creel[i]; menu(`${SPEC[f.sp].n}（${f.len}センチ）を 何にする？`, DISH[f.sp].map(d => ({ t: d.s, s: save.dish[d.id] ? '食べた事がある' : 'まだ食べていない', d })), o => startOrder(i, o.d)); }
@@ -1173,22 +1308,23 @@ function update(dt){ clockT += dt; for (const w of WATERS){ w.nt.offset.x = cloc
   if (msgT > 0 && (msgT -= dt) <= 0) $('msg').style.opacity = 0; if (!player) return; const p = player.pos;
   if (recT > 0) recT -= dt; else if (dist(REC.pos.x, REC.pos.z) < 3.2){ recT = 40; say(REC, 'いらっしゃいませ！ 餌は 無料です', 3); }
   /* 歩く (水の中へは 入れない。桟橋は 歩ける) */
-  const busy = ui || sitP; let moved = 0, run = false;
+  const busy = ui || sitP || fallS; let moved = 0, run = false;
   if (!busy){ const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), x = -Math.sin(yaw) * f + Math.cos(yaw) * s, z = -Math.cos(yaw) * f - Math.sin(yaw) * s, l = Math.hypot(x, z); run = !!(keys.ShiftLeft || keys.ShiftRight); const sp = run ? 5.4 : 3.1;
     if (l){ const ox = p.x, oz = p.z, nx = p.x + x / l * sp * dt, nz = p.z + z / l * sp * dt; if (!inWater(nx, nz, .28)){ p.x = nx; p.z = nz; } else if (!inWater(nx, p.z, .28)) p.x = nx; else if (!inWater(p.x, nz, .28)) p.z = nz;
       for (let it = 0; it < 2; it++) for (const b of blk){ const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1), ex = p.x - cx, ez = p.z - cz, d = Math.hypot(ex, ez); if (d < .27){ if (d > 1e-5){ p.x = cx + ex / d * .27; p.z = cz + ez / d * .27; } else { p.x = ox; p.z = oz; } } }
       for (const a of [...ANG, STK]) if (!a.sit){ const ex = p.x - a.pos.x, ez = p.z - a.pos.z, d = Math.hypot(ex, ez); if (d < .46 && d > 1e-5){ p.x = a.pos.x + ex / d * .46; p.z = a.pos.z + ez / d * .46; } }
       p.x = clamp(p.x, BND.x0, BND.x1); p.z = clamp(p.z, BND.z0, BND.z1); if (inWater(p.x, p.z, .2)){ p.x = ox; p.z = oz; } moved = Math.hypot(p.x - ox, p.z - oz); bob += moved * 3; } }
-  if (sitP) camera.position.set(LP(sitP.s.x, sitP.s.dx, .42), 1.04, p.z); else camera.position.set(p.x, 1.6 + Math.sin(bob) * .022, p.z); camera.rotation.set(pitch, yaw, 0); camera.updateMatrixWorld();
+  sakeStep(dt, busy);
+  if (sitP) camera.position.set(LP(sitP.s.x, sitP.s.dx, .42), 1.04, p.z); else camera.position.set(p.x, 1.6 + Math.sin(bob) * .022, p.z); camera.rotation.set(pitch, yaw, 0); sakeCam(); camera.updateMatrixWorld();
   /* 竿 (小屋の中・すわっている時・料理を持っている時は しまう) */
-  const active = !ui && !sitP && !holdDish && !inCabin() && !leaving; rodStep(dt, active); mTap = false; mUp = false; rTap = false;
+  const active = !ui && !sitP && !holdDish && !inCabin() && !leaving && !fallS; rodStep(dt, active); mTap = false; mUp = false; rTap = false;
   if (sitP && sitP.cd > 0) sitP.cd -= dt;
   /* E・Q・数字 */
-  const q = busy || leaving ? null : near(); let t = ''; if (q) t = q.k === 'none' ? q.t : 'E（コントローラーは A）：' + q.t; else if (sitP) t = sitP.dish.bites.length ? `E（コントローラーは A）：${sitP.dish.bites[0].n}を 食べる（あと ${sitP.dish.bites.length}口）　　Q（Y）：席を立つ` : 'ごちそうさま　　Q（コントローラーは Y）：席を立つ'; else if (active) t = rodHint(); else if (holdDish) t = '料理を 持っている。食堂の いすの近くで E（コントローラーは A）';
+  const q = busy || ui || fallS || leaving ? null : near(); let t = ''; if (q) t = q.k === 'none' ? q.t : 'E（コントローラーは A）：' + q.t; else if (sitP) t = sitP.dish.bites.length ? `E（コントローラーは A）：${sitP.dish.bites[0].n}を 食べる（あと ${sitP.dish.bites.length}口）　　Q（Y）：席を立つ` : 'ごちそうさま　　Q（コントローラーは Y）：席を立つ'; else if (active) t = rodHint(); else if (holdDish) t = '料理を 持っている。食堂の いすの近くで E（コントローラーは A）';
   $('prompt').style.display = t && !ui ? 'block' : 'none'; $('prompt').textContent = t;
   if (eTap){ if (ui && ui.k === 'menu'){ const u = ui, o = u.opts[u.i]; closeUI(); u.cb(o); } else if (sitP) bite(); else if (q && q.k !== 'none') useE(q); }
   if (num && ui && ui.k === 'menu'){ if (num === 1) ui.i = (ui.i + ui.opts.length - 1) % ui.opts.length; else if (num === 3) ui.i = (ui.i + 1) % ui.opts.length; else if (num === 2){ const u = ui, o = u.opts[u.i]; closeUI(); u.cb(o); } if (ui && ui.k === 'menu') drawMenu(); }
-  if (qTap){ if (ui) closeUI(); else if (sitP) standUp(); else if (active && rod.st === 'idle') nextBait(); }
+  if (qTap){ if (ui){ if (ui.k === 'menu') closeUI(); } else if (sitP) standUp(); else if (active && rod.st === 'idle') nextBait(); }
   eTap = false; qTap = false; num = 0;
   /* 音: 渓流の 水の音・鳥の声 */
   if (streamG){ const y = POND.yama, dx = Math.max(y.x0 - p.x, 0, p.x - y.x1), dz = Math.max(y.z0 - p.z, 0, p.z - y.z1); streamG.gain.value = clamp(.09 - Math.hypot(dx, dz) * .005, 0, .09); }
@@ -1214,13 +1350,13 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ca
 const clock = new THREE.Clock(); let titleT = 0, lastTick = 0;
 function loop(){ requestAnimationFrame(loop); tick(); } setInterval(() => { if (performance.now() - lastTick > 120) tick(); }, 33);
 function tick(){ lastTick = performance.now(); const real = Math.min(.25, clock.getDelta()), n = Math.max(1, Math.ceil(real / .04)), dt = real / n; if (!paused && dt > 0) for (let i = 0; i < n; i++) update(dt);
-  if (state === 'title'){ titleT += real; const a = titleT * .06; camera.position.set(-4 + Math.sin(a) * 15, 4.2, 14 + Math.cos(a) * 12); camera.lookAt(-6, .2, 4); } else renderPip(); renderer.render(scene, camera); }
+  if (state === 'title'){ titleT += real; const a = titleT * .06; camera.position.set(-4 + Math.sin(a) * 15, 4.2, 14 + Math.cos(a) * 12); camera.lookAt(-6, .2, 4); } else renderPip(); renderer.render(scene, camera); warpPost(); }
 stockAll(); drawInfo(); drawBook();
 window.__ready = true;
 window.__game = { get state(){ return state; }, get player(){ return player; }, get paused(){ return paused; }, set paused(p){ paused = p; }, get ui(){ return ui; }, get sitP(){ return sitP; }, get order(){ return order; }, get holdDish(){ return holdDish; }, get prompt(){ return $('prompt').textContent; }, get task(){ return $('task').textContent; }, get msg(){ return $('msg').textContent; }, get info(){ return $('info').textContent; }, get yaw(){ return yaw; },
-  rod, creel, FISH, SPOTS, SEATS, ANG, STK, COOK, REC, PONDS, save, keys, SPEC, BAIT, DISH, camera, scene, near, useE, makeDish, startOrder, sellAll, sitDown, bite, standUp, addFish, scareAt, navPath, startGame, setHookBait, hookSet, landFish, fishMesh, DISH_ALL, drawInfo, cookStep,
+  rod, creel, FISH, SPOTS, SEATS, ANG, STK, COOK, REC, PONDS, save, keys, SPEC, BAIT, DISH, camera, scene, near, useE, makeDish, startOrder, sellAll, sitDown, bite, standUp, addFish, scareAt, navPath, startGame, setHookBait, hookSet, landFish, fishMesh, DISH_ALL, drawInfo, cookStep, drunk, SAKE, sakeOn, startDrink, startRoul, sakeMenu, get fallS(){ return fallS; }, get lurch(){ return lurch; }, setLurch(t){ lurchT = t; }, get GEN(){ return GEN; },
   setView(y, p){ yaw = y; pitch = p; }, tapE(){ eTap = true; }, tapQ(){ qTap = true; }, tapN(n){ num = n; }, tapR(){ rTap = true; }, mouse(d){ if (d){ mDown = true; mTap = true; } else { if (mDown) mUp = true; mDown = false; } }, info3: () => renderer.info.render,
-  sim(sec, render){ const n = Math.round(sec / .0333); for (let i = 0; i < n; i++) update(.0333); if (render !== false){ if (state === 'play') renderPip(); renderer.render(scene, camera); } },
+  sim(sec, render){ const n = Math.round(sec / .0333); for (let i = 0; i < n; i++) update(.0333); if (render !== false){ if (state === 'play') renderPip(); renderer.render(scene, camera); warpPost(); } },
   view(x, y, z, yw, pt){ camera.position.set(x, y, z); camera.rotation.set(pt, yw, 0); camera.updateMatrixWorld(); rodG.visible = false; renderer.render(scene, camera); } };
 loop();
 </script>
